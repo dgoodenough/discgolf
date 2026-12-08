@@ -25,6 +25,7 @@ on:
 permissions:
   contents: write
   pages: write
+  actions: write    # the weekly results-cache entry is replaced in place (gh cache delete)
 
 # Its own group as of 2026-09-17. This used to share `refresh-forecast-v2`
 # with live-refresh.yml so the two could never overlap, but GitHub allows only
@@ -59,10 +60,10 @@ jobs:
     outputs:
       live: ${{ steps.check.outputs.live }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - id: check
@@ -99,21 +100,34 @@ jobs:
       # On 2026-09-17 that was a 95-minute-old SHA and the push below was
       # rejected non-fast-forward, losing the state commit and reddening a run
       # that had otherwise done its job.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
+      # Restore and save are split so the save can REPLACE one entry per ISO
+      # week (notes/HARDENING.md item 9). Keyed per run_id, every run used to
+      # mint a new entry and churn the repo's 10 GiB cache budget. A cache key
+      # is immutable, so a plain weekly key would freeze at the week's first
+      # save and drop everything banked after it (final results, the flight
+      # recorder); the save step deletes the week's entry first instead.
+      - name: Cache key for this ISO week
+        id: cache-key
+        run: echo "key=pdga-cache-2026-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       - name: Restore results cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: data/cache
-          # completed-event results never change; let the cache grow all season
-          key: pdga-cache-2026-${{ github.run_id }}
+          key: ${{ steps.cache-key.outputs.key }}
           restore-keys: pdga-cache-2026-
+
+      - name: Fingerprint the restored cache
+        id: cache-before
+        run: echo "sum=$(.github/cache-fingerprint.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: pip install -r requirements.txt
@@ -150,6 +164,30 @@ jobs:
             # commit between this checkout and this push.
             git push || { git pull --rebase --autostash && git push; }
           fi
+
+      # One entry per week, replaced in place: delete this week's entry (if
+      # any) so the save can take its key. Not on success alone — the old
+      # post-job save skipped every red run, which is when the flight recorder
+      # matters most. A failed delete/save is a warning, never a red run.
+      - name: Save results cache (this week's entry, replaced)
+        id: cache-after
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Unchanged since restore (an idle cron restart): nothing to save.
+          if [ "$(.github/cache-fingerprint.sh)" = "${{ steps.cache-before.outputs.sum }}" ]; then
+            echo "Cache unchanged since restore — not saving."
+            exit 0
+          fi
+          gh cache delete "${{ steps.cache-key.outputs.key }}" --repo "$GITHUB_REPOSITORY" || true
+          echo "save=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: ${{ !cancelled() && steps.cache-after.outputs.save == 'true' }}
+        continue-on-error: true
+        with:
+          path: data/cache
+          key: ${{ steps.cache-key.outputs.key }}
 
       # Deploy BEFORE validating: a validate failure must mark the run red
       # (owner gets notified) without blocking the publish. With the deploy

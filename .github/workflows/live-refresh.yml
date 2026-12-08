@@ -31,7 +31,7 @@ on:
 permissions:
   contents: write
   pages: write
-  actions: read     # the yield guard below lists this workflow's queued runs
+  actions: write    # the yield guard lists queued runs; the cache save replaces this week's entry
 
 concurrency:
   group: refresh-forecast-v2   # sole author since 2026-09-17 — see below
@@ -61,19 +61,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350   # stay under GitHub's 6h ceiling; loop yields first
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
 
+      # One cache entry per ISO week, replaced in place by the save step at
+      # the end of the job (see refresh.yml for why the key is not per-run).
+      - name: Cache key for this ISO week
+        id: cache-key
+        run: echo "key=pdga-cache-2026-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       - name: Restore results cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: data/cache
-          key: pdga-cache-2026-${{ github.run_id }}
+          key: ${{ steps.cache-key.outputs.key }}
           restore-keys: pdga-cache-2026-
+
+      - name: Fingerprint the restored cache
+        id: cache-before
+        run: echo "sum=$(.github/cache-fingerprint.sh)" >> "$GITHUB_OUTPUT"
 
       # The loop refreshes with --skip-projection: the experimental 2027 and
       # EuroTour bundles are a season away and cost ~35s a run to regenerate,
@@ -269,3 +279,28 @@ jobs:
               exit 1
             fi
           fi
+
+      # Saved whether or not the loop went red: an invariant alert exits 1 as a
+      # matter of course during play, and the old post-job save skipped exactly
+      # those runs — losing the flight recorder and the alert de-dup marker.
+      # Idle cron restarts restore and re-save an unchanged directory, which
+      # costs a delete+upload but no new entry. Never fails the run.
+      - name: Save results cache (this week's entry, replaced)
+        id: cache-after
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Unchanged since restore (an idle cron restart): nothing to save.
+          if [ "$(.github/cache-fingerprint.sh)" = "${{ steps.cache-before.outputs.sum }}" ]; then
+            echo "Cache unchanged since restore — not saving."
+            exit 0
+          fi
+          gh cache delete "${{ steps.cache-key.outputs.key }}" --repo "$GITHUB_REPOSITORY" || true
+          echo "save=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: ${{ !cancelled() && steps.cache-after.outputs.save == 'true' }}
+        continue-on-error: true
+        with:
+          path: data/cache
+          key: ${{ steps.cache-key.outputs.key }}
