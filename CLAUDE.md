@@ -50,6 +50,7 @@ one when you are working in the area it covers:
 | `notes/MODEL_IDEAS.md` | changing the score model or its calibration |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |
+| `notes/SEASON_ROLLOVER.md` | rolling the live forecast to a new season, or touching anything keyed to a 2026 tournament id, date or rule (playoffs, Cup, majors, schedule classification) |
 
 `archive/2021/` is the original Jupyter version, kept for provenance. Nothing
 there is live.
