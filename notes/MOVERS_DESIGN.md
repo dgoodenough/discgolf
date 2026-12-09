@@ -5,7 +5,9 @@ with a sparkline of a player's Cup odds over that window's horizon (7 days,
 7 weeks, whole season). Primary use case: during a tournament, see at a
 glance who is over- and under-performing.
 
-Status: design only, nothing implemented. Numbers below are measured against
+Status: day / week / month tabs and sparklines shipped (decisions in §8);
+§9a projected seed and §9b's cheap driver tag shipped; §9b's full
+decomposition, §9c and D2 are open. Numbers in §1–7 are measured against
 `main` as of 2026-07-27.
 
 ---
