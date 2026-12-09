@@ -94,11 +94,11 @@ async function render() {
       `${agoText(f.mins)}</span>${
         f.stale
           ? ` <span class="stale-flag" ${tipAttrs(`${f.live
-              ? "A live event normally republishes within a few minutes of any scoring change"
-              : "The daily refresh normally republishes every 24 hours"}`)}>— later than expected</span>`
+              ? "During a live event the site normally updates within minutes of a scoring change"
+              : "Between events the site normally updates once a day"}`)}>— later than expected</span>`
           : ""
-      } · ${d.meta.n_sims.toLocaleString()} sims · ` +
-      `top ${d.meta.cut} qualify directly, field of ${d.meta.field_size}`;
+      } · ` +
+      `top ${d.meta.cut} of ${d.meta.field_size} qualify on points`;
   }
   // live "state of the race" hook: how much is decided vs still being fought over
   {
@@ -119,11 +119,11 @@ async function render() {
   $("#kicker").textContent = `${d.meta.season} DGPT Season Forecast`;
   $("#headline").textContent = "Who makes the Powerball Cup?";
   $("#sub-lede").textContent =
-    `Qualification odds from a ${Math.round(d.meta.n_sims / 1000)}k-run Monte Carlo`;
+    `Cup odds from ${d.meta.n_sims.toLocaleString()} simulated seasons`;
   const live = liveEvents(d);
   const note = $("#live-note");
   if (live.length) {
-    note.innerHTML = `<span class="live-dot"></span> LIVE now: ${live.map((e) => shortName(e.name)).join(", ")} — results feed in as they finalize`;
+    note.innerHTML = `<span class="live-dot"></span> LIVE now: ${live.map((e) => shortName(e.name)).join(", ")} — results update as they come in`;
     note.hidden = false;
   } else {
     note.hidden = true;
