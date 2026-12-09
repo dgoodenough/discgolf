@@ -13,8 +13,22 @@ from __future__ import annotations
 
 import argparse
 
-from . import (export, feed, liveodds, movers, project, schedule, season2027,
+from . import (banked, export, feed, liveodds, movers, project, schedule, season2027,
                sideodds, simulate, snapshot, standings)
+
+
+def banked_check(division: str, table: list[dict]) -> list[str]:
+    """dgpt.banked over this refresh's standings table, per banked event.
+
+    Runs in every refresh, so an event is cross-checked in the same run that
+    banks it. Never raises — a crash in the checker becomes a violation key,
+    which reddens the run like any disagreement would, after the publish.
+    """
+    try:
+        return banked.check_division(division, table)
+    except Exception as e:  # noqa: BLE001 - loud via the marker, never fatal here
+        print(f"  BANKED-POINTS CHECK CRASHED for {division}: {type(e).__name__}: {e}")
+        return [f"banked check-error {division}"]
 
 
 def project_season(division: str, table: list[dict], sched: list[dict], n_sims: int) -> None:
@@ -60,11 +74,13 @@ def main() -> None:
             return
         print(f"  live now: {', '.join(r['name'][:40] for r in live)}")
 
+    banked_violations: list[str] = []
     for division in ("MPO", "FPO"):
         print(f"computing {division} standings ...")
         table = standings.compute(division)
         standings.write_csv(division, table)
         print(f"  #1: {table[0]['name']} ({table[0]['points']})")
+        banked_violations += banked_check(division, table)
         if not args.skip_sim:
             print(f"simulating {division} ({args.sims} runs) ...")
             res = simulate.run(division, n_sims=args.sims)
@@ -102,9 +118,10 @@ def main() -> None:
     # Publish-gate invariants (flag-only): the refresh must still succeed —
     # the workflows read the marker file after committing and turn violations
     # into a red run, so bad-looking data alerts without the site going stale.
+    # The banked-points cross-check (dgpt.banked) rides in the same marker.
     try:
         from . import invariants
-        invariants.run_checks()
+        invariants.run_checks(extra=banked_violations)
     except Exception as e:
         print(f"  invariant checks skipped ({e})")
 
