@@ -18,7 +18,7 @@ from pathlib import Path
 from . import config
 
 BASE = "https://www.pdga.com/apps/tournament/live-api"
-UA = {"User-Agent": "dgpt-forecast/1.0 (github.com/dgoodenough/discgolf)"}
+UA = {"User-Agent": config.USER_AGENT}
 LIVE_CACHE = config.CACHE_DIR / "live"
 RESULTS_CACHE = config.CACHE_DIR / "results"
 

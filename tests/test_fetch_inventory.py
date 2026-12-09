@@ -195,3 +195,35 @@ def test_rest_pagination_walks_until_a_short_page(monkeypatch):
     assert seen == [("player-statistics", {"year": 2026, "division_code": "FPO",
                                            "limit": 200, "offset": o})
                     for o in (0, 200, 400)]
+
+
+def test_tourscan_sweep_pages_each_month_and_pauses_per_page(monkeypatch):
+    """The amplan/tourscan all-tier sweep: month by month, every page, one
+    pause per page, de-duplicated on tournament_id."""
+    from dgpt import tourscan
+
+    monkeypatch.setattr(config, "load_env",
+                        lambda: {"PDGA_USERNAME": "u", "PDGA_PASSWORD": "p"})
+    client = pdga_api.PDGAClient()
+    seen: list[dict] = []
+
+    def fake_get(path, **params):
+        assert path == "event"
+        seen.append(params)
+        n = 200 if params["start_date"] == "2027-03-01" and params["offset"] == 0 else 3
+        # tid 0 recurs on every page: the sweep keeps one copy
+        return {"events": [{"tournament_id": f"{params['start_date']}-{params['offset']}-{k}"
+                            if k else 0} for k in range(n)]}
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(client, "_get", fake_get)
+    monkeypatch.setattr(pdga_api.time, "sleep", sleeps.append)
+    got = tourscan.pull([2027], client=client, pause=0.2)
+
+    assert len(seen) == 13                               # 12 months + March's 2nd page
+    assert all(set(p) == {"start_date", "end_date", "limit", "offset"} for p in seen)
+    assert seen[2] == {"start_date": "2027-03-01", "end_date": "2027-03-31",
+                       "limit": 200, "offset": 0}
+    assert seen[3]["offset"] == 200
+    assert sleeps == [0.2] * 13
+    assert len(got) == 1 + 13 * 2 + 197
