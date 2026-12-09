@@ -11,14 +11,15 @@ weekend. This check needs no external fetch. For every banked event it
    table actually banked for that event; and
 2. diffs the standings DELTA the event produced — each player's season total
    with the event minus without it, through the engine's own counting — against
-   the delta an independent re-implementation of the 2026 counting caps
-   predicts from the recomputed points.
+   the delta an independent re-implementation of the counting caps predicts
+   from the recomputed points.
 
 So it catches engine drift — a points, tie, doubles-pairing, attribution or
 counting-cap change — per event, in the same refresh that banks it. What it
 cannot catch is a wrong RESULTS SHEET (both sides read the same
 `live_api.final_results`) or a wrong rule TABLE (both read the base curves and
-`config.MULTIPLIERS`): those remain StatMando's job, which is why this sits
+`config.MULTIPLIERS`, `points.POOL_BY_CLS`, `points.JOMEZ_BANDS`): those
+remain StatMando's job, which is why this sits
 alongside `dgpt.validate` rather than replacing it.
 
 Posture is the invariants' posture: keys are stable (no scores), refresh folds
@@ -39,13 +40,16 @@ from . import config, live_api, points, schedule
 TOL = 0.015       # the engine rounds each award to 2 decimals
 MAX_DETAIL = 10   # detail lines printed per event/division
 
-# The 2026 counting buckets, restated rather than imported from points.py: the
-# point of this module is to disagree with the engine when the engine drifts.
-_POOL = {"elite": "dgpt", "elite_plus": "dgpt", "doubles": "dgpt",
-         "playoff": "playoff", "major": "major", "jomez": "jomez"}
+# Rule TABLES are read from where the season's rules live (config, and the
+# class->bucket / Jomez band tables in points.py), keyed by event class rather
+# than by tournament id, so nothing here names a season's events. What is
+# re-implemented is the CODE that applies them — tie averaging, the doubles
+# transform, team grouping, the per-bucket caps — which is where engine drift
+# lives. A wrong table is StatMando's catch, not this module's.
+_POOL = {cls: pool for cls, pool in points.POOL_BY_CLS.items() if pool}
 _CAPS = {"dgpt": config.COUNT_DGPT, "playoff": config.COUNT_PLAYOFF,
          "major": config.COUNT_MAJOR, "jomez": None}
-_JOMEZ = ((1, 20.0), (5, 10.0), (10, 5.0))
+_JOMEZ = tuple(points.JOMEZ_BANDS)
 
 
 def _base(division: str) -> list[float]:
@@ -108,7 +112,8 @@ def expected_points(row: dict, division: str) -> dict[int, float]:
 
 
 def counted_total(events: list[tuple[str, float]]) -> float:
-    """Season total from [(cls, points)] under the 2026 per-class caps."""
+    """Season total from [(cls, points)] under the per-bucket caps in config
+    (best COUNT_DGPT / COUNT_PLAYOFF / COUNT_MAJOR, every Jomez bonus)."""
     pools: dict[str, list[float]] = defaultdict(list)
     for cls, pts in events:
         pool = _POOL.get(cls)

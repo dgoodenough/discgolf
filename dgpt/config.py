@@ -184,7 +184,9 @@ REG_PHASES = {
         # 8 MPO / 4 FPO at GMC who did not already qualify on points earn a
         # spot. Nobody can know who they are until GMC has been played, so the
         # MVP roster cannot be final before then however authoritative PDGA
-        # Live looks — which is exactly what this phase exists to say. Gated
+        # Live looks — which is exactly what this phase exists to say. (This
+        # is the 2026 playoff format; 2027's playoffs are different events and
+        # will need their own table.) Gated
         # on GMC's schedule row being `completed` (fields._waves_all_open), not
         # on a date: a rain-delayed GMC would have opened a dated phase early
         # and read a staged MVP roster as final while the spots it awards were
