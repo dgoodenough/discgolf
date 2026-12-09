@@ -11,20 +11,33 @@ bundle the site reads.
 ```
 schedule.build()        the season's points-eligible events, from the PDGA API
   -> points.refresh_classes()
+invariants.live_violations()   ingest checks, early: they gate the snapshot
 standings.compute()     per division, from banked results
+  -> banked.check_division()   recompute each banked event, diff the table
   -> simulate.run()     the Monte Carlo
      -> export.export()     docs/data/<div>.json      <- the seam with docs/
-     -> snapshot.record()   predictions/history_*.csv <- the scorecard
+     -> snapshot.record()   predictions/history_*.csv <- the scorecard,
+                            skipped for a division with any violation
      -> liveodds.record()   the live win-probability series
      -> sideodds.record()   the same, for no-points events (USDGC, Throw Pink)
   -> project.run()      the experimental 2027 / EuroTour tabs
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
+capture()               data/ratings_archive.csv, data/round_quality.csv:
+                        append-only offseason records, never fatal
 tourplan.export()       docs/data/tourplan.json, offline, never fatal
 amplan.build()          docs/data/amplan.json: every sanctioned amateur event
                         from the PDGA API (~1 min), never fatal, daily only
-invariants.run_checks()
+invariants.run_checks()   the marker: live keys + banked keys
 ```
+
+`--resnapshot` replaces today's snapshot block instead of keeping the day's
+first write (also the `resnapshot` input on the *Refresh forecast* dispatch):
+the correction for a day recorded mid-incident. `python -m dgpt.banked` runs
+the banked-points cross-check alone (exit 1 on disagreement); `validate` runs
+it before the StatMando diff. `python -m dgpt.evaluate ... --exclude-flagged`
+drops snapshots recorded `checks=unchecked` or listed in
+`predictions/flagged_snapshots.csv`.
 
 `tourplan.py` is the one stage that does its network work out of band.
 `python -m dgpt.tourplan` (by hand, when the PDGA updates the 2027 schedule)
@@ -70,7 +83,8 @@ swallows its own failures, like `asis.run`.
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
-`evaluate` (grades the snapshots at season's end).
+`evaluate` (grades the snapshots at season's end), `banked` (the fetch-free
+points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Rules
 
@@ -86,10 +100,13 @@ Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
   disagree is wrong until proven otherwise. (Name-only spelling mismatches are
   warnings, not failures.)
 
-- **Nothing in the publish path may block the publish.** Both guards run
+- **Nothing in the publish path may block the publish.** The guards run
   *after* the data commit and turn a problem into a red CI run rather than a
   stale site: `validate` exits non-zero, `invariants` writes
-  `data/cache/invariant_violations.txt` for the workflow to read. Keep that
+  `data/cache/invariant_violations.txt` for the workflow to read (and
+  `banked` writes its keys into the same file). What a violation *does*
+  withhold is the day's prediction snapshot — a missing day is cheaper than
+  a wrong one. Keep that
   posture — a check that can wedge the pipeline is worse than the bad number
   it was meant to catch.
 
@@ -112,13 +129,17 @@ Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
   expensive without checking `.github/workflows/live-refresh.yml`.
 
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
-  `data/current_ratings.json`, `data/live_odds.csv` and
-  `predictions/history_*.csv` are read back on the next run and stay in git.
+  `data/current_ratings.json`, `data/live_odds.csv`, `data/ratings_archive.csv`,
+  `data/round_quality.csv`, `predictions/history_*.csv` and
+  `predictions/flagged_snapshots.csv` are read back on the next run and stay in git.
   `docs/data/`, `results/` and `data/standings_*.csv` are gitignored.
 
 ## Tests
 
-`python -m pytest tests -q` — 243 tests, ~4s, gates every PR. `tests/fixtures/`
+`python -m pytest tests -q` — 382 tests, ~4s, gates every PR.
+`.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
++7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
+that reads the wall clock should pin it instead. `tests/fixtures/`
 holds captured PDGA payloads (the regression corpus from
 `notes/HARDENING.md` item 1); `tests/fixtures/capture.py` adds new ones. When a
 live-API shape change bites, the fix is a fixture plus a test, not just a

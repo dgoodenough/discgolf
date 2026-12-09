@@ -26,16 +26,19 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **Never commit `docs/data/`.** It is gitignored and published to the `site`
   branch by `.github/publish-site.sh`. Committing the bundle to `main` is the
   mistake `notes/HARDENING.md` item 6 exists to prevent.
-  `data/live_signature.txt`, `data/current_ratings.json`, `data/live_odds.csv`
-  and `predictions/history_*.csv` are cross-run state and *do* stay tracked.
+  `data/live_signature.txt`, `data/current_ratings.json`, `data/live_odds.csv`,
+  `data/ratings_archive.csv`, `data/round_quality.csv` and
+  `predictions/*.csv` are cross-run state and *do* stay tracked.
 - **The standings are validated against StatMando and must match exactly.**
-  `python -m dgpt.validate` diffs them; CI runs it after every refresh. If a
+  `python -m dgpt.validate` diffs them; CI runs it after every refresh.
+  `python -m dgpt.banked` (also run inside every refresh and by validate)
+  recomputes each banked event with no external fetch. If a
   points change makes them disagree, the change is wrong until proven
   otherwise.
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (243 tests, ~4s). CI gates every PR.
+- Tests: `python -m pytest tests -q` (382 tests, ~4s). CI gates every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
   `.env.example`).
 
