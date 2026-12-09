@@ -70,7 +70,8 @@ swallows its own failures, like `asis.run`.
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
-`evaluate` (grades the snapshots at season's end).
+`evaluate` (grades the snapshots at season's end), `ratingdrift` (offseason
+rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Rules
 
