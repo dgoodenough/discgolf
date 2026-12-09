@@ -4,7 +4,7 @@
    The site's main view. `toggleDetail` is exported as well as `renderForecast`
    because a player permalink (#mpo-75412) has to open a row from the shell. */
 
-import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, ordinal, state } from "./core.js";
+import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, loadDetail, ordinal, state, writeHash } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, countedTids, eventLink, fieldCell, liveThru, liveTidSet, nameCell, placeTag, playoffNote, probClass, shortName, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
 import { eventProj, replay } from "./sim.js";
@@ -406,6 +406,7 @@ function renderForecast(d) {
       const key = th.dataset.key;
       const c = cols.find((x) => x.key === key);
       state.sort = { key, dir: state.sort.key === key ? (state.sort.dir === "asc" ? "desc" : "asc") : c.dir0 };
+      writeHash();
       renderForecast(d);
     })
   );
@@ -447,7 +448,7 @@ function toggleDetail(tr, d) {
   if (next && next.classList.contains("detail")) {
     next.remove();
     mark(tr, false);
-    history.replaceState(null, "", location.pathname + location.search);
+    writeHash();
     return;
   }
   // only one row is ever open, so every other row's state is reset with it
@@ -455,7 +456,7 @@ function toggleDetail(tr, d) {
   tr.parentElement.querySelectorAll('tr.expandable[aria-expanded="true"]')
     .forEach((x) => mark(x, false));
   mark(tr, true);
-  history.replaceState(null, "", `#${state.div}-${tr.dataset.pdga}`);
+  writeHash({ pdga: +tr.dataset.pdga });
   const p = d.players.find((x) => x.pdga === +tr.dataset.pdga);
   const detail = document.createElement("tr");
   detail.className = "detail";
@@ -475,6 +476,7 @@ function wireWhatif(detail, p, d) {
   const cutEl = detail.querySelector("#wf-cut");
   const swingEl = detail.querySelector("#wf-swing");
   const recompute = () => {
+    if (!d.cutline) return;   // the replay's cutlines are still on their way
     const set = new Set([...detail.querySelectorAll(".wf-box:checked")].map((c) => +c.dataset.tid));
     const r = replay(d, p, set);
     cutEl.textContent = fmtPct(r.pCut);
@@ -497,7 +499,14 @@ function wireWhatif(detail, p, d) {
     });
     recompute();
   });
-  recompute();
+  if (d.cutline) { recompute(); return; }
+  // painted from the core bundle: the cutlines arrive with the detail half,
+  // and until then the scenario reads as the model's own number
+  cutEl.classList.add("dim");
+  loadDetail(d).then(recompute, () => {
+    swingEl.textContent = "what-if unavailable offline";
+    swingEl.className = "wf-swing dim";
+  }).finally(() => cutEl.classList.remove("dim"));
 }
 
 

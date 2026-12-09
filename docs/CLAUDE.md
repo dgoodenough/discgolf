@@ -16,7 +16,7 @@ tab wiring. Everything else lives in `js/`:
 
 | module | owns |
 |---|---|
-| `core.js` | `state`, the `$` helper, every display formatter, `loadDiv` |
+| `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
 | `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in |
@@ -60,7 +60,25 @@ and `pendingWaves` sit in `cells` (only `playoffNote` uses them) rather than in
 `core`.
 
 Adding a module means adding a `<link rel="modulepreload">` to `index.html`, or
-its fetch waits an extra round trip behind whatever imports it.
+its fetch waits an extra round trip behind whatever imports it. It also puts
+the module in the service worker's install-time cache, which reads its file
+list off those tags.
+
+`sw.js` is the service worker (registered by `app.js`, not part of the import
+graph). It is a fallback, never a source of truth: **code is network-first**
+(online it is a pass-through, so it can never pin a reader to a stale release
+or a mix of two), and **data is fetched exactly as asked, cache-buster and
+all**, with the last good copy of each `data/*.json` kept for when the network
+fails. Its header comment is the rationale; bump its `VERSION` when the
+caching rules change, and retire it by shipping a self-unregistering `sw.js`,
+never by deleting the file.
+
+**App state lives in the URL hash** — division, view, the table's sort and the
+open row: `#fpo/race`, `#mpo?sort=p_cut.asc`, and the original player
+permalink `#mpo-75412` unchanged. `core.js` documents the grammar. Tab and
+division changes push a history entry (Back undoes them); sorting and opening
+a row replace it. Anything that changes one of those four must call
+`writeHash()`.
 
 ## Conventions that are load-bearing
 
@@ -119,9 +137,47 @@ python3 -m http.server 8099 --directory docs
 ES modules will not load over `file://`, so a server is required — opening
 `index.html` directly will fail.
 
+**Each division ships three ways** (`export.write_bundle`):
+
+| file | what | who reads it |
+|---|---|---|
+| `<div>.core.json` | everything but the heavy blocks; banked results carry no `event`/`cls`, which sit once in `event_names` | first paint |
+| `<div>.detail.json` | `cutline`, `cutline2`, and `hist` / `strokes` keyed by PDGA number, stamped with the core's `generated` | `loadDetail`, on demand |
+| `<div>.json` | the whole bundle, unchanged | the fallback; `movers.py`, `feed.py` |
+
+`loadDiv` paints from the core and rehydrates it, so no view knows the bundle
+was split. Anything that reads `d.cutline`, `p.hist` or `p.strokes` on the
+season bundle must `await loadDetail(d)` first (it resolves with the same
+object, now carrying them; one fetch per bundle). Today that is the row
+expander's what-if, the "What's left" tab, and the sparkline columns — which
+are drawn into in place by `fillSparks` once visible (which, since the table
+stopped hiding columns on phones, is straight after first paint). A detail whose stamp does not match its core (a
+refresh landed in between) is refused for the whole `<div>.json`, and a newer
+bundle found that way replaces the one on screen. A publish from before the
+split has no core: `loadDiv` falls back to `<div>.json`, which already has
+everything.
+
+**A slow or absent network paints the cached copy.** If the network has not
+answered within `GRACE_MS` (600 ms), `loadDiv` paints from the service
+worker's copy, sets `state.stale[div]`, and the header shows "Showing 8:41 PM
+— reconnecting…" (or "Offline — …" once the fetch fails); the fresh bundle
+replaces it via a `dgpt:bundle` event when it lands, keeping the open row and
+the scroll position. A fast connection never sees the copy.
+
 Bundle fields come from `dgpt/export.py`; that file is the schema. Code
 defensively against older bundles where a field may be missing — the site is
 served from the last published bundle, which can predate a field by a refresh
 cycle. There are several existing fallbacks of this shape (`liveThru`,
-`liveEvents`, the movers back-compat branch); follow them rather than assuming
-a field is there.
+`liveEvents`, the movers back-compat branch, the core -> whole-bundle fallback);
+follow them rather than assuming a field is there.
+
+To exercise the split locally against a published bundle that predates it,
+split it with the real code (`docs/data` stays uncommitted):
+
+```
+python3 -c "import json; from pathlib import Path; from dgpt import export
+for div in ('mpo', 'fpo'):
+    d = Path('docs/data'); core, det = export.split_bundle(json.loads((d / f'{div}.json').read_text()), div)
+    (d / f'{div}.core.json').write_text(json.dumps(core, separators=(',', ':')))
+    (d / f'{div}.detail.json').write_text(json.dumps(det, separators=(',', ':')))"
+```

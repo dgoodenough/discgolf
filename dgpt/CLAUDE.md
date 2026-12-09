@@ -15,7 +15,7 @@ invariants.live_violations()   ingest checks, early: they gate the snapshot
 standings.compute()     per division, from banked results
   -> banked.check_division()   recompute each banked event, diff the table
   -> simulate.run()     the Monte Carlo
-     -> export.export()     docs/data/<div>.json      <- the seam with docs/
+     -> export.export()     docs/data/<div>{,.core,.detail}.json  <- the seam with docs/
      -> snapshot.record()   predictions/history_*.csv <- the scorecard,
                             skipped for a division with any violation
      -> liveodds.record()   the live win-probability series

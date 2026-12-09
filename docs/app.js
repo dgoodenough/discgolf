@@ -10,9 +10,9 @@
    Loaded as `<script type="module">`, so the imports below are the whole
    dependency graph and nothing here is global. */
 
-import { $, agoText, loadDiv, state, updatedAt } from "./js/core.js";
+import { $, agoText, hasDetail, loadDetail, loadDiv, readHash, state, updatedAt, writeHash } from "./js/core.js";
 import { tipAttrs } from "./js/tooltip.js";
-import { liveEvents, shortName } from "./js/cells.js";
+import { fillSparks, liveEvents, shortName } from "./js/cells.js";
 import { renderForecast, toggleDetail } from "./js/forecast.js";
 import { renderPossible } from "./js/possible.js";
 import { renderRace } from "./js/race.js";
@@ -30,6 +30,42 @@ const VIEW_SECTIONS = [
   ["race", "#view-race"], ["next", "#view-next"], ["whatif", "#view-whatif"],
   ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
 ];
+const VIEWS = new Set(VIEW_SECTIONS.map(([key]) => key));
+// a hash naming a view this release does not have lands on the table
+if (!VIEWS.has(state.view)) state.view = "forecast";
+
+/* The connection banner: shown while the page is painted from the cached copy
+   of a bundle (core.js `swr`), and gone the moment the fresh one replaces it.
+   It names the time of the numbers on screen, which is the thing a reader in
+   a parking lot needs to know. */
+function connNote(d) {
+  const el = $("#conn-note");
+  const st = state.stale[state.div];
+  if (!st || !d) { el.hidden = true; return; }
+  const at = updatedAt(d.meta);
+  const today = at.toDateString() === new Date().toDateString();
+  const when = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    + (today ? "" : `, ${at.toLocaleDateString([], { month: "short", day: "numeric" })}`);
+  el.textContent = st.offline
+    ? `Offline — showing the forecast as of ${when}. It updates when you reconnect.`
+    : `Showing ${when} — reconnecting…`;
+  el.classList.toggle("offline", st.offline);
+  el.hidden = false;
+}
+
+/* Sparkline columns painted from the core bundle are empty marks until the
+   detail half lands. Fetch it only when they can be seen (offsetParent): the
+   forecast table no longer hides them on a phone, so in practice this fires
+   right after first paint everywhere — the saving is that first paint does
+   not wait for them. */
+function fillVisibleSparks() {
+  const d = state.data[state.div];
+  const cell = document.querySelector("#forecast-table td.sparkcell");
+  if (!d || hasDetail(d) || !cell || cell.offsetParent === null) return;
+  loadDetail(d).then(() => {
+    if (state.data[state.div] === d) fillSparks($("#view-forecast"), d);
+  }, () => { /* offline: the marks stay empty, nothing else depends on them */ });
+}
 
 /* What counts as late is set by the pipeline's own cadence, not a fixed
    number: during a live event the loop re-simulates within ~6 minutes of a
@@ -47,9 +83,15 @@ function freshness(d) {
   return { at, mins, live, stale: mins > (live ? 25 : 26 * 60) };
 }
 
+/* render() awaits network, and a tap can start another before it finishes;
+   only the latest one may touch the page afterwards. */
+let renderSeq = 0;
+
 async function render() {
+  const seq = ++renderSeq;
   // the amateur planner has no divisions; every other view is per division
   $("#division-seg").hidden = state.view === "am" && !state.permalink;
+  $("#conn-note").hidden = true;   // the three season views put it back
   // The projection tabs read their own bundle and write their own header, so
   // they branch before loadDiv: the 2026 forecast's stakes line, live note and
   // freshness flag are all statements about a season in progress, and none of
@@ -83,7 +125,18 @@ async function render() {
     await renderAmPlan();
     return;
   }
-  const d = await loadDiv(state.div);
+  let d;
+  try { d = await loadDiv(state.div); }
+  catch {
+    // no network and no cached copy: say so rather than a blank page
+    if (seq !== renderSeq) return;
+    $("#view-forecast").innerHTML = `<p class="dim">Couldn't load the forecast — no connection, and no saved copy on this device yet. It loads when you reconnect.</p>`;
+    for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== "forecast";
+    addEventListener("online", render, { once: true });
+    return;
+  }
+  if (seq !== renderSeq) return;
+  connNote(d);
   {
     const f = freshness(d);
     const abs = f.at.toISOString().replace("T", " ").replace(":00.000Z", "Z");
@@ -132,10 +185,25 @@ async function render() {
   // one is built, and a deep link always lands on the table it points into
   const view = state.permalink ? "forecast" : state.view;
   for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== view;
-  if (view === "possible") { renderPossible(d); return; }
+  if (view === "possible") {
+    // every panel there reads the cutlines or the finish distributions
+    if (!hasDetail(d)) {
+      $("#view-possible").innerHTML = `<p class="dim">Loading the simulation detail…</p>`;
+      try { await loadDetail(d); }
+      catch {
+        if (seq === renderSeq) $("#view-possible").innerHTML = `<p class="dim">This tab needs the simulation detail, which isn't saved on this device yet. It loads when you reconnect.</p>`;
+        return;
+      }
+      // a newer bundle may have replaced this one meanwhile; its own render follows
+      if (seq !== renderSeq || state.data[state.div] !== d) return;
+    }
+    renderPossible(d);
+    return;
+  }
   if (view === "race") { renderRace(d); return; }
 
   renderForecast(d);
+  fillVisibleSparks();
   if (state.permalink) {  // deep link: expand + scroll to the player once
     const pdga = state.permalink;
     state.permalink = null;
@@ -147,22 +215,79 @@ async function render() {
   }
 }
 
+/* The segmented controls mirror `state`, which the URL can set (a deep link,
+   or Back), so they are synced from it rather than from the last click. */
+function syncControls() {
+  document.querySelectorAll("#division-seg button")
+    .forEach((x) => x.classList.toggle("active", x.dataset.div === state.div));
+  document.querySelectorAll("#view-seg button")
+    .forEach((x) => x.classList.toggle("active", x.dataset.view === state.view));
+}
+
 document.querySelectorAll("#division-seg button").forEach((b) => {
-  b.classList.toggle("active", b.dataset.div === state.div);  // honor a deep link's division
   b.addEventListener("click", () => {
+    if (state.div === b.dataset.div) return;
     state.div = b.dataset.div;
-    history.replaceState(null, "", location.pathname + location.search);
-    document.querySelectorAll("#division-seg button").forEach((x) => x.classList.toggle("active", x === b));
+    writeHash({ push: true });
+    syncControls();
     render();
   });
 });
 
 document.querySelectorAll("#view-seg button").forEach((b) => {
   b.addEventListener("click", () => {
+    if (state.view === b.dataset.view) return;
     state.view = b.dataset.view;
-    document.querySelectorAll("#view-seg button").forEach((x) => x.classList.toggle("active", x === b));
+    writeHash({ push: true });
+    syncControls();
     render();
   });
 });
 
+// Back / Forward, or a hash edited by hand: the URL is the state
+addEventListener("popstate", () => {
+  const h = readHash() || { div: "mpo", view: "forecast", sort: { key: "p_champ", dir: "desc" }, pdga: null };
+  state.div = h.div;
+  state.view = VIEWS.has(h.view) ? h.view : "forecast";
+  state.sort = h.sort;
+  state.permalink = h.pdga;
+  syncControls();
+  render();
+});
+
+/* A fresh bundle replaced the one on screen — the network answered after the
+   page painted from the cached copy, or a detail fetch found a newer refresh.
+   Re-render, keeping the reader's place: the open row stays open and the page
+   does not jump. Offline, only the banner changes. */
+addEventListener("dgpt:bundle", (ev) => {
+  if (ev.detail.div !== state.div) return;
+  if (ev.detail.offline) { connNote(state.data[state.div]); return; }
+  const open = document.querySelector('#forecast-table tr.expandable[aria-expanded="true"]');
+  const y = scrollY;
+  render().then(() => {
+    if (open && state.view === "forecast") {
+      const tr = document.querySelector(`#forecast-table tr[data-pdga="${open.dataset.pdga}"]`);
+      if (tr) toggleDetail(tr, state.data[state.div]);
+    }
+    scrollTo(0, y);
+  });
+});
+
+// the sparkline columns can come into view without a render: a wider window,
+// or "All columns" on a phone (forecast.js re-renders the table for that one)
+addEventListener("resize", () => { if (state.view === "forecast") fillVisibleSparks(); });
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#cols-seg button")) fillVisibleSparks();
+});
+
+/* The service worker keeps the last good copy of every file so a reload with
+   no signal still paints (see sw.js for why code is network-first). Registered
+   after load so it never competes with first paint. */
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+  });
+}
+
+syncControls();
 render();
