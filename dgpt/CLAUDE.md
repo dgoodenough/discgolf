@@ -136,7 +136,7 @@ points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 382 tests, ~4s, gates every PR.
+`python -m pytest tests -q` — 387 tests, ~3s, gates every PR.
 `.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
 +7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
 that reads the wall clock should pin it instead. `tests/fixtures/`
