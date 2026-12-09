@@ -21,6 +21,10 @@ on:
         description: "Run even while a points event is live (races the live loop's publish)"
         type: boolean
         default: false
+      resnapshot:
+        description: "Replace today's prediction snapshot instead of skipping (correct a day recorded mid-incident)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -138,7 +142,9 @@ jobs:
         env:
           PDGA_USERNAME: ${{ secrets.PDGA_USERNAME }}
           PDGA_PASSWORD: ${{ secrets.PDGA_PASSWORD }}
-        run: python -m dgpt.refresh --sims 100000
+        # --resnapshot (dispatch input): replace today's snapshot block rather
+        # than keep the day's first write — notes/HARDENING.md item 8.
+        run: python -m dgpt.refresh --sims 100000 ${{ inputs.resnapshot && '--resnapshot' || '' }}
 
       # Publish first, commit state second: the site is the deliverable, and if
       # the publish fails the run goes red without having advanced anything.

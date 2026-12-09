@@ -1,7 +1,11 @@
 """Refresh everything: schedule -> results -> standings -> projections.
 
 Usage:
-    python -m dgpt.refresh [--sims 10000] [--skip-sim] [--skip-projection]
+    python -m dgpt.refresh [--sims 10000] [--skip-sim] [--skip-projection] [--resnapshot]
+
+--resnapshot replaces today's prediction snapshot instead of skipping it
+(notes/HARDENING.md item 8) — the dispatchable correction for a day recorded
+mid-incident. Without it the day's first write wins.
 
 The 2027 / EuroTour projections (dgpt.project) ride along at the end of each
 division, off the standings table this run just computed. They are a season
@@ -31,6 +35,30 @@ def banked_check(division: str, table: list[dict]) -> list[str]:
         return [f"banked check-error {division}"]
 
 
+def ingest_checks() -> list[str] | None:
+    """The invariants' live ingest checks, run before any snapshot is taken.
+
+    None when the checks themselves crashed: the snapshot is then recorded
+    but marked "unchecked", and the end-of-run invariants pass retries them
+    for the marker.
+    """
+    try:
+        from . import invariants
+        return invariants.live_violations()
+    except Exception as e:  # noqa: BLE001
+        print(f"  INGEST CHECKS COULD NOT RUN ({type(e).__name__}: {e}) — snapshots marked unchecked")
+        return None
+
+
+def snapshot_gate(division: str, ingest: list[str] | None, banked_keys: list[str]) -> list[str] | None:
+    """The violations that gate this division's snapshot (None = unchecked)."""
+    from . import invariants
+    mine = invariants.for_division(banked_keys, division)
+    if ingest is None:
+        return mine or None
+    return invariants.for_division(ingest, division) + mine
+
+
 def project_season(division: str, table: list[dict], sched: list[dict], n_sims: int) -> None:
     """Run the experimental forward-season projections for one division.
 
@@ -58,6 +86,8 @@ def main() -> None:
                     help="don't re-run the 2027 / EuroTour projections (they barely move day to day)")
     ap.add_argument("--only-if-live", action="store_true",
                     help="exit early unless an event is in progress (for the frequent live cron)")
+    ap.add_argument("--resnapshot", action="store_true",
+                    help="replace today's prediction snapshot instead of skipping (correct a bad day)")
     args = ap.parse_args()
 
     print("building schedule from PDGA API ...")
@@ -74,6 +104,8 @@ def main() -> None:
             return
         print(f"  live now: {', '.join(r['name'][:40] for r in live)}")
 
+    # Before anything is recorded: a division failing these skips its snapshot.
+    ingest = ingest_checks()
     banked_violations: list[str] = []
     for division in ("MPO", "FPO"):
         print(f"computing {division} standings ...")
@@ -86,7 +118,10 @@ def main() -> None:
             res = simulate.run(division, n_sims=args.sims)
             simulate.write_csv(res)
             export.export(res)
-            print("  " + snapshot.record(res, division))
+            print("  " + snapshot.record(
+                res, division,
+                violations=snapshot_gate(division, ingest, banked_violations),
+                replace_today=args.resnapshot))
             print("  " + liveodds.record(res, division))
             # no-points events (USDGC, Throw Pink): odds only, never fatal
             print("  " + sideodds.record(division, n_sims=args.sims))
@@ -121,7 +156,7 @@ def main() -> None:
     # The banked-points cross-check (dgpt.banked) rides in the same marker.
     try:
         from . import invariants
-        invariants.run_checks(extra=banked_violations)
+        invariants.run_checks(live=ingest, extra=banked_violations)
     except Exception as e:
         print(f"  invariant checks skipped ({e})")
 
