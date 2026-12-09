@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from dgpt import (config, export, fields, invariants, live_api, liveodds, movers, points,
-                  project, ratings, schedule, season2027, sideodds, snapshot)
+                  project, ratings, roundquality, schedule, season2027, sideodds, snapshot)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
@@ -56,6 +56,9 @@ def _isolate(monkeypatch, tmp_path):
     # by setting its own (see tests/test_sideodds.py).
     monkeypatch.setattr(config, "SIDE_EVENTS", ())
     monkeypatch.setattr(sideodds, "SIDE_CSV", tmp_path / "_side" / "side_events.csv")
+    # Tracked append-only captures: never let a test append to the real ones.
+    monkeypatch.setattr(ratings, "ARCHIVE_FILE", tmp_path / "_capture" / "ratings_archive.csv")
+    monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
 
     def _no_network(*args, **kwargs):
         raise AssertionError("network access attempted from a test")

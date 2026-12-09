@@ -76,6 +76,20 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
             print(f"  {spec.label} {division} projection skipped ({e})")
 
 
+def capture() -> None:
+    """Additive, append-only records for the offseason model work: the dated
+    ratings archive and the per-round withdrawal summary of banked events
+    (notes/MODEL_IDEAS.md items 1 and 2). Never fatal — losing a day of
+    capture must not cost the forecast its publish."""
+    from . import ratings, roundquality
+    for label, fn in (("ratings archive", ratings.archive),
+                      ("round quality", roundquality.record)):
+        try:
+            print("  " + fn())
+        except Exception as e:  # noqa: BLE001 - capture never fails the run
+            print(f"  {label} skipped ({type(e).__name__}: {e})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sims", type=int, default=simulate.DEFAULT_SIMS)
@@ -132,6 +146,8 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json())
+
+    capture()
 
     # The tour planner's bundle: a re-encode of tracked files under
     # data/tourplan/, no network. Never fatal, for the same reason as the
