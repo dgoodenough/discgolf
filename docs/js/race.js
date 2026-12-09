@@ -589,8 +589,8 @@ function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
     return `<p class="hint">No players recorded at the latest update.</p>`;
   }
   if (!rows.length) {
-    return `<p class="hint">This event has finished and banked, so it has dropped out of the
-      live projection entirely; the charts above are the record of it.</p>`;
+    return `<p class="hint">This event has finished and banked; the charts above are its
+      record.</p>`;
   }
   const body = rows.map(({ p, l, alive, out }) => {
     const was = prev ? prev[p.pdga] : null;
@@ -620,9 +620,9 @@ function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
     <th class="num" ${tipAttrs(`Change since the previous recorded update`)}>Δ</th>
     ${side ? "" : `<th class="num t2" ${tipAttrs(`Mean simulated finishing position`)}>Proj</th>`}
     ${side || cup ? "" : `<th class="num t3" ${tipAttrs(`Mean DGPT points from this event`)}>Pts</th>`}
-    <th class="num t2" ${tipAttrs(`When this player's odds last hit zero — none of the ten thousand. `
-      + `"never" means they were never above it at all — recorded for their place on the `
-      + `board, not for a chance at winning.`)}>Out</th>
+    <th class="num t2" ${tipAttrs(`When this player's odds last hit zero (won none of the 10,000 `
+      + `simulations). "never" = never above zero: listed for their place on the board, not a `
+      + `chance to win.`)}>Out</th>
     ${side || cup ? "" : `<th class="num" ${tipAttrs(`Powerball Cup odds`)}>Cup</th>`}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -637,10 +637,9 @@ function renderRace(d) {
 
   // Nothing live and nothing recorded: say so rather than showing an empty axis.
   if (!r && !live.length) {
-    el.innerHTML = `<p class="pv-intro"><b>No event in progress.</b> This tab tracks the
-      race to win the tournament that is on — every contender's odds, updated within
-      minutes of a scoring change and kept as a series, so you can see who was ever in it
-      and where it turned. It fills in as the next event plays.</p>`;
+    el.innerHTML = `<p class="pv-intro"><b>No event in progress.</b> During an event this tab
+      charts every contender's win odds, updated within minutes of each scoring change, so
+      you can see who was in it and where it turned.</p>`;
     return;
   }
   // An event that is live now always wins over a finished one still in the
@@ -730,28 +729,24 @@ function renderRace(d) {
         rows.length > living.length ? `, and <b>${rows.length - living.length}</b> no longer do`
         : ""}. ` : ""}
       ${side
-        ? `This is not a DGPT points event, so these odds are the tournament on its own: the
-           same score model, run on the real, in-progress scores, and nothing here moves the
-           standings or the Cup odds on the other tabs.${onNow ? ""
-           : ` These are the odds as it actually played out, recorded as it went.`}`
+        ? `Not a DGPT points event: the same score model on the real scores, but nothing here
+           moves the standings or Cup odds.${onNow ? ""
+           : ` These are the odds as recorded during play.`}`
         : cup
-        ? `Scores include each seed's starting strokes, and these are the same numbers as the
-           Win Cup column on the Forecast tab.${onNow ? ""
-           : ` These are the odds as it actually played out, recorded as it went.`}`
+        ? `Scores include starting strokes; these are the Forecast tab's Win Cup numbers.${onNow ? ""
+           : ` These are the odds as recorded during play.`}`
         : onNow
-        ? `Every simulated season starts from this tournament's real, in-progress scores, so
-           these are the same numbers driving the Cup odds on the other two tabs.`
-        : `These are the odds as the tournament actually played out, recorded as it went.`}</p>
+        ? `Every simulated season starts from these live scores, so these numbers drive the
+           Cup odds on the other tabs.`
+        : `These are the odds as recorded during play.`}</p>
 
     ${panel(`Who wins ${name}?`,
       series ? `${series.x.length} update${series.x.length === 1 ? "" : "s"} recorded` : "no history yet",
       `Win probability through the event, one line per contender, ${state.raceAxis === "time"
-        ? `against the clock with the hours nobody was playing cut out — inside a round the
-           pace is real, so a frantic finish is wide and a slow stretch is narrow, and a
-           break mark shows each place the clock was cut`
-        : `against how far through the event the field is, which makes every round an equal
-           slice`}. Neither view moves a number: every column is one simulation at one
-       instant${picks.length > 1 ? ", and picking a day just crops the axis to it" : ""}.`,
+        ? `against the clock with the idle hours cut out (break marks show where); within a
+           round the pace is real`
+        : `against the field's progress, every round an equal slice`}. Neither axis changes a
+       number${picks.length > 1 ? ", and picking a day only crops the axis" : ""}.`,
       chart,
       series ? `Lines are drawn for the ${series.series.length} biggest contender${
        series.series.length === 1 ? "" : "s"} — anyone above ${fmtPct(series.chart_min || 0.001)} now,
@@ -759,15 +754,13 @@ function renderRace(d) {
        series.others ? `; ${series.others} more sit above ${fmtPct(series.chart_min || 0.001)}
        but below the chart's cap` : ""}.
 ${(series.marks || []).length ? `
-       A <b>skull</b> under the axis is a player taking none of the ten thousand simulated
-       tournaments at that moment — the strongest thing this model can say about anyone.
-       Coming back takes ten times that, 0.1%, which is what the rest of this tab means by
-       alive; do it and you get a <b>phoenix</b>. The gap between the two is what stops a
-       player sitting on the floor from flickering, and it makes the bird rare — about one
-       an event. Most of these players never had a line up here: the chart draws a dozen
-       and the race records eighty.` : ""}
-       Tap the chart for the standings at that point, or drag across it with a mouse. Where
-       it is wider than the screen, swipe it sideways to reach the rest.` : "")}
+       A <b>skull</b> under the axis is a player winning none of the 10,000 simulated
+       tournaments at that moment, the strongest thing this model can say. Climbing back above
+       0.1%, this tab's meaning of alive, earns a <b>phoenix</b>; the gap between the two
+       thresholds stops flicker and keeps phoenixes rare, about one an event. Most of these
+       players never had a line: the chart draws a dozen, the race records eighty.` : ""}
+       Tap or hover the chart for the board at that moment; swipe sideways if it runs off the
+       screen.` : "")}
 
     ${fork ? panel("Where is the fork line?", "worst score still alive",
       `<b>“At what line can you stick a fork in them, cause they're done?”</b> Each line is a
@@ -782,35 +775,30 @@ ${(series.marks || []).length ? `
       `${axisTools(`<span>how often the call is wrong:</span>${
         fork.cover.map((c, i) => forkSw(`fk-c${i}`, riskLabel(c))).reverse().join("")} ·${
         forkSw("fk-deadsw", "done")}`)}<div id="fork-holder">${forkChartHtml(view)}</div>`,
-      `The guarantee runs <b>downward</b>: below a line, that is how often the winner comes
-       from down there${season ? ` — over a ${season}-event season, ${riskLabel(fork.cover[1] ?? 0.95)}
-       is ${riskEvery(fork.cover[1] ?? 0.95, season)} if you look once an event` : ""}. Above a
-       line nothing is promised, since a player can sit on the leaders' score and still be a
-       longshot, so the bands are <b>ceilings</b> on a score rather than a floor under it and
-       the clear ground at the top is where the tournament still is. They cannot cross, because
-       a more cautious call always sits further down the board — and a line is only ever a
-       score somebody is actually standing on, which is why they start bunched at even par,
-       when the whole field is there. Tap for the whole ladder at that point, and swipe the
-       chart sideways if it runs off the screen.`)
+      `The guarantee runs <b>downward</b>: a line's label is how often the winner comes from
+       below it${season ? ` — over a ${season}-event season, ${riskLabel(fork.cover[1] ?? 0.95)}
+       is ${riskEvery(fork.cover[1] ?? 0.95, season)} if you check once an event` : ""}. Above a
+       line nothing is promised (a player on the leaders' score can still be a longshot), so the
+       bands are <b>ceilings</b>, and the clear ground at the top is where the tournament still
+       is. Lines never cross, and each sits on a score someone actually holds, which is why they
+       start bunched at even par. Tap for the whole ladder at that moment; swipe sideways if the
+       chart runs off the screen.`)
       : ""}
 
     ${panel(onNow ? "Who is left, and who is out" : "How it finished",
       `${rows.length} player${rows.length === 1 ? "" : "s"}`,
       side || cup
-        ? `The ${side ? "top of the board and everyone else with a chance, at the latest update" : "whole field"}. Everyone
-           still above 0.1% comes first, in order; below them the players who have fallen
-           through it, most recently out at the top.`
-        : `The whole field, in the app's own terms: where they stand, what the model gives them,
-       and what winning here would do for their Powerball Cup odds. Everyone still above 0.1%
-       comes first, in order; below them the players who have fallen through it, most recently
-       out at the top.`,
+        ? `The ${side ? "top of the board and everyone else with a chance, at the latest update" : "whole field"}:
+           everyone above 0.1% first, then those who have fallen below it, most recently out
+           on top.`
+        : `The whole field, with their Cup odds: everyone above 0.1% first, then those who have
+       fallen below it, most recently out on top.`,
       raceTableHtml(d, tid, prev, onNow, series, side, cup),
       `Score is to par${cup ? ", starting strokes included; <b>Proj</b> is the mean simulated finish"
         : side ? "" : `; <b>Proj</b> is the mean simulated finish and <b>Pts</b> the mean DGPT
-       points this event pays them`}. <b>Δ</b> is the move since the previous recorded update, and
-       <b>Out</b> is the last time a player's odds hit zero — the same moment as their final
-       skull on the chart above. A player who climbed back out and stayed out is not listed
-       as gone at all.`)}`;
+       points this event pays them`}. <b>Δ</b> is the change since the previous update; <b>Out</b>
+       is when their odds last hit zero (their final skull above). A player who climbed back and
+       stayed above isn't listed as out.`)}`;
 
   wireRaceTips(el, view);
   wireForkTips(el, fork ? view : null);
