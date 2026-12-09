@@ -18,6 +18,11 @@ BASE_CURVES_CSV = DATA_DIR / "pointslogic" / "base_curves_2025.csv"
 
 SEASON = 2026
 
+# Who we say we are to PDGA (REST API and live scoring alike), so a request in
+# their logs points back here. The two scrapes of third-party pages keep their
+# own browser-like agents (live_api.doubles_teams, validate, tourplan).
+USER_AGENT = "dgpt-forecast/1.0 (github.com/dgoodenough/discgolf)"
+
 # Event class -> multiplier applied to the base (Elite Series) curve.
 MULTIPLIERS = {
     "elite": 1.0,
