@@ -4,8 +4,10 @@ Vanilla ES modules, no build step, no framework, no dependencies. What is in
 this directory is what GitHub Pages serves. Edit a file, reload, done.
 
 `index.html` loads `app.js` as `<script type="module">` and preloads the whole
-import graph. `how-it-works.html` is a standalone page with no JavaScript of
-its own.
+import graph. `how-it-works.html` is a standalone page whose only JavaScript
+is the theme (the inline head script and `js/theme.js`). `js/theme.js` is
+outside the import graph below: no imports, nothing imports it, each page
+loads it with its own `<script type="module">`.
 
 ## Modules
 
@@ -19,7 +21,8 @@ tab wiring. Everything else lives in `js/`:
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
 | `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in |
 | `movers.js` | the biggest-movers panel |
-| `forecast.js` | the standings table, column guide, expanded row, what-if |
+| `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
+| `theme.js` | the Dark / Light control (standalone; see above) |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
 | `race.js` | the event-odds chart and table |
 | `projection.js` | the two experimental tables (2027, EuroTour) |
@@ -77,12 +80,27 @@ its fetch waits an extra round trip behind whatever imports it.
   copy, don't edit it in place): green = positive/have/happened, red =
   negative/missing/never, yellow = pending/upcoming. `probClass()` is the one
   place that maps a probability onto that scale.
-- **Responsive columns drop by tier, not by breakpoint.** A column declares
-  `hide: "t1"`…`"t4"` and `style.css` hides `t4` first (≤940px) through `t1`
-  last (≤560px). Core columns declare no tier and never hide. The "All
-  columns" toggle overrides the lot via `.cols-all`.
+- **The forecast table never deletes a column for width.** Below 940px it
+  sits in its own scroll box (`.fc-wrap`): Player (`.c-name`) is
+  `position: sticky` on the left, everything else swipes sideways under it,
+  and the box is a viewport tall so the header stays sticky inside it. A row
+  sparkline inside that box takes `touch-action: pan-x pan-y`, or a swipe that
+  starts on one is swallowed by its probe. The column control is
+  Standard / Advanced; Advanced adds columns and breaks out to the full
+  viewport on a desktop (`.cols-all`). A new forecast column just appears —
+  no tier to choose.
+- **The secondary tables still drop by tier** (2027/EuroTour, event odds, tour
+  planner): a cell marked `t1`…`t4` is hidden `t4` first (≤940px) through `t1`
+  last (≤560px). That is legacy, not the model to copy — moving them to the
+  forecast table's scroll box is the open follow-up.
 - The page must not scroll horizontally at phone width. Wide tables and charts
-  each go in their own `.pv-scroll` container.
+  each go in their own scroll container (`.pv-scroll`, `.fc-wrap`).
+- **Both themes are first-class.** `tokens.css`'s `.ledger-light` goes on
+  `<html>` — set before first paint by an inline script in each page's head,
+  toggled and persisted (`localStorage.theme`) by `js/theme.js`, else
+  `prefers-color-scheme`. Colour only through tokens; a hard-coded hue needs a
+  `.ledger-light` counterpart (see `.rc-c*`, `.fk-c*`). Never fix a light-mode
+  problem in `tokens.css` — override in `style.css`.
 
 ## Data
 

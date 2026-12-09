@@ -11,9 +11,10 @@ site, the repo, and the published MPO bundle. Numbers quoted below are
 measured against `origin/site` as of 2026-09-04 19:57Z, three events left
 in the season.
 
-**Status.** Recommendation 1, the two unanimous cheap items, and the two
-answered open questions are implemented — see [The short list](#the-short-list)
-for what shipped and what is still open. Recommendations 2–10 are held.
+**Status.** Recommendations 1, 2, 3 and 10, the two unanimous cheap items,
+the two answered open questions and Q5's acronym treatment are implemented —
+see [The short list](#the-short-list) for what shipped and what is still open.
+Recommendations 4–9 are held.
 
 **The room**
 
@@ -332,15 +333,15 @@ the surface each one affects.
 | # | Recommendation | Surface | Status | Why it's high on the list |
 |---|---|---|---|---|
 | 1 | **Make every tooltip touch-accessible.** Tap-to-reveal on sparklines, charts, and column headers; convert `title=` header copy into a tappable glossary sheet. | mobile | **shipped** | The site's documentation is currently invisible to every phone reader. Nothing else on this list changes as many readers' experience. |
-| 2 | **Add a search / jump-to-player box, and default the table to contenders** with "show all" beneath it. | both | held | 560 rendered rows for a 45-player race; the pro's primary use case is "find my row." |
-| 3 | **Stop deleting the sparklines on phones.** Replace tier-hiding with a sticky `Player` column and horizontally scrollable data columns. | mobile | held | The signature visual is absent at exactly the width most people read at. |
+| 2 | **Add a search / jump-to-player box, and default the table to contenders** with "show all" beneath it. | both | **shipped** | 560 rendered rows for a 45-player race; the pro's primary use case is "find my row." |
+| 3 | **Stop deleting the sparklines on phones.** Replace tier-hiding with a sticky `Player` column and horizontally scrollable data columns. | mobile | **shipped** | The signature visual is absent at exactly the width most people read at. |
 | 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | held | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
 | 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | held | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
 | 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
 | 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | held | The strongest trust asset in the repo is currently a local command. |
 | 8 | **Surface leverage in the player row** — "Idlewild is worth ±19 pts of auto-bid odds to you" — instead of only in a hover-only grid on tab two. | both | held | Turns a forecast into a decision, which is what the pro actually needs. |
 | 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | held | Free from a series already stored; the most postable statistic on the site. |
-| 10 | **Light mode.** Honor `prefers-color-scheme`, add a toggle, persist it. | both | held | `.ledger-light` is already written and styled in `tokens.css` and never applied. |
+| 10 | **Light mode.** Honor `prefers-color-scheme`, add a toggle, persist it. | both | **shipped** | `.ledger-light` is already written and styled in `tokens.css` and never applied. |
 
 Plus two that are cheap and were unanimous: **make row expansion keyboard
 accessible** (`tabindex`, `role="button"`, `aria-expanded` — the SVGs already
@@ -350,8 +351,8 @@ who wants them.
 
 ## The open questions — answered
 
-Answered by the author on 2026-09-04. Q1 and Q2 are implemented; Q5 is on the
-to-do below; Q3 and Q4 stay open.
+Answered by the author on 2026-09-04. Q1, Q2 and Q5 are implemented; Q3 and
+Q4 stay open.
 
 **Q1. How wrong is the frozen cutline?** — *"I intended the what-if to be as
 lightweight as possible. If it doesn't add render time, I want it to be more
@@ -401,10 +402,10 @@ reports "no move" below 1pp, since it carries ~0.5pp of noise.
 **Q4. On a phone, is this for the fan or the pro?** — **open.** No answer yet.
 Worth noting the two hold up rec 2 and rec 8 between them.
 
-**Q5. Glossary, or inline first-use expansion?** — on the to-do. The column
-guide shipped with rec 1 spells out MPO/FPO/DGPT/GMC/MVP Open/PDGA, because
-the header copy it surfaces leans on all six. The broader treatment — inline
-first-use expansion across the site and "how it works" — is still to do.
+**Q5. Glossary, or inline first-use expansion?** — both, implemented
+2026-12-08. The column guide shipped with rec 1 stays the one glossary
+(MPO/FPO/DGPT/GMC/MVP Open/PDGA); inline first-use expansion now covers the
+rest — see [What shipped, 2026-12-08](#what-shipped-2026-12-08).
 
 ---
 
@@ -458,5 +459,80 @@ checks: every probe surface reads out on tap, marks toggle, the tip stays in
 the viewport, row expansion works from the keyboard and reports its state, the
 rounding rule holds in both bands, and desktop hover is unchanged.
 
-**Still to do from this round:** recommendations 2–10, Q3, Q4, and the broader
-acronym treatment from Q5.
+---
+
+## What shipped, 2026-12-08
+
+Offseason, measured against `origin/site` as of 2026-12-08 00:31Z: the MPO
+bundle has 559 rendered rows, 32 of them contenders (the Cup field, all at
+100%); FPO 195 and 20.
+
+**Recommendation 2 — find a player; contenders by default.**
+
+- A search box over the table, a real combobox (`role="combobox"`, listbox,
+  `aria-activedescendant`): type, arrow, Enter; Escape closes then clears.
+  Matches every word typed against the name, accent-folded ("jarvi" finds
+  Järvi), or a PDGA number by prefix; word-starts rank above buried matches,
+  then standings order. Each hit shows rank, PDGA number and Cup odds. It
+  searches the division on screen, and a miss says to try the other one.
+- Picking a player does what `#mpo-<pdga>` does — expand the row, centre it —
+  and focuses the row, which on a phone also puts the keyboard away.
+- The table opens on the contenders: `p_champ >= 0.1%` or in a live field,
+  as §6 proposed. A player found by search, or reached by permalink, joins
+  that view at their sorted place ("plus 1 you looked up") — a permalink to a
+  deep-field player would otherwise have found no row. "Show all N players"
+  sits under the table; "Contenders only" clears the looked-up rows.
+
+**Recommendation 3 — nothing is deleted on a phone.**
+
+- The forecast table no longer uses the tiers. Below 940px it sits in its own
+  scroll box, a viewport tall, with Player pinned (`position: sticky`) and
+  the rest swiping under it, so the starting-strokes sparkline and all four
+  bid columns are there at 375px. The box scrolls both ways because a
+  horizontal scroller cannot hand its sticky header to the page; this way the
+  header sticks inside it. The rank column scrolls away under the name.
+- An expanded row pins to the box's left edge and takes the box's width
+  (container query units), so a row opened mid-swipe shows its breakdown
+  rather than the far end of an empty, table-wide cell.
+- Found only by driving a touch browser: a swipe that *starts on a sparkline*
+  did not move the table — the probe's `touch-action: pan-y` swallowed it.
+  Inside the box the sparklines now take `pan-x pan-y`, the bargain the
+  event-odds chart already strikes: drag scrolls, tap reads out.
+- The column control is **Standard / Advanced**. "All columns" existed to
+  undo the tiers, and with nothing hidden it meant only "wider"; Advanced
+  keeps the full-viewport breakout on a desktop. A stale `all` reads as
+  Standard. Desktop at 1280px shows the same columns as before.
+- The 2027/EuroTour, event-odds and tour-planner tables still drop by tier;
+  moving them to the same box is the follow-up.
+
+**Recommendation 10 — light mode.** `.ledger-light` goes on `<html>`, chosen
+before first paint by an inline head script (stored choice, else
+`prefers-color-scheme`), so there is no dark flash; `js/theme.js` wires a
+Dark / Light control on both pages, persists to `localStorage`, and keeps
+following the system for anyone who never chose. `color-scheme` turns the
+native scrollbars and the search field over too. `tokens.css` is untouched.
+Every view was screenshotted in both themes; the one fix needed was the
+leverage grid's fill, which used `--pend` (a dark ochre text colour in
+newsprint, under a black figure) and now uses `--pend-solid`. The race and
+fork-line palettes already had newsprint variants. The "What's left" panels
+render nothing in the offseason, so they were reviewed from their CSS, not
+seen — worth a look in light mode at the first in-season refresh.
+
+**Q5 — acronyms.** The header spells out DGPT, MPO, FPO and PDGA on every
+tab; the table's footnote expands DGPT, names GMC and the MVP Open as the
+playoffs, and links to the column guide's names block (opening it) rather
+than repeating it. How it works expands DGPT, MPO, FPO and PDGA in its first
+paragraph, GMC, MVP Open and USDGC where they first appear, and points at the
+column guide for the full list.
+
+Verified with Playwright against the real bundle, desktop 1280 and a 390×844
+`hasTouch` phone, each in both themes — 141 checks: no console errors, no
+page-level horizontal scroll on any tab, Player and its header pinned after
+a real touch swipe (from a number cell and from a sparkline), header sticky in
+the box, a sparkline tap still reads out, keyboard search finds the last-placed
+MPO player (560th) and expands, centres and focuses his row, pointer search,
+FPO search by PDGA number, show all / contenders, Advanced, a cold permalink to
+a non-contender, and the theme choice surviving reloads ahead of first paint.
+
+**Still to do from this round:** recommendations 4–9, Q3, Q4, and moving the
+secondary tables off the tiers.

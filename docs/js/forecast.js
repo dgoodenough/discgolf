@@ -4,7 +4,7 @@
    The site's main view. `toggleDetail` is exported as well as `renderForecast`
    because a player permalink (#mpo-75412) has to open a row from the shell. */
 
-import { $, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, ordinal, state } from "./core.js";
+import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, ordinal, state } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, countedTids, eventLink, fieldCell, liveThru, liveTidSet, nameCell, placeTag, playoffNote, probClass, shortName, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
 import { eventProj, replay } from "./sim.js";
@@ -62,7 +62,7 @@ function colGuideHtml(cols, meta) {
         Percentages above 10% are shown to the whole percent — open any row for the
         unrounded figures.</p>
       <dl class="cg-dl">${rows}</dl>
-      <p class="cg-band">Names</p>
+      <p class="cg-band" id="cg-names">Names</p>
       <dl class="cg-dl">${acr}</dl>
       <p class="cg-note">Top ${meta.cut} in the standings qualify directly for a field of
         ${meta.field_size}. <a href="how-it-works.html">How the points system works</a>.</p>
@@ -125,8 +125,9 @@ function asIsCell(p, meta) {
   return `<span class="asis" ${tipAttrs(tip)}><b class="${cls}">${a.rank}</b>${arrow}${tag}</span>`;
 }
 
-// Columns in priority order (left = most important). `hide` marks the tier
-// that drops out first as the screen narrows (core columns never hide).
+// Columns in priority order (left = most important). None of them is ever
+// hidden for width: below 940px the table scrolls sideways in its own box with
+// Player pinned (UX_IDEAS rec 3), so a phone sees every column a desktop does.
 // `adv` columns only exist in the Advanced view.
 function forecastCols(meta, adv = false) {
   const perf = meta.field_size - meta.cut; // MVP-performance championship spots
@@ -140,10 +141,10 @@ function forecastCols(meta, adv = false) {
   // distribution only implies — where you actually tee off — so it takes the
   // slot outright, and Advanced keeps both. Bundles published before the seed
   // ladder existed have no `strokes`, and fall back to the old column alone.
-  const finishCol = { key: "spark", label: "Finish distribution", hide: "t1", num: false, sortable: false,
+  const finishCol = { key: "spark", label: "Finish distribution", num: false, sortable: false,
     title: `Where they finish in the final World Standings across all ${meta.n_sims.toLocaleString()} simulated seasons, as a distribution — one bar per position, green inside the top ${meta.cut}, and a last bar for ${meta.max_hist_rank}th or worse`,
     cell: (p) => sparkCell(p, meta) };
-  const strokesCol = { key: "strokes", label: "Starting strokes", hide: "t1", num: false, sortable: false,
+  const strokesCol = { key: "strokes", label: "Starting strokes", num: false, sortable: false,
     title: `Distribution of the score they'd start the Cup on: their projected finishing position run through the seed ladder (${fmtStroke((meta.start_strokes || { values: [0] }).values[0])} for the No. 1 seed, E for the bottom seeds), with a final bar for the seasons they miss the field`,
     cell: (p) => strokesCell(p, meta) };
   const distCols = !(meta.start_strokes && meta.start_strokes.values)
@@ -151,7 +152,7 @@ function forecastCols(meta, adv = false) {
   // Bundles published before the Cup was simulated carry no p_cup_win; the
   // column is dropped rather than shown as a table of zeroes.
   const hasCupWin = meta.cup_rounds > 0;
-  const flagCol = { key: "country", label: "Nat.", hide: "t4", num: false, get: (p) => p.country || "zz",
+  const flagCol = { key: "country", label: "Nat.", num: false, get: (p) => p.country || "zz",
     cell: (p) => p.country ? `<span class="flag" title="${p.country}">${flagEmoji(p.country)}</span>` : "", dir0: "asc" };
   return [
     { key: "rank", label: "#", num: true, get: (p) => p.rank, cell: (p) => `<span class="dim">${p.rank}</span>`, dir0: "asc" },
@@ -162,64 +163,221 @@ function forecastCols(meta, adv = false) {
       title: `Where they would finish the standings if play stopped now and the event were final — not a forecast. ${asIsBasis(meta)}. ▲▼ is the move from the current standings${meta.as_is.decides_cup ? ". Green is in the Cup field, red is out; MVP and inv mark a Cup spot from an MVP Open finish or an event-win invite" : ""}`,
       get: (p) => p.as_is ? p.as_is.rank : 1e9, cell: (p) => asIsCell(p, meta), dir0: "asc" }] : []),
     { key: "p_champ", label: "Cup", title: "P(in the Powerball Cup field): automatic bid, MVP-performance qualifier, or a DGPT/Major event win (special invite — 100% if already won)", num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
-    ...(hasCupWin ? [{ key: "p_cup_win", label: "Win Cup", hide: "t1", title: `P(wins the Powerball Cup): the four-round championship played out from each seed's starting strokes, over every season where they reach it. Unlike Cup, this one is a race — the whole field's odds add to 100%`, num: true, get: (p) => p.p_cup_win ?? 0, cell: (p) => `<b class="${probClass(p.p_cup_win ?? 0)}">${fmtPct(p.p_cup_win ?? 0)}</b>`, dir0: "desc" }] : []),
-    { key: "mean_pts", label: "Proj. pts", hide: "t1", num: true, get: (p) => p.mean_pts, cell: (p) => `<span class="dim">${fmtPts(p.mean_pts)}</span>`, dir0: "desc" },
+    ...(hasCupWin ? [{ key: "p_cup_win", label: "Win Cup", title: `P(wins the Powerball Cup): the four-round championship played out from each seed's starting strokes, over every season where they reach it. Unlike Cup, this one is a race — the whole field's odds add to 100%`, num: true, get: (p) => p.p_cup_win ?? 0, cell: (p) => `<b class="${probClass(p.p_cup_win ?? 0)}">${fmtPct(p.p_cup_win ?? 0)}</b>`, dir0: "desc" }] : []),
+    { key: "mean_pts", label: "Proj. pts", num: true, get: (p) => p.mean_pts, cell: (p) => `<span class="dim">${fmtPts(p.mean_pts)}</span>`, dir0: "desc" },
     ...distCols,
-    { key: "p_cut", label: "Auto Bid", hide: "t2", title: `P(finish top ${meta.cut} in World Standings — automatic Powerball Cup berth)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
-    { key: "p_mvp_qual", label: "MVP Bid", hide: "t2", title: `P(earns a Cup spot via a top-${perf} MVP Open finish, outside the standings cut)`, num: true, get: (p) => p.p_mvp_qual, cell: (p) => `<span class="${probClass(p.p_mvp_qual)}">${fmtPct(p.p_mvp_qual)}</span>`, dir0: "desc" },
-    { key: "p_gmc", label: "GMC", hide: "t3", title: `P(makes the Green Mountain Championship field — signed up already, or reached by a later registration wave: top ${meta.gmc_cut} on points, expanding to ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => p.p_gmc, cell: (p) => fieldCell(p.p_gmc, p.reg_gmc, "Green Mountain Championship"), dir0: "desc" },
-    { key: "p_mvp", label: "MVP", hide: "t3", title: `P(makes the MVP Open field — signed up already, or reached by a later invite tier: top ${meta.mvp_cut} on points, plus the top ${meta.mvp_perf || 8} GMC finishers from outside the field)`, num: true, get: (p) => p.p_mvp, cell: (p) => fieldCell(p.p_mvp, p.reg_mvp, "MVP Open"), dir0: "desc" },
-    { key: "rating", label: "Rating", hide: "t4", num: true, get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
-    { key: "starts", label: "Starts", hide: "t4", num: true, get: (p) => p.banked.length, cell: (p) => `<span class="dim">${p.banked.length}</span>`, dir0: "desc" },
-    { key: "mean_rank", label: "Proj. rank", hide: "t4", num: true, get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
+    { key: "p_cut", label: "Auto Bid", title: `P(finish top ${meta.cut} in World Standings — automatic Powerball Cup berth)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
+    { key: "p_mvp_qual", label: "MVP Bid", title: `P(earns a Cup spot via a top-${perf} MVP Open finish, outside the standings cut)`, num: true, get: (p) => p.p_mvp_qual, cell: (p) => `<span class="${probClass(p.p_mvp_qual)}">${fmtPct(p.p_mvp_qual)}</span>`, dir0: "desc" },
+    { key: "p_gmc", label: "GMC", title: `P(makes the Green Mountain Championship field — signed up already, or reached by a later registration wave: top ${meta.gmc_cut} on points, expanding to ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => p.p_gmc, cell: (p) => fieldCell(p.p_gmc, p.reg_gmc, "Green Mountain Championship"), dir0: "desc" },
+    { key: "p_mvp", label: "MVP", title: `P(makes the MVP Open field — signed up already, or reached by a later invite tier: top ${meta.mvp_cut} on points, plus the top ${meta.mvp_perf || 8} GMC finishers from outside the field)`, num: true, get: (p) => p.p_mvp, cell: (p) => fieldCell(p.p_mvp, p.reg_mvp, "MVP Open"), dir0: "desc" },
+    { key: "rating", label: "Rating", num: true, get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
+    { key: "starts", label: "Starts", num: true, get: (p) => p.banked.length, cell: (p) => `<span class="dim">${p.banked.length}</span>`, dir0: "desc" },
+    { key: "mean_rank", label: "Proj. rank", num: true, get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
     ...advCols,
   ];
 }
 
+/* ==========================================================================
+   WHICH ROWS, AND FINDING ONE (UX_IDEAS rec 2)
+
+   The table used to open on every player with a standings row — 560 of them,
+   for a race 45 people are in — and the pro's one use of it was "find my row".
+   It now opens on the contenders, with the rest one control away, and a search
+   box reaches anyone in either set.
+
+   A contender is anyone at 0.1% or better for the Cup (the smallest figure the
+   table prints as a number rather than "<0.1%"), or anyone in a field that is
+   live right now: a live event is where a longshot's odds can move, and the
+   reader watching it should not have to go looking for them.
+   ========================================================================== */
+const isContender = (p) => p.p_champ >= 0.001 || !!(p.live && Object.keys(p.live).length);
+
+/* Players a search or a permalink pulled into the contenders view, per
+   division — a PDGA number found in MPO means nothing in the FPO list. They
+   stay in the table, at their sorted place, until the reader asks for the
+   contenders-only view again. */
+function revealed(div) {
+  state.fcReveal = state.fcReveal || {};
+  return (state.fcReveal[div] = state.fcReveal[div] || new Set());
+}
+
+// accents off and lower-case, so "jarvi" finds Järvi
+const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/* Best matches first: a PDGA number by prefix (exact first); a name by every
+   word typed appearing in it, those that start a word ahead of those buried
+   inside one, then standings order. */
+function searchPlayers(pool, q, limit = 8) {
+  q = fold(q.trim());
+  if (!q) return [];
+  if (/^\d+$/.test(q)) {
+    return pool.filter((p) => String(p.pdga).startsWith(q))
+      .sort((a, b) => (String(b.pdga) === q) - (String(a.pdga) === q) || a.rank - b.rank)
+      .slice(0, limit);
+  }
+  const toks = q.split(/\s+/);
+  const scored = [];
+  for (const p of pool) {
+    const name = fold(p.name);
+    if (!toks.every((t) => name.includes(t))) continue;
+    const words = name.split(/[\s-]+/);
+    const lead = toks.filter((t) => words.some((w) => w.startsWith(t))).length;
+    scored.push([p, (name.startsWith(toks[0]) ? 2 : 0) + lead]);
+  }
+  return scored.sort((a, b) => b[1] - a[1] || a[0].rank - b[0].rank).slice(0, limit).map((x) => x[0]);
+}
+
+function searchHtml(div) {
+  return `<div class="fc-search" role="search">
+    <label class="vh" for="fc-q">Find a player</label>
+    <input type="search" id="fc-q" class="fc-q" placeholder="Find an ${div.toUpperCase()} player — name or PDGA #"
+      autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fc-results">
+    <ul id="fc-results" class="fc-results" role="listbox" aria-label="Matching players" hidden></ul>
+  </div>`;
+}
+
+/* Combobox wiring: type to list, arrows to move, Enter to jump, Escape to
+   close. Picking a player does what the permalink does — expand the row and
+   bring it to the middle of the screen — without needing to know the number. */
+function wireSearch(el, pool, jump) {
+  const input = el.querySelector("#fc-q");
+  const list = el.querySelector("#fc-results");
+  let hits = [], active = -1;
+  const close = () => {
+    list.hidden = true; input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant"); active = -1;
+  };
+  const mark = (i) => {
+    active = i;
+    list.querySelectorAll("[role=option]").forEach((o, k) => o.setAttribute("aria-selected", k === i ? "true" : "false"));
+    if (i >= 0) {
+      input.setAttribute("aria-activedescendant", `fc-opt-${i}`);
+      list.children[i].scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  };
+  const show = () => {
+    const q = input.value.trim();
+    if (!q) { close(); return; }
+    hits = searchPlayers(pool, q);
+    const other = state.div === "mpo" ? "FPO" : "MPO";
+    list.innerHTML = hits.length
+      ? hits.map((p, i) => `<li role="option" id="fc-opt-${i}" data-pdga="${p.pdga}" aria-selected="false">
+          <span class="fc-r-name">${esc(p.name)}</span>
+          <span class="fc-r-meta">#${p.rank} · PDGA ${p.pdga} · Cup <b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b></span></li>`).join("")
+      : `<li class="fc-r-none" role="presentation">No ${state.div.toUpperCase()} player matches “${esc(q)}”. Looking for an ${other} player? Switch division above.</li>`;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    mark(hits.length ? 0 : -1);
+  };
+  input.addEventListener("input", show);
+  input.addEventListener("focus", () => { if (input.value.trim()) show(); });
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      if (list.hidden) show();
+      if (!hits.length) return;
+      ev.preventDefault();
+      mark((active + (ev.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length);
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (list.hidden) show();
+      const p = hits[active >= 0 ? active : 0];
+      if (p) jump(p.pdga);
+    } else if (ev.key === "Escape") {
+      if (!list.hidden) { ev.preventDefault(); close(); }
+      else if (input.value) { ev.preventDefault(); input.value = ""; }
+    }
+  });
+  // pointerdown, not click: a click lands after the input's blur has already
+  // closed the list, and on a phone the tap would fall through to the table
+  list.addEventListener("pointerdown", (ev) => {
+    const li = ev.target.closest("[role=option]");
+    if (!li) return;
+    ev.preventDefault();
+    jump(+li.dataset.pdga);
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+}
+
+/* The names block of the column guide, opened and brought into view — the
+   acronyms are spelled out there once, and linked to rather than repeated. */
+function openNames(el) {
+  const guide = el.querySelector("details.colguide");
+  if (!guide) return;
+  guide.open = true;
+  (guide.querySelector("#cg-names") || guide).scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
 function renderForecast(d) {
   const meta = d.meta;
-  const cols = forecastCols(meta, state.colsMode === "adv");
+  // "all" was a third column mode, from before the table stopped hiding
+  // columns for width; anything that still carries it reads as Standard
+  if (state.colsMode === "all") state.colsMode = "auto";
+  const adv = state.colsMode === "adv";
+  const cols = forecastCols(meta, adv);
   const sort = state.sort;
   const col = cols.find((c) => c.key === sort.key) || cols[0];
-  const rows = [...d.players].filter(
+  const pool = d.players.filter(
     (p) => p.points > 0 || p.p_field >= 0.0005
       || (p.live && Object.keys(p.live).length)
       || (p.att && p.att.some((a) => a >= 0.999))  // registered for a future event
   );
+  const div = state.div;
+  const shown = revealed(div);
+  // a permalink to a deep-field player has to find its row: app.js opens it
+  // straight after this render
+  if (state.permalink) shown.add(state.permalink);
+  const nContend = pool.filter(isContender).length;
+  // a bundle with no contenders (or nothing but) has nothing to fold away
+  const all = !!(state.fcAll && state.fcAll[div]) || nContend === 0 || nContend === pool.length;
+  const rows = all ? [...pool] : pool.filter((p) => isContender(p) || shown.has(p.pdga));
   rows.sort((a, b) => {
     const av = col.get(a), bv = col.get(b);
     const cmp = av < bv ? -1 : av > bv ? 1 : 0;
     return (sort.dir === "asc" ? cmp : -cmp) || a.rank - b.rank;
   });
 
+  const cellCls = (c) => [c.num ? "num" : "", c.key === "spark" || c.key === "strokes" ? "sparkcell" : "",
+    c.key === "country" ? "flagcell" : "", c.key === "name" ? "c-name" : ""].join(" ").trim();
   const head = cols.map((c) => {
     const active = c.key === sort.key;
     const arrow = active ? (sort.dir === "asc" ? " ▲" : " ▼") : "";
-    const cls = [c.num ? "num" : "", c.sortable === false ? "" : "sortable", active ? "sorted" : "", c.hide || ""].join(" ").trim();
+    const cls = [cellCls(c), c.sortable === false ? "" : "sortable", active ? "sorted" : ""].join(" ").trim();
     return `<th class="${cls}" data-key="${c.key}"${c.title ? ` title="${c.title}"` : ""}>${c.label}${arrow}</th>`;
   }).join("");
 
   const body = rows.map((p) =>
     `<tr class="expandable" data-pdga="${p.pdga}" tabindex="0" aria-expanded="false">` +
-    cols.map((c) => `<td class="${[c.num ? "num" : "", c.key === "spark" || c.key === "strokes" ? "sparkcell" : "", c.key === "country" ? "flagcell" : "", c.hide || ""].join(" ").trim()}">${c.cell(p)}</td>`).join("") +
+    cols.map((c) => `<td class="${cellCls(c)}">${c.cell(p)}</td>`).join("") +
     "</tr>"
   ).join("");
+
+  const extra = all ? 0 : rows.length - nContend;
+  const scope = all
+    ? (nContend && nContend < pool.length
+      ? `All ${pool.length} players with points or a field to play. <button class="btn fc-more" id="fc-all" data-all="0">Contenders only (${nContend})</button>`
+      : `${pool.length} players.`)
+    : `${nContend} contenders: a 0.1% or better shot at the Cup, or in a live field${
+        extra ? `, plus ${extra} you looked up` : ""}. <button class="btn fc-more" id="fc-all" data-all="1">Show all ${pool.length} players</button>`;
 
   const el = $("#view-forecast");
   el.innerHTML = `
     ${moversHtml(d, state.div)}
     <div class="table-tools">
+      ${searchHtml(div)}
       ${colGuideHtml(cols, meta)}
-      <div class="seg" id="cols-seg">
-        ${[["auto", "Auto"], ["all", "All columns"], ["adv", "Advanced"]].map(([k, lbl]) =>
-          `<button data-mode="${k}" class="${state.colsMode === k ? "active" : ""}">${lbl}</button>`).join("")}
+      <div class="seg" id="cols-seg" role="group" aria-label="Columns">
+        ${[["auto", "Standard"], ["adv", "Advanced"]].map(([k, lbl]) =>
+          `<button data-mode="${k}" class="${state.colsMode === k ? "active" : ""}" aria-pressed="${state.colsMode === k}">${lbl}</button>`).join("")}
       </div>
     </div>
-    <div class="table-wrap${state.colsMode !== "auto" ? " cols-all" : ""}">
-      <table class="table-ledger${meta.as_is ? " has-asis" : ""}" id="forecast-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+    <div class="table-wrap fc-wrap${adv ? " cols-all" : ""}">
+      <table class="table-ledger fc-table${meta.as_is ? " has-asis" : ""}" id="forecast-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
     </div>
-    <p class="dim" style="font-size:.75rem;margin-top:6px">${rows.length} players · click a column to sort · click a row for the event breakdown and inline what-if · tap or hover a sparkline for exact odds · <b>Cup</b> = Auto Bid + MVP Bid + event-winner invites.
-    🥇 = won a points event this year; a DGPT Elite or Major win earns a guaranteed Cup spot via special invite (Cup = 100%), so these odds already include winning a remaining event.
+    <p class="fc-scope">${scope}</p>
+    <p class="dim" style="font-size:.75rem;margin-top:6px">Click a column to sort · click a row for the event breakdown and inline what-if · tap or hover a sparkline for exact odds · on a narrow screen the table swipes sideways and Player stays put. <b>Cup</b> = Auto Bid + MVP Bid + event-winner invites.
+    🥇 = won a points event this year; a Disc Golf Pro Tour (DGPT) Elite or Major win earns a guaranteed Cup spot via special invite (Cup = 100%), so these odds already include winning a remaining event.
+    GMC and the MVP Open are the two playoff events — every name the columns use is spelled out in the <button class="linkbtn" id="fc-names">column guide</button>.
     <br>${playoffNote(meta)}</p>`;
 
   // switching the movers window re-renders, so remember the panel was open
@@ -235,6 +393,14 @@ function renderForecast(d) {
   el.querySelectorAll("#cols-seg button").forEach((b) =>
     b.addEventListener("click", () => { state.colsMode = b.dataset.mode; renderForecast(d); })
   );
+  const allBtn = el.querySelector("#fc-all");
+  if (allBtn) allBtn.addEventListener("click", () => {
+    state.fcAll = state.fcAll || {};
+    state.fcAll[div] = allBtn.dataset.all === "1";
+    if (!state.fcAll[div]) shown.clear();
+    renderForecast(d);
+  });
+  el.querySelector("#fc-names").addEventListener("click", () => openNames(el));
   el.querySelectorAll("th.sortable").forEach((th) =>
     th.addEventListener("click", () => {
       const key = th.dataset.key;
@@ -259,6 +425,20 @@ function renderForecast(d) {
     });
   });
   wireSparkTips(el, meta);
+  wireSearch(el, pool, (pdga) => {
+    // not among the rows on screen: pull them in at their sorted place first
+    if (!el.querySelector(`#forecast-table tr[data-pdga="${pdga}"]`)) {
+      shown.add(pdga);
+      renderForecast(d);
+    }
+    const tr = el.querySelector(`#forecast-table tr[data-pdga="${pdga}"]`);
+    if (!tr) return;
+    if (tr.getAttribute("aria-expanded") !== "true") toggleDetail(tr, d);
+    // the row takes focus so Enter/Space act on it at once — and, on a phone,
+    // so the keyboard gets out of the way of the row it just found
+    tr.focus({ preventScroll: true });
+    tr.scrollIntoView({ block: "center" });
+  });
 }
 
 function toggleDetail(tr, d) {
@@ -281,7 +461,9 @@ function toggleDetail(tr, d) {
   detail.className = "detail";
   const td = document.createElement("td");
   td.colSpan = tr.children.length;
-  td.innerHTML = detailHtml(p, d);
+  // pinned to the left of the scroll box, so a row opened while the table is
+  // swiped sideways still shows its breakdown rather than the far end of it
+  td.innerHTML = `<div class="detail-inner">${detailHtml(p, d)}</div>`;
   detail.appendChild(td);
   tr.after(detail);
   wireWhatif(detail, p, d);

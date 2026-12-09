@@ -11,6 +11,13 @@
 <meta property="og:url" content="https://dgoodenough.github.io/discgolf/how-it-works.html">
 <meta property="og:image" content="https://dgoodenough.github.io/discgolf/card.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<!-- the reader's theme before first paint; see js/theme.js -->
+<script>
+try { var t = localStorage.getItem("theme");
+  if (t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches)
+    document.documentElement.classList.add("ledger-light"); } catch (e) {}
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 <script data-goatcounter="https://dgoodenough.goatcounter.com/count"
@@ -19,11 +26,22 @@
 <body class="ledger">
 <div class="page">
   <h1>How the DGPT points system works</h1>
-  <p class="hint"><a href="index.html">← back to the forecast</a></p>
-  <p>The Disc Golf Pro Tour crowns its season champion at the <b>Powerball Cup</b>
-  (the DGPT Championship). Who gets to play in it is decided by the
-  <b>Powerball DGPT World Standings</b> — a season-long points race. This page
-  explains how the points work, what counts, and how a player gets in.</p>
+  <div class="page-top">
+    <p class="hint"><a href="index.html">← back to the forecast</a></p>
+    <div class="seg" id="theme-seg" role="group" aria-label="Colour theme">
+      <button data-theme="dark">Dark</button>
+      <button data-theme="light">Light</button>
+    </div>
+  </div>
+  <p>The Disc Golf Pro Tour (<b>DGPT</b>) crowns its season champion at the
+  <b>Powerball Cup</b> (the DGPT Championship). Who gets to play in it is decided
+  by the <b>Powerball DGPT World Standings</b> — a season-long points race, kept
+  separately for the tour's two divisions, <b>MPO</b> (Mixed Pro Open) and
+  <b>FPO</b> (Female Pro Open). Every result and rating behind it comes from the
+  <b>PDGA</b>, the Professional Disc Golf Association. This page explains how the
+  points work, what counts, and how a player gets in. Every name the forecast
+  uses is also kept in one list, in its column guide —
+  <a href="index.html">“What do these columns mean?”</a>, just above the table.</p>
 
   <div class="band">1 · Every event awards points by finishing place</div>
   <p>Each points event awards points on a fixed curve: the winner gets the
@@ -145,7 +163,7 @@
     <thead><tr><th>Class</th><th>What counts</th></tr></thead>
     <tbody>
       <tr><td>DGPT + DGPT+ (incl. doubles)</td><td>best <b>10</b> finishes (of ~15 events)</td></tr>
-      <tr><td>Playoffs (GMC + MVP Open)</td><td><b>both</b> count, always</td></tr>
+      <tr><td>Playoffs: the Green Mountain Championship (GMC) and the MVP Open (MVP is the disc maker that sponsors it, not an award)</td><td><b>both</b> count, always</td></tr>
       <tr><td>Majors</td><td>best <b>2</b> — MPO has 3 eligible majors, FPO has 4</td></tr>
       <tr><td>JomezPro bonus</td><td>all of it, on top</td></tr>
     </tbody>
@@ -153,7 +171,7 @@
   <p>That's 14 counted finishes plus bonus, for a theoretical maximum of
   <b>2,800 points</b>. Wrinkles: the Heinola Open awards <b>no FPO points</b>
   (it ends four days before the U.S. Women's Championship), and the
-  <b>USDGC awards no points</b> because it falls after the points season ends at
+  <b>United States Disc Golf Championship (USDGC) awards no points</b> because it falls after the points season ends at
   the MVP Open. In the forecast's expanded player view, finishes that don't
   count are struck through.</p>
 
@@ -439,5 +457,6 @@
     <p><a href="index.html">← back to the forecast</a></p>
   </footer>
 </div>
+<script type="module" src="js/theme.js"></script>
 </body>
 </html>

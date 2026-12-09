@@ -15,6 +15,31 @@ html, body { margin: 0; }
 #top .stakes .al { color: var(--pend); }  /* still contested = pending (yellow) */
 #top .sub { margin: 5px 0 0; color: var(--ink-2); font-size: var(--fs-small); }
 #live-note { margin: 5px 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--neg); }
+/* first-use spelling-out of the acronyms every view leans on (UX_IDEAS Q5);
+   the full list is the column guide's names block */
+#top .names-line { margin: 4px 0 0; color: var(--ink-3); font-size: var(--fs-caption); max-width: 78ch; }
+#top .names-line b { color: var(--ink-2); font-weight: 600; }
+
+/* ---- light mode (UX_IDEAS rec 10) ------------------------------------------
+   The palette is tokens.css's own `.ledger-light`, applied to <html> by the
+   inline script in each page's head and by js/theme.js; nothing here redefines
+   a token. `color-scheme` is what turns the native bits — scrollbars, the
+   search field, selects — over with it. */
+:root { color-scheme: dark; }
+:root.ledger-light { color-scheme: light; }
+/* The theme control's state is drawn from the root class, not from a class the
+   module sets, so the right button is lit from the first paint. */
+#theme-seg button { padding: 6px 10px; }
+:root:not(.ledger-light) #theme-seg [data-theme="dark"],
+:root.ledger-light #theme-seg [data-theme="light"] {
+  background: var(--band); color: var(--band-ink); font-weight: 700;
+}
+.page-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.page-top .seg { font-size: var(--fs-small); }
+.page-top .seg button { padding: 3px 10px; }
+/* The float shadows are a dark-page device; on newsprint a softer one reads
+   as lift rather than a smudge. */
+.ledger-light .fc-results { box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
 /* last-update age: dotted underline marks it as hoverable for the exact time,
    and it turns warning-coloured when the publish is later than the pipeline's
    own cadence should allow */
@@ -35,8 +60,8 @@ html, body { margin: 0; }
 .seg button.active { background: var(--band); color: var(--band-ink); font-weight: 700; }
 
 /* tables */
-/* guide on the left, column-mode control on the right; they stack rather than
-   crush each other once the guide's summary no longer fits beside the seg */
+/* search on the left, then the guide, then the column-mode control; they wrap
+   rather than crush each other once one line can no longer hold all three */
 .table-tools {
   display: flex; justify-content: space-between; align-items: flex-start;
   gap: 8px; flex-wrap: wrap; margin: 2px 0 6px;
@@ -46,25 +71,62 @@ html, body { margin: 0; }
 /* open, the guide takes the full row so its definitions get the whole width */
 .table-tools > .colguide[open] { flex-basis: 100%; order: 1; }
 .table-tools .btn { font-size: var(--fs-small); padding: 4px 10px; }
+
+/* ---- find a player (UX_IDEAS rec 2) --------------------------------------
+   A combobox over the table: the list floats over the rows below it rather
+   than pushing them down, so typing does not move the thing being searched. */
+.fc-search { position: relative; flex: 0 1 300px; min-width: 0; }
+.ledger .fc-q {
+  width: 100%; box-sizing: border-box; font-size: var(--fs-small); padding: 4px 9px;
+  /* 16px stops iOS zooming the page on focus; the box is small enough not to mind */
+}
+@media (pointer: coarse) { .ledger .fc-q { font-size: 16px; padding: 5px 9px; } }
+.fc-q:focus-visible { outline: 2px solid var(--pos); outline-offset: 1px; }
+.fc-results {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 3px);
+  margin: 0; padding: 3px 0; list-style: none; max-height: min(320px, 60vh); overflow-y: auto;
+  background: var(--chrome-2); border: 1px solid var(--grid-strong); border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font-size: var(--fs-small);
+  min-width: 260px;
+}
+.fc-results [role=option] { padding: 5px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.fc-results [role=option][aria-selected=true], .fc-results [role=option]:hover { background: var(--pos-fill); }
+.fc-r-name { color: var(--ink); font-weight: 600; }
+.fc-r-meta { color: var(--ink-2); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+.fc-r-meta .pos { color: var(--pos); } .fc-r-meta .pend { color: var(--pend); }
+.fc-r-none { padding: 6px 10px; color: var(--ink-2); }
+@media (max-width: 560px) { .fc-search { flex-basis: 100%; } }
+
+/* contenders / show-all, under the table */
+.fc-scope { margin: 8px 0 0; font-size: var(--fs-small); color: var(--ink-2); }
+.fc-scope .btn { font-size: var(--fs-small); padding: 4px 10px; margin-left: 4px; }
+
+/* a button that reads as a link, for in-sentence actions that are not navigation */
+.linkbtn {
+  font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px;
+}
+.linkbtn:hover { color: var(--ink); }
+/* visually hidden, still read aloud */
+.vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* overflow-x:visible in the default view keeps the page as the scroll context
    so the header can stick; only the "all columns" view scrolls horizontally */
 .table-wrap { overflow-x: visible; }
 .table-ledger { width: 100%; }
 .table-ledger th { position: sticky; top: 0; z-index: 2; }
 
-/* Responsive columns: hide low-priority tiers as the window narrows.
-   Order of importance is #, Player, Points, Cup (core, never hidden) →
-   Proj.pts + sparkline (t1) → Auto Bid + MVP Bid (t2) → GMC + MVP (t3) →
-   Rating + Starts + Proj.rank (t4). "All columns" overrides every hide.
-   Viewport (not container) queries so no scroll-container ancestor breaks
-   the sticky header. */
+/* Responsive tiers — for the secondary tables only (2027/EuroTour, event odds,
+   the tour planner). A cell marked t1…t4 drops out as the window narrows, t4
+   first. The forecast table no longer uses them: see "the forecast table on a
+   narrow screen" below. */
 @media (max-width: 940px) { .t4 { display: none; } }
 @media (max-width: 790px) { .t3 { display: none; } }
 @media (max-width: 690px) { .t2 { display: none; } }
 @media (max-width: 560px) { .t1 { display: none; } }
-/* All/Advanced: break out of the content column to the full viewport so the
-   wide table uses the whole screen before it needs to scroll (the movers box
-   and header stay at content width) */
+/* Advanced (and the projection tabs' all-columns view): break out of the
+   content column to the full viewport so the wide table uses the whole screen
+   before it needs to scroll (the movers box and header stay at content width) */
 .table-wrap.cols-all {
   overflow-x: auto;
   width: calc(100vw - 32px);
@@ -74,6 +136,49 @@ html, body { margin: 0; }
 .table-wrap.cols-all .t3, .table-wrap.cols-all .t4 { display: table-cell; }
 /* let the table exceed the wrap so it scrolls (don't cram) */
 .table-wrap.cols-all .table-ledger { width: auto; min-width: 100%; }
+
+/* ---- the forecast table on a narrow screen (UX_IDEAS rec 3) ---------------
+   Nothing is deleted for width any more. Below 940px — where the old tiers
+   began dropping columns — the table gets its own scroll box: Player is pinned
+   on the left and everything else swipes sideways under it, so the sparklines
+   survive at 375px. The box is a viewport tall and scrolls both ways, which
+   keeps the header sticky inside it (a horizontal scroller cannot hand its
+   sticky header to the page). The page itself never scrolls sideways.
+
+   `container-type` lets an expanded row size itself to the box (cqw) rather
+   than to the full, swiped-wide table. */
+.fc-wrap { container-type: inline-size; }
+@media (max-width: 940px) {
+  .fc-wrap {
+    overflow: auto; overscroll-behavior-x: contain;
+    max-height: calc(100vh - 40px); max-height: calc(100svh - 40px);
+    border: 1px solid var(--grid);
+  }
+  .fc-wrap .table-ledger { width: max-content; min-width: 100%; }
+  /* Advanced has no breakout to make on a screen this narrow */
+  .fc-wrap.cols-all { width: auto; margin-left: 0; }
+  /* The event-odds bargain (.rc-svg.probe, below), for the same reason: a row
+     sparkline is a third of a phone wide, and with `pan-y` a swipe that starts
+     on one is swallowed by the probe and the table will not move. Handing the
+     horizontal axis back makes a drag scroll the table; a tap still reads out. */
+  .fc-wrap .probe { touch-action: pan-x pan-y; }
+}
+/* Pinned in every mode: where the table fits, there is nothing to scroll and
+   `sticky` does nothing. Opaque backgrounds, because the cells slide under it.
+   The rank column is left to scroll away beneath the name. */
+.fc-table .c-name {
+  position: sticky; left: 0; z-index: 1; background: var(--paper);
+  box-shadow: inset -1px 0 0 var(--grid-strong);
+}
+.fc-table th.c-name { z-index: 3; background: var(--band); }
+.fc-table tbody tr:nth-child(even) > td.c-name { background: var(--paper-2); }
+.fc-table tbody tr.expandable:hover > td.c-name { background: var(--pos-fill); }
+@media (max-width: 940px) {
+  /* a long name wraps rather than taking half a phone's width */
+  .fc-table td.c-name { min-width: 7.5em; max-width: 10em; white-space: normal; line-height: 1.25; }
+}
+.detail-inner { position: sticky; left: 14px; max-width: calc(100cqw - 30px); }
+
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover { color: var(--pend-on-band, #ffd21e); }
 th.sorted { color: var(--pos-on-band, #7ee2a8); }
@@ -408,7 +513,9 @@ td.msparkcell { width: 84px; padding-top: 3px; padding-bottom: 3px; }
 .lev-tbl td.lev, .lev-tbl td.lev-na, .lev-tbl td.lev-wait { width: 96px; }
 .lev-tbl th { font-size: var(--fs-caption); }
 td.lev { position: relative; text-align: right; font-variant-numeric: tabular-nums; }
-.lev-fill { position: absolute; inset: 1px; background: var(--pend); border-radius: 2px; }
+/* --pend-solid, not --pend: the same yellow in dark, but in newsprint --pend is
+   a text colour (dark ochre) that the black "on" figure cannot be read against */
+.lev-fill { position: absolute; inset: 1px; background: var(--pend-solid); border-radius: 2px; }
 .lev-t { position: relative; }
 .lev-t.on { color: var(--band); font-weight: 700; }
 td.lev-na, td.lev-wait { color: var(--ink-3); }
