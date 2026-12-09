@@ -294,7 +294,7 @@ async function renderAmPlan() {
   if (!b) {
     $("#stakes-line").innerHTML = `<b class="al">Not published yet.</b>`;
     $("#meta-line").textContent = "no bundle available";
-    el.innerHTML = `<p class="pv-intro">The amateur planner's data has not been published yet; it goes up with the next
+    el.innerHTML = `<p class="pv-intro">The amateur planner's data hasn't been published yet; it goes up with the next
       daily refresh.</p>`;
     return;
   }

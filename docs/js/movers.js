@@ -183,7 +183,7 @@ function moversHtml(d, div) {
   const seg = tabs.map(([k, lbl]) =>
     `<button data-mwin="${k}" class="${k === active ? "active" : ""}">${lbl}</button>`).join("");
   const floor = isRank ? "3 places" : `${Math.round((active === "day" ? 0.01 : 0.02) * 100)}%`;
-  const body = rows || `<tr><td colspan="${isRank ? 10 : 11}" class="dim">No moves above ${floor} in this window — a quiet stretch.</td></tr>`;
+  const body = rows || `<tr><td colspan="${isRank ? 10 : 11}" class="dim">No moves above ${floor} in this window.</td></tr>`;
   // the day window's "now" is live, so label it as such rather than pretending
   // it's a snapshot boundary
   const since = `since ${fmtD(m.baseline)}${m.live_latest ? "" : ` → ${fmtD(m.latest)}`}`;
@@ -193,11 +193,11 @@ function moversHtml(d, div) {
   return `<details class="movers" ${state.moversOpen ? "open" : ""}><summary>${headline} ${since}</summary>
     <div class="seg movers-seg">${seg}</div>
     <table class="table-ledger detail-tbl"><thead><tr>
-      <th></th><th>Player</th><th class="num">${isRank ? "Rank" : "Cup odds"}</th><th class="num" ${tipAttrs(`${isRank ? "Places climbed this month" : "Change in Cup odds"}`)}>Δ</th><th ${tipAttrs(DRIVER_HELP)}>Likely driver</th><th ${tipAttrs(`${trendTitle}`)}>Trend</th><th class="num" ${tipAttrs(`Change in PDGA rating over the window — a monthly ratings update can move Cup odds with no event played`)}>Rating Δ</th>${
+      <th></th><th>Player</th><th class="num">${isRank ? "Rank" : "Cup odds"}</th><th class="num" ${tipAttrs(`${isRank ? "Places climbed in this window" : "Change in Cup odds"}`)}>Δ</th><th ${tipAttrs(DRIVER_HELP)}>Likely driver</th><th ${tipAttrs(`${trendTitle}`)}>Trend</th><th class="num" ${tipAttrs(`PDGA rating change over the window. A monthly ratings update can move Cup odds with no event played`)}>Rating Δ</th>${
         showLive
-          ? `<th ${tipAttrs(`Current standing and score at ${shortName((d.schedule.find((s) => s.tid === liveTid) || {}).name || "the live event")}`)}>Now</th><th class="num" ${tipAttrs(`Projected event points, against what the model expected from this player pre-event`)}>Proj. pts</th>`
+          ? `<th ${tipAttrs(`Current standing and score at ${shortName((d.schedule.find((s) => s.tid === liveTid) || {}).name || "the live event")}`)}>Now</th><th class="num" ${tipAttrs(`Projected event points vs. the pre-event expectation`)}>Proj. pts</th>`
           : `<th>Last event</th><th>Registration changes</th>`
-      }${isRank ? "" : `<th class="num" ${tipAttrs(`Projected final standings seed — where the model expects them to end the season, and so the starting strokes they carry into the Cup (top seed −7 MPO / −6 FPO). Moves here tell the seeding battles the Cup odds can't (a No. 2 vs No. 3 race between two locks)`)}>Proj. seed</th>`}<th class="num">${isRank ? "Cup odds" : "Rank"}</th>
+      }${isRank ? "" : `<th class="num" ${tipAttrs(`Projected final standings position, which sets their starting strokes in the Cup (top seed −7 MPO / −6 FPO). Shows seeding battles Cup odds can't, like No. 2 vs No. 3 between two locks`)}>Proj. seed</th>`}<th class="num">${isRank ? "Cup odds" : "Rank"}</th>
     </tr></thead><tbody>${body}</tbody></table></details>`;
 }
 
