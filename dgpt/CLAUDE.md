@@ -23,6 +23,8 @@ standings.compute()     per division, from banked results
   -> project.run()      the experimental 2027 / EuroTour tabs
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
+swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
+scorecard.write_json()  predictions/outcomes.json + docs/data/scorecard.json, never fatal
 capture()               data/ratings_archive.csv, data/round_quality.csv:
                         append-only offseason records, never fatal
 tourplan.export()       docs/data/tourplan.json, offline, never fatal
@@ -80,11 +82,21 @@ never the points schedule, so standings, movers, the scorecard and
 gates ask `sideodds.any_live()` (points events or these). `sideodds.record`
 swallows its own failures, like `asis.run`.
 
+`scorecard.py` is `evaluate` run on every refresh: once a market is decided
+(standings final, a playoff field published and played, the Cup played) it
+records who it happened for in `predictions/outcomes.json`, never rewriting a
+recorded market, then grades only the snapshots taken while that market was
+still open, against the naive "if the season ended today" forecast.
+`swings.py` cuts the biggest single-hole win-probability swings out of
+`data/live_odds.csv` into `data/hole_swings.csv`, which keeps an event's top
+swings after `liveodds.KEEP_EVENTS` prunes it — that ledger is the season
+leaderboard. Both swallow their own failures, like `feed.write_feed`.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
-`evaluate` (grades the snapshots at season's end), `banked` (the fetch-free
-points cross-check), `roundquality` (per-round withdrawal summary).
+`evaluate` (the grading functions; `scorecard` publishes them), `banked` (the
+fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Rules
 
@@ -129,14 +141,15 @@ points cross-check), `roundquality` (per-round withdrawal summary).
   expensive without checking `.github/workflows/live-refresh.yml`.
 
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
-  `data/current_ratings.json`, `data/live_odds.csv`, `data/ratings_archive.csv`,
-  `data/round_quality.csv`, `predictions/history_*.csv` and
-  `predictions/flagged_snapshots.csv` are read back on the next run and stay in git.
+  `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
+  `data/ratings_archive.csv`, `data/round_quality.csv`, `predictions/history_*.csv`,
+  `predictions/flagged_snapshots.csv` and `predictions/outcomes.json` are read
+  back on the next run and stay in git.
   `docs/data/`, `results/` and `data/standings_*.csv` are gitignored.
 
 ## Tests
 
-`python -m pytest tests -q` — 387 tests, ~3s, gates every PR.
+`python -m pytest tests -q` — 429 tests, ~3s, gates every PR.
 `.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
 +7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
 that reads the wall clock should pin it instead. `tests/fixtures/`

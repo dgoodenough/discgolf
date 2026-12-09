@@ -20,6 +20,7 @@ import { PROJ_VIEWS, renderProjection } from "./js/projection.js";
 import { renderWhatIf } from "./js/whatif.js";
 import { renderTourPlan } from "./js/tourplan.js";
 import { renderAmPlan } from "./js/amplan.js";
+import { renderScorecard } from "./js/scorecard.js";
 
 /* ---------- shell ---------- */
 
@@ -29,6 +30,7 @@ const VIEW_SECTIONS = [
   ["forecast", "#view-forecast"], ["possible", "#view-possible"],
   ["race", "#view-race"], ["next", "#view-next"], ["whatif", "#view-whatif"],
   ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
+  ["scorecard", "#view-scorecard"],
 ];
 const VIEWS = new Set(VIEW_SECTIONS.map(([key]) => key));
 // a hash naming a view this release does not have lands on the table
@@ -87,6 +89,18 @@ function freshness(d) {
    only the latest one may touch the page afterwards. */
 let renderSeq = 0;
 
+/* While an event is live the race is the show (notes/UX_IDEAS.md rec 9), so
+   the page opens on Event odds — but only as a default. A deep link, view
+   state in the URL, or any tab the reader has clicked already decided, and
+   only the first full render may make the call. */
+// a view in the URL hash (#fpo/race) is an explicit choice; so is a permalink
+let viewChosen = !!state.permalink || /^#(mpo|fpo)(-\d+)?\/[a-z]+/.test(location.hash);
+
+function syncViewSeg() {
+  document.querySelectorAll("#view-seg button").forEach((x) =>
+    x.classList.toggle("active", x.dataset.view === state.view));
+}
+
 async function render() {
   const seq = ++renderSeq;
   // the amateur planner has no divisions; every other view is per division
@@ -125,6 +139,13 @@ async function render() {
     await renderAmPlan();
     return;
   }
+  // The scorecard grades a finished season rather than showing one in
+  // progress, so it writes its own header too.
+  if (state.view === "scorecard" && !state.permalink) {
+    for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== "scorecard";
+    await renderScorecard(state.div);
+    return;
+  }
   let d;
   try { d = await loadDiv(state.div); }
   catch {
@@ -137,6 +158,15 @@ async function render() {
   }
   if (seq !== renderSeq) return;
   connNote(d);
+  if (!viewChosen) {
+    viewChosen = true;
+    const sideLive = !!(state.race && state.race[state.div] && state.race[state.div].live);
+    if (state.view === "forecast" && (liveEvents(d).length || sideLive)) {
+      state.view = "race";
+      syncViewSeg();
+      writeHash();
+    }
+  }
   {
     const f = freshness(d);
     const abs = f.at.toISOString().replace("T", " ").replace(":00.000Z", "Z");
@@ -238,6 +268,7 @@ document.querySelectorAll("#view-seg button").forEach((b) => {
   b.addEventListener("click", () => {
     if (state.view === b.dataset.view) return;
     state.view = b.dataset.view;
+    viewChosen = true;
     writeHash({ push: true });
     syncControls();
     render();

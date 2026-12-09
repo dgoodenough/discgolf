@@ -38,9 +38,17 @@ cross-check) skips the day's snapshot rather than recording it.
 | `registered`, `signed` | remaining events registered for / playoff signups |
 | `checks` | `ok` = publish-gate checks ran clean, `unchecked` = they could not run, blank = recorded before the gate existed |
 
-## Scoring it after the season
+## Scoring it
 
-The *actual* outcomes aren't stored — they come from the final results:
+The pipeline grades these itself: `dgpt/scorecard.py` runs on every refresh,
+records each market's outcome in `outcomes.json` once it is decided (who made
+the Cup field, the auto bids, the GMC and MVP Open fields, the Cup winner, and
+the last snapshot date that still counts as a forecast), and publishes the
+grading as the site's Scorecard tab. `python -m dgpt.scorecard` prints the
+summary; `python -m dgpt.evaluate --division MPO` grades against the recorded
+outcomes with no actuals file.
+
+By hand, the outcomes come from the final results:
 auto-bid = finished top 28/18; Cup = in the 32/20 championship field; GMC/MVP =
 was in those playoff fields. Build an `actuals.csv`
 (`pdga_number,auto_bid,made_cup,made_gmc,made_mvp` as 0/1) from the final

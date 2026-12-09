@@ -54,6 +54,26 @@ function moversSpark(x, dates, m, meta) {
 }
 
 
+/* The one-word "driver" tag (dgpt/movers.py `driver`, notes/MOVERS_DESIGN.md
+   §9b). It is an inference from the row's own context, not a measurement — the
+   page says so in the header tip and on every tag, so nobody reads "ratings"
+   as "the ratings update was worth exactly this much". Older movers.json files
+   predate the field and render nothing. */
+const DRIVER_HELP =
+  "Inferred, not measured: the first of these that applies — played an event in the window (result), " +
+  "PDGA rating moved 3+ (ratings), signed up for or withdrew from an event (registration), " +
+  "otherwise the field moved around them (field drift: other players' results, simulation noise)";
+const DRIVER_WHY = {
+  result: "Played an event in this window",
+  ratings: "No event played; PDGA rating moved 3 or more",
+  registration: "No event or ratings move; a sign-up or withdrawal changed their schedule",
+  "field drift": "None of their own inputs changed — other players' results, or simulation noise",
+};
+function driverCell(x) {
+  if (!x.driver) return "";
+  return `<span class="driver-tag drv-${x.driver.replace(" ", "-")}" ${tipAttrs(`Likely driver (inferred): ${DRIVER_WHY[x.driver] || x.driver}`)}>${x.driver}</span>`;
+}
+
 const MOVER_WINDOWS = [["day", "Day"], ["week", "Week"], ["season", "Season"]];
 
 /* qualitative movers panel (from prediction snapshots), with three "why"s: the
@@ -153,6 +173,7 @@ function moversHtml(d, div) {
       <td><a class="plink" href="https://www.pdga.com/player/${x.pdga}" target="_blank" rel="noopener">${x.name}</a></td>
       <td class="num ${up ? "movers-up" : "movers-down"}">${primary}</td>
       <td class="num dim">${deltaCell}</td>
+      <td>${driverCell(x)}</td>
       <td class="msparkcell">${moversSpark(x, m.spark_dates, m, d.meta)}</td>
       <td class="num">${ratingCell}</td>
       ${storyCells}
@@ -162,7 +183,7 @@ function moversHtml(d, div) {
   const seg = tabs.map(([k, lbl]) =>
     `<button data-mwin="${k}" class="${k === active ? "active" : ""}">${lbl}</button>`).join("");
   const floor = isRank ? "3 places" : `${Math.round((active === "day" ? 0.01 : 0.02) * 100)}%`;
-  const body = rows || `<tr><td colspan="${isRank ? 9 : 10}" class="dim">No moves above ${floor} in this window — a quiet stretch.</td></tr>`;
+  const body = rows || `<tr><td colspan="${isRank ? 10 : 11}" class="dim">No moves above ${floor} in this window — a quiet stretch.</td></tr>`;
   // the day window's "now" is live, so label it as such rather than pretending
   // it's a snapshot boundary
   const since = `since ${fmtD(m.baseline)}${m.live_latest ? "" : ` → ${fmtD(m.latest)}`}`;
@@ -172,7 +193,7 @@ function moversHtml(d, div) {
   return `<details class="movers" ${state.moversOpen ? "open" : ""}><summary>${headline} ${since}</summary>
     <div class="seg movers-seg">${seg}</div>
     <table class="table-ledger detail-tbl"><thead><tr>
-      <th></th><th>Player</th><th class="num">${isRank ? "Rank" : "Cup odds"}</th><th class="num" ${tipAttrs(`${isRank ? "Places climbed this month" : "Change in Cup odds"}`)}>Δ</th><th ${tipAttrs(`${trendTitle}`)}>Trend</th><th class="num" ${tipAttrs(`Change in PDGA rating over the window — a monthly ratings update can move Cup odds with no event played`)}>Rating Δ</th>${
+      <th></th><th>Player</th><th class="num">${isRank ? "Rank" : "Cup odds"}</th><th class="num" ${tipAttrs(`${isRank ? "Places climbed this month" : "Change in Cup odds"}`)}>Δ</th><th ${tipAttrs(DRIVER_HELP)}>Likely driver</th><th ${tipAttrs(`${trendTitle}`)}>Trend</th><th class="num" ${tipAttrs(`Change in PDGA rating over the window — a monthly ratings update can move Cup odds with no event played`)}>Rating Δ</th>${
         showLive
           ? `<th ${tipAttrs(`Current standing and score at ${shortName((d.schedule.find((s) => s.tid === liveTid) || {}).name || "the live event")}`)}>Now</th><th class="num" ${tipAttrs(`Projected event points, against what the model expected from this player pre-event`)}>Proj. pts</th>`
           : `<th>Last event</th><th>Registration changes</th>`
