@@ -15,6 +15,9 @@ html, body { margin: 0; }
 #top .stakes .al { color: var(--pend); }  /* still contested = pending (yellow) */
 #top .sub { margin: 5px 0 0; color: var(--ink-2); font-size: var(--fs-small); }
 #live-note { margin: 5px 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--neg); }
+/* painted from the cached copy while the network catches up (app.js connNote) */
+#conn-note { margin: 5px 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--pend); }
+#conn-note.offline { color: var(--neg); }
 /* last-update age: dotted underline marks it as hoverable for the exact time,
    and it turns warning-coloured when the publish is later than the pipeline's
    own cadence should allow */

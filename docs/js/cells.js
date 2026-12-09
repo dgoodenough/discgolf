@@ -138,6 +138,9 @@ function countedTids(p, meta) {
    divs — cuts the table from ~28k spark nodes to ~3 per row. */
 const sparkStore = new Map(); // pdga -> hist array
 function sparkCell(p, meta) {
+  // painted from a core bundle: an empty mark that fillSparks draws into
+  // once the detail half lands
+  if (!p.hist) return `<div class="spark" data-pdga="${p.pdga}"></div>`;
   sparkStore.set(p.pdga, p.hist);
   const H = 22, W = 120, n = p.hist.length;
   const max = Math.max(...p.hist, 1e-9);
@@ -160,7 +163,8 @@ function sparkCell(p, meta) {
    player's row reads as "how good a start, and how often no start at all". */
 const strokesStore = new Map(); // pdga -> {values, hist}
 function strokesCell(p, meta) {
-  const values = meta.start_strokes.values, hist = p.strokes || [];
+  if (!p.strokes) return `<div class="sspark" data-pdga="${p.pdga}"></div>`;
+  const values = meta.start_strokes.values, hist = p.strokes;
   if (!hist.length) return "";
   strokesStore.set(p.pdga, { values, hist });
   const H = 22, W = 120, n = hist.length;
@@ -229,7 +233,24 @@ function wireSparkTips(el, meta) {
   });
 }
 
+/* Draw the sparklines a core-bundle paint left empty, in place, once the
+   detail half has landed — rather than re-rendering the table, which would
+   close an open row and drop focus. Only the marks drawn here get wired, so
+   nothing is probed twice. */
+function fillSparks(root, d) {
+  const byPdga = new Map(d.players.map((p) => [p.pdga, p]));
+  for (const [sel, draw] of [[".spark:empty", sparkCell], [".sspark:empty", strokesCell]]) {
+    root.querySelectorAll(sel).forEach((el) => {
+      const p = byPdga.get(+el.dataset.pdga);
+      const td = el.parentElement;
+      if (!p || !td) return;
+      el.outerHTML = draw(p, d.meta);
+      wireSparkTips(td, d.meta);
+    });
+  }
+}
+
 // place shown next to a single event's points, small + dim
 const placeTag = (place) => (place ? ` <span class="place">${ordinal(place)}</span>` : "");
 
-export { CLS_LABEL, countedTids, eventLink, fieldCell, liveEvents, liveThru, liveTidSet, nameCell, placeTag, playerLink, playoffNote, POOL_BY_CLS, probClass, shortName, sparkCell, strokesCell, wireSparkTips };
+export { CLS_LABEL, countedTids, eventLink, fieldCell, fillSparks, liveEvents, liveThru, liveTidSet, nameCell, placeTag, playerLink, playoffNote, POOL_BY_CLS, probClass, shortName, sparkCell, strokesCell, wireSparkTips };

@@ -1,9 +1,13 @@
 """Emit the JSON bundle the web app (docs/) reads.
 
-One file per division. Contains current standings with event breakdowns,
+One bundle per division. Contains current standings with event breakdowns,
 projection odds + per-position histograms, and everything the client-side
 cutline-replay what-if needs: per-sim cutlines, per-event score-distribution
 stats, per-place points curves, and each player's banked results.
+
+Each bundle is written three ways (see `write_bundle`): whole, as
+`<div>.json`, and split into the `<div>.core.json` the page paints from and
+the `<div>.detail.json` it fetches on demand.
 """
 from __future__ import annotations
 
@@ -232,7 +236,71 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
         "players": players,
     }
 
+    write_bundle(bundle, division.lower())
+
+
+# Per-player fields only the on-demand views read: the finish and
+# starting-strokes distributions.
+DETAIL_PLAYER_FIELDS = ("hist", "strokes")
+
+
+def split_bundle(bundle: dict, div: str) -> tuple[dict, dict]:
+    """Cut the bundle into a first-paint `core` and an on-demand `detail`.
+
+    The standings table needs every player's headline numbers and banked
+    results, and little else. Two blocks are read only once a reader asks for
+    more: the per-simulation cutlines (the row expander's what-if and the
+    "What's left" tab) and each player's finish / starting-strokes
+    distributions (those panels, and the table's sparkline columns, which are
+    hidden on phones). Together with the event name and class repeated on
+    every banked result, they are well over half the bytes.
+
+    `core` is the full bundle minus those blocks, with each banked result's
+    `event` and `cls` moved into one `event_names` map (tid -> [name, cls])
+    that the client folds back in. `detail` carries the blocks, keyed by PDGA
+    number, and the same `generated` stamp, so the client can tell a core and
+    a detail from two different refreshes apart (the edge caches each file
+    separately). Merging the two gives back the full bundle exactly —
+    tests/test_bundle_split.py holds that.
+    """
+    detail = {
+        "division": bundle["meta"]["division"],
+        "generated": bundle["meta"]["generated"],
+        "cutline": bundle["cutline"],
+        "cutline2": bundle["cutline2"],
+        **{k: {str(p["pdga"]): p[k] for p in bundle["players"] if k in p}
+           for k in DETAIL_PLAYER_FIELDS},
+    }
+    event_names: dict[str, list[str]] = {}
+    players = []
+    for p in bundle["players"]:
+        banked = []
+        for b in p["banked"]:
+            event_names.setdefault(str(b["tid"]), [b["event"], b["cls"]])
+            banked.append({k: v for k, v in b.items() if k not in ("event", "cls")})
+        players.append({**{k: v for k, v in p.items() if k not in DETAIL_PLAYER_FIELDS},
+                        "banked": banked})
+    core = {k: v for k, v in bundle.items() if k not in ("cutline", "cutline2", "players")}
+    core["event_names"] = event_names
+    core["detail"] = f"{div}.detail.json"
+    core["players"] = players
+    return core, detail
+
+
+def write_bundle(bundle: dict, div: str) -> None:
+    """Write the three files the site reads for one division.
+
+    `<div>.json` stays the whole bundle, unchanged: movers.py and feed.py read
+    it back, and a page still running the previous release's script (Pages
+    caches JS for ten minutes too) keeps working against it. The site paints
+    from `<div>.core.json` and fetches `<div>.detail.json` when a reader opens
+    something that needs it, falling back to the whole bundle when either
+    split file is missing or from a different refresh.
+    """
     DOCS_DATA.mkdir(parents=True, exist_ok=True)
-    out = DOCS_DATA / f"{division.lower()}.json"
-    out.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {out} ({out.stat().st_size // 1024} KB)")
+    core, detail = split_bundle(bundle, div)
+    for name, body in ((f"{div}.core.json", core), (f"{div}.detail.json", detail),
+                       (f"{div}.json", bundle)):
+        out = DOCS_DATA / name
+        out.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
+        print(f"wrote {out} ({out.stat().st_size // 1024} KB)")
