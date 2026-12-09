@@ -189,12 +189,18 @@ REG_PHASES = {
         # 8 MPO / 4 FPO at GMC who did not already qualify on points earn a
         # spot. Nobody can know who they are until GMC has been played, so the
         # MVP roster cannot be final before then however authoritative PDGA
-        # Live looks — which is exactly what this phase exists to say. Dated
-        # the day after GMC ends (schedule_2026.csv: Sep 17-20); the count is
-        # PLAYOFF_QUAL's, referenced rather than repeated so the two cannot
-        # drift apart.
+        # Live looks — which is exactly what this phase exists to say. (This
+        # is the 2026 playoff format; 2027's playoffs are different events and
+        # will need their own table.) Gated
+        # on GMC's schedule row being `completed` (fields._waves_all_open), not
+        # on a date: a rain-delayed GMC would have opened a dated phase early
+        # and read a staged MVP roster as final while the spots it awards were
+        # still unknown. `opens` stays as the EXPECTED date — the day after GMC
+        # is scheduled to end (Sep 17-20) — for the page's "opens on" copy
+        # only. The count is PLAYOFF_QUAL's, referenced rather than repeated so
+        # the two cannot drift apart.
         {"opens": "2026-09-21T00:00:00Z", "label": "GMC performance qualifiers",
-         "perf": PLAYOFF_QUAL["mvp"]["perf"]},
+         "after_event": TID_GMC, "perf": PLAYOFF_QUAL["mvp"]["perf"]},
     ],
 }
 

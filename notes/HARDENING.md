@@ -138,9 +138,10 @@ published number.
 `tests/` (gated by `.github/workflows/tests.yml`), the flight recorder in
 `dgpt/live_api.py`, the invariant checks in `dgpt/invariants.py`, and the
 failure posture in `.github/workflows/live-refresh.yml`. Item 6 shipped
-2026-08 (`.github/publish-site.sh`). Items 7 and 9 are offseason work;
-item 8's first two pieces (a resnapshot command, the invariant gate on
-recording) are in-season safe and still open.*
+2026-08 (`.github/publish-site.sh`). Items 7, 8 (all but last-write-wins)
+and 9 shipped 2026-12: `dgpt/banked.py`, `snapshot.record`'s gate and
+`--resnapshot`, `evaluate --exclude-flagged`, and the pins / weekly cache /
+`clock-shift.yml` hygiene.*
 
 ### 1. Commit the regression corpus; make it a test suite *(shipped 2026-07)*
 
@@ -249,7 +250,7 @@ rewritten whenever any rating moves. That is rare (`refresh_if_stale`
 writes only on an actual change) so it was left alone, but it is the
 next-largest thing on main if it ever gets chattier.
 
-### 7. Reduce single-source validation risk *(offseason)*
+### 7. Reduce single-source validation risk *(shipped 2026-12)*
 
 Keep StatMando, but add a second, structural check that doesn't depend
 on their publishing cadence: recompute each banked event's points from
@@ -257,7 +258,18 @@ the cached final sheet and diff against the standings delta (catches
 engine drift per-event, immediately after banking, with no external
 fetch). Run validate's cross-check per-event as well as weekly.
 
-### 8. Make daily snapshots correctable *(in-season safe)*
+Shipped as `dgpt/banked.py` (`python -m dgpt.banked`). It recomputes each
+banked event from the cached final results with its own tie / doubles /
+Jomez / cap code — not `points.assign_points` — and diffs both the award
+and the standings delta (total with the event minus without). Every refresh
+runs it, so an event is checked in the run that banks it; its keys ride
+`invariant_violations.txt`, so a disagreement is a red run after the
+publish, same posture as the invariants. `validate` runs it first, so a
+mid-update StatMando page is now lost redundancy rather than a blind spot.
+What it cannot see: a wrong results sheet or a wrong rule table — both
+sides read the same ones. Those stay StatMando's.
+
+### 8. Make daily snapshots correctable *(shipped 2026-12, except last-write-wins)*
 
 Nothing today can revise a snapshot once written, so a bad one is
 load-bearing until the next calendar day — and for whatever the movers
@@ -279,17 +291,31 @@ Also worth a flag in `evaluate`: grading currently trusts every
 snapshot equally, including ones taken while the pipeline was known
 broken.
 
-### 9. Small hygiene *(cheap, offseason)*
+Shipped: `--resnapshot` (also a `resnapshot` input on the *Refresh
+forecast* dispatch); refresh runs the ingest checks before recording, and a
+division with any ingest or banked-points violation skips its snapshot
+with a `::warning::`. Rows carry `checks` (`ok` / `unchecked` when the
+checks could not run / blank before the gate). `evaluate` marks dates
+recorded `unchecked` or listed in `predictions/flagged_snapshots.csv`
+(seeded with 7/24–7/26, the unpaired doubles roster) and drops them with
+`--exclude-flagged`. **Last-write-wins is not done** — it is the owner's
+call; item 6 has removed the churn objection.
+
+### 9. Small hygiene *(shipped 2026-12)*
 
 - Pin `requirements.txt` (it's just unpinned `numpy`) and pin action
   majors to SHAs.
 - The results cache saves a new cache entry every run
   (`…-${{ github.run_id }}`); with per-run growth all season it churns
   against the 10 GiB eviction limit. Save under a stable weekly key
-  instead.
+  instead. *Shipped: numpy and pytest pinned; actions pinned to SHAs
+  (`tests/test_hygiene.py` keeps them so); the cache is one entry per ISO
+  week, deleted and re-saved in place (a key is immutable, so a plain
+  weekly key would freeze at the week's first save), skipped when its
+  content fingerprint is unchanged — needs `actions: write`.*
 - `validate.py`'s HTML parsing is regex over `<tr>`; if item 7 lands,
   a parse failure downgrades from "blind spot" to "lost redundancy,"
-  which is the right severity for it.
+  which is the right severity for it. *(Item 7 has landed: it is.)*
 - **Tests that read the wall clock are time bombs.**
   `test_a_staged_mvp_roster_still_admits_gmc_performers` let
   `fields._waves_all_open` reach the real `now()`, so it asserted something
@@ -298,6 +324,9 @@ broken.
   table is read at, which is what the two roster-staging tests beside it
   already did. Running the suite with the clock shifted (+7d, +30d, +120d)
   finds these in seconds and would be cheap to add as a scheduled job.
+  *Shipped: `.github/workflows/clock-shift.yml`, weekly, libfaketime at
+  +7d/+30d/+120d. Its first local run (2026-12-08, also +200d/+300d/-80d)
+  found nothing.*
 - **The MVP's last phase is dated rather than gated.** `REG_PHASES["mvp"]`
   carries "GMC performance qualifiers" as `2026-09-21T00:00:00Z`, "the day
   after GMC ends" — a proxy for the thing it actually means, which is that
@@ -306,3 +335,6 @@ broken.
   early and let a staged MVP roster read as final while the spots it awards
   are still unknown: exactly the bug the phase was added to prevent.
   Keying it off the schedule row's `completed` would close that.
+  *Shipped: the phase carries `after_event` and `fields._waves_all_open`
+  opens it only once GMC's row is `completed`. This is the 2026 playoff
+  format; 2027's playoffs are different events and need their own table.*

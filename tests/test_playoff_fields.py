@@ -56,8 +56,11 @@ def waves_before_gmc(monkeypatch):
     """
     real = fields._waves_all_open
     pinned = dt.datetime(2026, 9, 2, tzinfo=dt.timezone.utc)
+    # GMC unplayed, too: the MVP's last phase is gated on its schedule row,
+    # which in the real committed schedule is long since `completed`.
     monkeypatch.setattr(fields, "_waves_all_open",
-                        lambda tid, now=None: real(tid, now or pinned))
+                        lambda tid, now=None, completed=None: real(
+                            tid, now or pinned, set() if completed is None else completed))
 
 
 # ------------------------------------------------------------ signup lists
@@ -243,12 +246,48 @@ def test_gmc_closes_while_the_mvp_open_stays_open():
     been played — so it stays open, and only then closes too.
     """
     after_last_invite_wave = dt.datetime(2026, 9, 4, tzinfo=dt.timezone.utc)
-    assert fields._waves_all_open(config.TID_GMC, after_last_invite_wave)
-    assert not fields._waves_all_open(config.TID_MVP, after_last_invite_wave)
+    assert fields._waves_all_open(config.TID_GMC, after_last_invite_wave, completed=set())
+    assert not fields._waves_all_open(config.TID_MVP, after_last_invite_wave, completed=set())
 
     once_gmc_is_played = dt.datetime(2026, 9, 22, tzinfo=dt.timezone.utc)
-    assert fields._waves_all_open(config.TID_GMC, once_gmc_is_played)
-    assert fields._waves_all_open(config.TID_MVP, once_gmc_is_played)
+    banked = {config.TID_GMC}
+    assert fields._waves_all_open(config.TID_GMC, once_gmc_is_played, completed=banked)
+    assert fields._waves_all_open(config.TID_MVP, once_gmc_is_played, completed=banked)
+
+
+def test_the_gmc_performance_phase_waits_for_gmc_not_the_calendar():
+    """A rain-delayed GMC must not open the MVP's last phase on its expected
+    date (notes/HARDENING.md item 9): the phase is gated on GMC's schedule row
+    being `completed`, and the date only feeds the page's copy."""
+    perf = config.REG_PHASES["mvp"][-1]
+    assert perf["after_event"] == config.TID_GMC
+    long_after = dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc)
+    assert not fields._waves_all_open(config.TID_MVP, long_after, completed=set())
+    # ...and once GMC is banked it opens even "early" by the calendar, though
+    # the invite waves before it still have to have opened by date
+    before_date = dt.datetime(2026, 9, 20, 23, 0, tzinfo=dt.timezone.utc)
+    assert fields._waves_all_open(config.TID_MVP, before_date, completed={config.TID_GMC})
+    before_tier2 = dt.datetime(2026, 8, 20, tzinfo=dt.timezone.utc)
+    assert not fields._waves_all_open(config.TID_MVP, before_tier2, completed={config.TID_GMC})
+
+
+def test_the_result_gate_reads_the_committed_schedule(tiny_world):
+    """With no override, `completed` comes from schedule.load(): the tiny
+    world's GMC is in the future, so the MVP stays open however late it is."""
+    far_future = dt.datetime(2030, 1, 1, tzinfo=dt.timezone.utc)
+    assert not fields._waves_all_open(config.TID_MVP, far_future)
+    assert fields._waves_all_open(config.TID_GMC, far_future)
+
+
+def test_an_unreadable_schedule_holds_the_result_gate_shut(monkeypatch):
+    from dgpt import schedule
+
+    def boom():
+        raise OSError("schedule missing")
+
+    monkeypatch.setattr(schedule, "load", boom)
+    far_future = dt.datetime(2030, 1, 1, tzinfo=dt.timezone.utc)
+    assert not fields._waves_all_open(config.TID_MVP, far_future)
 
 
 def test_the_play_in_has_no_waves_to_wait_for(fake_api):

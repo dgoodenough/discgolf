@@ -1,7 +1,11 @@
 """Refresh everything: schedule -> results -> standings -> projections.
 
 Usage:
-    python -m dgpt.refresh [--sims 10000] [--skip-sim] [--skip-projection]
+    python -m dgpt.refresh [--sims 10000] [--skip-sim] [--skip-projection] [--resnapshot]
+
+--resnapshot replaces today's prediction snapshot instead of skipping it
+(notes/HARDENING.md item 8) — the dispatchable correction for a day recorded
+mid-incident. Without it the day's first write wins.
 
 The 2027 / EuroTour projections (dgpt.project) ride along at the end of each
 division, off the standings table this run just computed. They are a season
@@ -13,8 +17,46 @@ from __future__ import annotations
 
 import argparse
 
-from . import (export, feed, liveodds, movers, project, schedule, season2027,
+from . import (banked, export, feed, liveodds, movers, project, schedule, season2027,
                sideodds, simulate, snapshot, standings)
+
+
+def banked_check(division: str, table: list[dict]) -> list[str]:
+    """dgpt.banked over this refresh's standings table, per banked event.
+
+    Runs in every refresh, so an event is cross-checked in the same run that
+    banks it. Never raises — a crash in the checker becomes a violation key,
+    which reddens the run like any disagreement would, after the publish.
+    """
+    try:
+        return banked.check_division(division, table)
+    except Exception as e:  # noqa: BLE001 - loud via the marker, never fatal here
+        print(f"  BANKED-POINTS CHECK CRASHED for {division}: {type(e).__name__}: {e}")
+        return [f"banked check-error {division}"]
+
+
+def ingest_checks() -> list[str] | None:
+    """The invariants' live ingest checks, run before any snapshot is taken.
+
+    None when the checks themselves crashed: the snapshot is then recorded
+    but marked "unchecked", and the end-of-run invariants pass retries them
+    for the marker.
+    """
+    try:
+        from . import invariants
+        return invariants.live_violations()
+    except Exception as e:  # noqa: BLE001
+        print(f"  INGEST CHECKS COULD NOT RUN ({type(e).__name__}: {e}) — snapshots marked unchecked")
+        return None
+
+
+def snapshot_gate(division: str, ingest: list[str] | None, banked_keys: list[str]) -> list[str] | None:
+    """The violations that gate this division's snapshot (None = unchecked)."""
+    from . import invariants
+    mine = invariants.for_division(banked_keys, division)
+    if ingest is None:
+        return mine or None
+    return invariants.for_division(ingest, division) + mine
 
 
 def project_season(division: str, table: list[dict], sched: list[dict], n_sims: int) -> None:
@@ -34,6 +76,20 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
             print(f"  {spec.label} {division} projection skipped ({e})")
 
 
+def capture() -> None:
+    """Additive, append-only records for the offseason model work: the dated
+    ratings archive and the per-round withdrawal summary of banked events
+    (notes/MODEL_IDEAS.md items 1 and 2). Never fatal — losing a day of
+    capture must not cost the forecast its publish."""
+    from . import ratings, roundquality
+    for label, fn in (("ratings archive", ratings.archive),
+                      ("round quality", roundquality.record)):
+        try:
+            print("  " + fn())
+        except Exception as e:  # noqa: BLE001 - capture never fails the run
+            print(f"  {label} skipped ({type(e).__name__}: {e})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sims", type=int, default=simulate.DEFAULT_SIMS)
@@ -44,6 +100,8 @@ def main() -> None:
                     help="don't re-run the 2027 / EuroTour projections (they barely move day to day)")
     ap.add_argument("--only-if-live", action="store_true",
                     help="exit early unless an event is in progress (for the frequent live cron)")
+    ap.add_argument("--resnapshot", action="store_true",
+                    help="replace today's prediction snapshot instead of skipping (correct a bad day)")
     args = ap.parse_args()
 
     print("building schedule from PDGA API ...")
@@ -60,17 +118,24 @@ def main() -> None:
             return
         print(f"  live now: {', '.join(r['name'][:40] for r in live)}")
 
+    # Before anything is recorded: a division failing these skips its snapshot.
+    ingest = ingest_checks()
+    banked_violations: list[str] = []
     for division in ("MPO", "FPO"):
         print(f"computing {division} standings ...")
         table = standings.compute(division)
         standings.write_csv(division, table)
         print(f"  #1: {table[0]['name']} ({table[0]['points']})")
+        banked_violations += banked_check(division, table)
         if not args.skip_sim:
             print(f"simulating {division} ({args.sims} runs) ...")
             res = simulate.run(division, n_sims=args.sims)
             simulate.write_csv(res)
             export.export(res)
-            print("  " + snapshot.record(res, division))
+            print("  " + snapshot.record(
+                res, division,
+                violations=snapshot_gate(division, ingest, banked_violations),
+                replace_today=args.resnapshot))
             print("  " + liveodds.record(res, division))
             # no-points events (USDGC, Throw Pink): odds only, never fatal
             print("  " + sideodds.record(division, n_sims=args.sims))
@@ -81,6 +146,8 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json())
+
+    capture()
 
     # The tour planner's bundle: a re-encode of tracked files under
     # data/tourplan/, no network. Never fatal, for the same reason as the
@@ -102,9 +169,10 @@ def main() -> None:
     # Publish-gate invariants (flag-only): the refresh must still succeed —
     # the workflows read the marker file after committing and turn violations
     # into a red run, so bad-looking data alerts without the site going stale.
+    # The banked-points cross-check (dgpt.banked) rides in the same marker.
     try:
         from . import invariants
-        invariants.run_checks()
+        invariants.run_checks(live=ingest, extra=banked_violations)
     except Exception as e:
         print(f"  invariant checks skipped ({e})")
 
