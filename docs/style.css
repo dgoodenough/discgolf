@@ -292,6 +292,11 @@ td.msparkcell { width: 84px; padding-top: 3px; padding-bottom: 3px; }
 .reg-chip { display: inline-block; font-size: var(--fs-caption); padding: 0 5px; border-radius: var(--radius); border: 1px solid var(--grid); white-space: nowrap; }
 .reg-chip.reg-in { color: var(--pos); background: var(--pos-fill); }
 .reg-chip.reg-out { color: var(--neg); background: var(--neg-fill); }
+/* the inferred "driver" tag: greyscale on purpose — it names a cause, it is
+   not good or bad news, and the row's arrow already carries the direction */
+.driver-tag { display: inline-block; font-size: var(--fs-caption); padding: 0 5px; white-space: nowrap;
+              border: 1px dashed var(--grid-strong); border-radius: var(--radius); color: var(--ink-2); }
+.driver-tag.drv-field-drift { color: var(--ink-3); }
 
 /* ==========================================================================
    "What's left" view. Colour keeps its Ledger meaning throughout: green =
@@ -495,6 +500,20 @@ td.lev-na, td.lev-wait { color: var(--ink-3); }
 .ledger-light .rc-c9  { color: #3b4fa0; }
 .ledger-light .rc-c10 { color: #4a4d52; }
 .ledger-light .rc-c11 { color: #7a4a20; }
+
+/* biggest single-hole swings (js/swings.js): a from -> to dumbbell on a fixed
+   0-100% track, green for a gain and red for a loss */
+.sw-tbl { min-width: 400px; }
+.sw-ev { font-size: var(--fs-caption); color: var(--ink-2); }
+/* on a phone the numbers already say it; the dumbbell gives its width to the name */
+@media (max-width: 560px) { .sw-tbl td.sw-cell, .sw-tbl th:last-child { display: none; } .sw-tbl { min-width: 0; } }
+td.sw-cell { width: 128px; padding-top: 2px; padding-bottom: 2px; }
+.sw-bell { display: block; }
+.sw-track { stroke: var(--grid-strong); stroke-width: 1; }
+.sw-seg { stroke-width: 2.5; }
+.sw-seg.sw-up, .sw-to.sw-up { stroke: var(--pos); fill: var(--pos); }
+.sw-seg.sw-down, .sw-to.sw-down { stroke: var(--neg); fill: var(--neg); }
+.sw-from { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.3; }
 
 /* ------------------------------------------------------------------ fork line
 
@@ -721,3 +740,27 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 .am-tiers { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .am-tier { font-size: var(--fs-small); color: var(--ink-2); white-space: nowrap; cursor: pointer; }
 .am-tier input { accent-color: var(--accent); vertical-align: -2px; }
+
+/* ==========================================================================
+   SCORECARD (js/scorecard.js): the graded forecasts. The site's line is ink
+   and the naive reference is dashed structure grey — neither is good or bad
+   news in itself; the summary table's Skill cell carries the verdict.
+   ========================================================================== */
+.sc-tbl { min-width: 560px; }
+.sc-pick { font: inherit; font-size: var(--fs-small); color: var(--ink); background: none; border: 0;
+           padding: 0; cursor: pointer; text-align: left; text-decoration: underline dotted var(--ink-3); }
+.sc-on td { background: var(--paper-2); }
+.sc-on .sc-pick { font-weight: 700; text-decoration: none; }
+.sc-rel { max-width: 440px; }
+.sc-svg { cursor: crosshair; }
+.sc-brier { min-width: 480px; max-width: 760px; }
+.sc-diag { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.sc-diaglabel { fill: var(--ink-3); font-size: 10px; }
+.sc-line { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-linejoin: round; }
+.sc-dot { fill: var(--pos); fill-opacity: .55; stroke: var(--pos); stroke-width: 1.5; }
+.sc-model { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.sc-naive { fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sw.sc-sw-model { background: var(--ink); height: 3px; vertical-align: 3px; }
+.sw.sc-sw-naive { background: var(--ink-3); height: 3px; vertical-align: 3px; }
+/* wider than a phone, like the race chart: a swipe scrolls it, a tap reads out */
+.sc-brier.probe { touch-action: pan-x pan-y; }

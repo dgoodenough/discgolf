@@ -20,6 +20,7 @@ import { PROJ_VIEWS, renderProjection } from "./js/projection.js";
 import { renderWhatIf } from "./js/whatif.js";
 import { renderTourPlan } from "./js/tourplan.js";
 import { renderAmPlan } from "./js/amplan.js";
+import { renderScorecard } from "./js/scorecard.js";
 
 /* ---------- shell ---------- */
 
@@ -29,6 +30,7 @@ const VIEW_SECTIONS = [
   ["forecast", "#view-forecast"], ["possible", "#view-possible"],
   ["race", "#view-race"], ["next", "#view-next"], ["whatif", "#view-whatif"],
   ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
+  ["scorecard", "#view-scorecard"],
 ];
 
 /* What counts as late is set by the pipeline's own cadence, not a fixed
@@ -45,6 +47,17 @@ function freshness(d) {
   // hours before the pipeline stopped tracking it — the window a stall hides in.
   const live = liveEvents(d).length > 0;
   return { at, mins, live, stale: mins > (live ? 25 : 26 * 60) };
+}
+
+/* While an event is live the race is the show (notes/UX_IDEAS.md rec 9), so
+   the page opens on Event odds — but only as a default. A deep link, view
+   state in the URL, or any tab the reader has clicked already decided, and
+   only the first full render may make the call. */
+let viewChosen = !!state.permalink || /(^|[?&#])view=/.test(location.search + location.hash);
+
+function syncViewSeg() {
+  document.querySelectorAll("#view-seg button").forEach((x) =>
+    x.classList.toggle("active", x.dataset.view === state.view));
 }
 
 async function render() {
@@ -83,7 +96,22 @@ async function render() {
     await renderAmPlan();
     return;
   }
+  // The scorecard grades a finished season rather than showing one in
+  // progress, so it writes its own header too.
+  if (state.view === "scorecard" && !state.permalink) {
+    for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== "scorecard";
+    await renderScorecard(state.div);
+    return;
+  }
   const d = await loadDiv(state.div);
+  if (!viewChosen) {
+    viewChosen = true;
+    const sideLive = !!(state.race && state.race[state.div] && state.race[state.div].live);
+    if (state.view === "forecast" && (liveEvents(d).length || sideLive)) {
+      state.view = "race";
+      syncViewSeg();
+    }
+  }
   {
     const f = freshness(d);
     const abs = f.at.toISOString().replace("T", " ").replace(":00.000Z", "Z");
@@ -160,6 +188,7 @@ document.querySelectorAll("#division-seg button").forEach((b) => {
 document.querySelectorAll("#view-seg button").forEach((b) => {
   b.addEventListener("click", () => {
     state.view = b.dataset.view;
+    viewChosen = true;
     document.querySelectorAll("#view-seg button").forEach((x) => x.classList.toggle("active", x === b));
     render();
   });

@@ -293,7 +293,7 @@ move qualifies on its own (floor measured: consecutive-day |Δ mean_rank|
 for p_champ ≥ 0.2 contenders is p90 0.9 / p95 1.2). Sorting weighs
 2 seats like 4 odds points so seed battles survive TOP_N on event days.
 
-### 9b. A "why" attribution per mover row *(open — design)*
+### 9b. A "why" attribution per mover row *(cheap tag shipped 2026-12-09; decomposition open)*
 
 The panel shows three whys (last result, rating move, registration) plus
 the live columns, but the reader still infers which one drove the delta.
@@ -315,6 +315,16 @@ than per live refresh). Cheap approximation until then: a one-word
 drift"), which is inference but labeled as such. Decide offseason
 whether the decomposition is worth the compute; the tag could ship
 in-season since it's read-side only.
+
+**Shipped 2026-12-09: the tag.** `movers.driver()` applies exactly that
+precedence to every mover row in all three windows and writes `driver`;
+the panel shows it as a "Likely driver" column whose header tip and per-tag
+tips say it is inferred, and the RSS item quotes it ("Likely driver
+(inferred): ratings."). Two refinements on the rule as written: a player in
+the field of an event that is live *now* counts as "result" (in the live day
+window nothing is banked yet, but play is the cause), and the 3-point rating
+floor is `RATING_DRIVER_MIN`. The tag is deliberately greyscale — it names a
+cause, not good or bad news. The sim decomposition is still open.
 
 ### 9c. Strokes in hand going into the Powerball Cup *(open — needs format input)*
 

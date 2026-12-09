@@ -22,7 +22,9 @@ tab wiring. Everything else lives in `js/`:
 | `forecast.js` | the standings table, column guide, expanded row, what-if |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
 | `race.js` | the event-odds chart and table |
+| `swings.js` | the biggest single-hole swings panel on the event-odds tab (this event / season), over its own `data/swings.json` |
 | `projection.js` | the two experimental tables (2027, EuroTour) |
+| `scorecard.js` | the Scorecard tab: reliability curve and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
 | `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json` |
 | `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search` |
@@ -42,6 +44,12 @@ not `export.py`) and shares nothing with the forecast. `tourplan-search`
 imports nothing and touches no DOM, because `tourplan-worker.js` (not
 preloaded, not part of the graph above) loads it off the main thread: ranking
 every home is up to a few seconds at generous settings.
+
+`swings` imports `core`, `tooltip` and `cells` and is imported only by
+`race`; it fetches `data/swings.json` itself, after the race has drawn, so a
+missing file is no panel rather than a broken tab. `scorecard` imports only
+`core` and `tooltip` and is imported only by `app`; it reads
+`data/scorecard.json` and nothing of the live bundle.
 
 `amplan` imports `core`, `tooltip` and `tourplan-search` and reads
 `data/amplan.json` (`dgpt/amplan.py`). The trip formatters both planners share

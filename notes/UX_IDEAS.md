@@ -11,9 +11,10 @@ site, the repo, and the published MPO bundle. Numbers quoted below are
 measured against `origin/site` as of 2026-09-04 19:57Z, three events left
 in the season.
 
-**Status.** Recommendation 1, the two unanimous cheap items, and the two
-answered open questions are implemented — see [The short list](#the-short-list)
-for what shipped and what is still open. Recommendations 2–10 are held.
+**Status.** Recommendations 1, 7 and 9, the two unanimous cheap items, and
+the two answered open questions are implemented — see
+[The short list](#the-short-list) for what shipped and what is still open.
+Recommendations 2–6, 8 and 10 are held.
 
 **The room**
 
@@ -337,9 +338,9 @@ the surface each one affects.
 | 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | held | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
 | 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | held | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
 | 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
-| 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | held | The strongest trust asset in the repo is currently a local command. |
+| 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | **shipped** | The strongest trust asset in the repo is currently a local command. |
 | 8 | **Surface leverage in the player row** — "Idlewild is worth ±19 pts of auto-bid odds to you" — instead of only in a hover-only grid on tab two. | both | held | Turns a forecast into a decision, which is what the pro actually needs. |
-| 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | held | Free from a series already stored; the most postable statistic on the site. |
+| 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | **shipped** | Free from a series already stored; the most postable statistic on the site. |
 | 10 | **Light mode.** Honor `prefers-color-scheme`, add a toggle, persist it. | both | held | `.ledger-light` is already written and styled in `tokens.css` and never applied. |
 
 Plus two that are cheap and were unanimous: **make row expansion keyboard
@@ -458,5 +459,91 @@ checks: every probe surface reads out on tap, marks toggle, the tip stays in
 the viewport, row expansion works from the keyboard and reports its state, the
 rounding rule holds in both bands, and desktop hover is unchanged.
 
-**Still to do from this round:** recommendations 2–10, Q3, Q4, and the broader
-acronym treatment from Q5.
+**Still to do from this round:** recommendations 2–6, 8 and 10, Q3, Q4, and
+the broader acronym treatment from Q5.
+
+---
+
+## What shipped, 2026-12-09
+
+**Recommendation 7 — the scorecard.** A Scorecard tab, per division, built on
+`dgpt/evaluate.py`'s own functions and republished every refresh by
+`dgpt/scorecard.py` as `docs/data/scorecard.json`.
+
+- **Outcomes are recorded, not rebuilt.** Once a market is decided the
+  pipeline writes who it happened for to `predictions/outcomes.json` (tracked)
+  and never rewrites it — next season's bundle knows nothing about 2026, and
+  the snapshot history alone cannot say who won the Cup. Standings markets
+  resolve from the final bundle; the GMC and MVP Open fields are read back
+  from the history, where the pipeline pinned `p_gmc`/`p_mvp` to 0/1 the day
+  each signup list was final. The 2026 outcomes were recorded from the
+  published `site` bundle (no PDGA credentials needed).
+- **Only open forecasts are graded.** Through the deciding event's end date
+  for the standings markets, and strictly before the field was published for
+  the playoff fields. Grading the post-decision snapshots would have scored
+  the model on answers it had already been given.
+- **The yardstick is the table.** Skill is measured against "if the season
+  ended today" — 100% for everyone inside the cut on that day's standings —
+  because the base rate (spots ÷ players) is beaten by 76–97% in every
+  qualification market by anything with a
+  standings column in it. Base rate is still reported, in a note.
+- **Sample size is on the page.** The reliability curve pools 76 (MPO) / 70
+  (FPO) daily snapshots, so every bin shows forecasts *and* distinct players,
+  the 0% and 100% calls are counted separately ("said 0% 39,568 times, none
+  happened"), and the Cup-win market says outright that one winner a year is
+  one outcome.
+
+2026 headline (Brier skill vs "if the season ended today"; snapshots from
+2026-07-04, when recording began):
+
+| market | MPO | FPO |
+|---|---|---|
+| Powerball Cup field | 33% better | 46% better |
+| Automatic Cup bid | 41% better | 81% better |
+| GMC field | 57% better | 39% better |
+| MVP Open field | 31% better | 30% better |
+| Win the Cup | naive was perfect (Buhr, #1 seed, won) | 62% better |
+
+Worth a look from the model side (`notes/MODEL_IDEAS.md`): the curves are not
+flat. MPO Cup-field forecasts of 50–80% happened only 27–44% of the time
+(about 10 players per band), and FPO's 30–50% bubble calls landed 4–7% while
+everything above 60% landed ~100% — over-confident in the middle, under-
+confident at the top. Few players per band, so luck explains some of it; the
+page says so.
+
+**Recommendation 9 — live play.**
+
+- **Event odds is the default while an event is live** (a points event, or
+  an odds-only one the race payload marks live). Only as a default: a
+  permalink, a `view=` in the URL, or any tab click already decided, and only
+  the first full render may switch. Verified with the Cup's live flag forced
+  on in the bundle.
+- **Biggest single-hole swings**, as a panel on the Event odds tab with
+  *This event* / *Season* views. Computed per player on their *own* holes
+  played (`thru` in `data/live_odds.csv`), not off the chart's field-mean x,
+  so a swing is the move across exactly one of that player's holes; steps that
+  straddle two holes are skipped (~2% at the live cadence) rather than pinned
+  on one. The page says what a swing includes: everything that moved the odds
+  while they played it, the rest of the field included.
+- **Season leaderboard: the capture question, answered.** `live_odds.csv`
+  keeps only the newest two events, so a season board cannot be rebuilt from
+  it. `dgpt/swings.py` now keeps each event's top ten swings in
+  `data/hole_swings.csv` (tracked, ~10 rows per event and division),
+  recomputed while the event is still in the live history and kept once it is
+  pruned. 2026 was backfilled from the git history of `live_odds.csv`, which
+  starts at Worlds' final round (2026-08-29): Idlewild, GMC, MVP Open, the
+  USDGC, Throw Pink and the Cup are complete; the first half of the season was
+  never recorded and is not on the board.
+- **One feed artifact found and handled.** The 2026 Cup MPO feed listed
+  players only once they teed off, so its first hour priced the race among the
+  early wave alone (Mason Ford "fell" from 61% to 20% on hole 2 without
+  playing a shot as the top seeds appeared). Swings now start only once every
+  player first seen at thru ≤ 1 has appeared. The race chart itself still
+  draws that first hour as recorded.
+
+Verified in Playwright at 1280×900 and 390×844 with touch (40 checks): no
+console errors beyond the blocked analytics script, no page-level horizontal
+scroll on Forecast, Scorecard or Event odds, reliability and Brier readouts by
+hover and by tap, market and division switching, the swings panel in both
+views, the movers driver tags and their tips, and the live default with its
+three overrides (click, permalink, `?view=`).

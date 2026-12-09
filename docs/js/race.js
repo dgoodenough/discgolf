@@ -4,6 +4,7 @@
 import { $, fmtPct, fmtPts, ordinal, state } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 import { liveEvents, liveThru, nameCell, probClass, shortName } from "./cells.js";
+import { fillSwings } from "./swings.js";
 
 /* ==========================================================================
    EVENT ODDS — the win-probability race at the tournament in progress
@@ -769,6 +770,8 @@ ${(series.marks || []).length ? `
        Tap the chart for the standings at that point, or drag across it with a mouse. Where
        it is wider than the screen, swipe it sideways to reach the rest.` : "")}
 
+    <div id="race-swings"></div>
+
     ${fork ? panel("Where is the fork line?", "worst score still alive",
       `<b>“At what line can you stick a fork in them, cause they're done?”</b> Each line is a
        score rather than a probability, and which score depends on how wrong you are willing
@@ -814,6 +817,8 @@ ${(series.marks || []).length ? `
 
   wireRaceTips(el, view);
   wireForkTips(el, fork ? view : null);
+  // its own file, fetched after the chart is up; no file, no panel
+  fillSwings(el.querySelector("#race-swings"), state.div, tid, name);
   el.querySelectorAll("[data-axis]").forEach((b) =>
     b.addEventListener("click", () => {
       state.raceAxis = b.dataset.axis;

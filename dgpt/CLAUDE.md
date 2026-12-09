@@ -20,6 +20,8 @@ standings.compute()     per division, from banked results
   -> project.run()      the experimental 2027 / EuroTour tabs
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
+swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
+scorecard.write_json()  predictions/outcomes.json + docs/data/scorecard.json, never fatal
 tourplan.export()       docs/data/tourplan.json, offline, never fatal
 amplan.build()          docs/data/amplan.json: every sanctioned amateur event
                         from the PDGA API (~1 min), never fatal, daily only
@@ -67,10 +69,20 @@ never the points schedule, so standings, movers, the scorecard and
 gates ask `sideodds.any_live()` (points events or these). `sideodds.record`
 swallows its own failures, like `asis.run`.
 
+`scorecard.py` is `evaluate` run on every refresh: once a market is decided
+(standings final, a playoff field published and played, the Cup played) it
+records who it happened for in `predictions/outcomes.json`, never rewriting a
+recorded market, then grades only the snapshots taken while that market was
+still open, against the naive "if the season ended today" forecast.
+`swings.py` cuts the biggest single-hole win-probability swings out of
+`data/live_odds.csv` into `data/hole_swings.csv`, which keeps an event's top
+swings after `liveodds.KEEP_EVENTS` prunes it — that ledger is the season
+leaderboard. Both swallow their own failures, like `feed.write_feed`.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
-`evaluate` (grades the snapshots at season's end).
+`evaluate` (the grading functions; `scorecard` publishes them).
 
 ## Rules
 
@@ -112,13 +124,14 @@ Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
   expensive without checking `.github/workflows/live-refresh.yml`.
 
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
-  `data/current_ratings.json`, `data/live_odds.csv` and
-  `predictions/history_*.csv` are read back on the next run and stay in git.
+  `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
+  `predictions/history_*.csv` and `predictions/outcomes.json` are read back on
+  the next run and stay in git.
   `docs/data/`, `results/` and `data/standings_*.csv` are gitignored.
 
 ## Tests
 
-`python -m pytest tests -q` — 243 tests, ~4s, gates every PR. `tests/fixtures/`
+`python -m pytest tests -q` — 378 tests, ~4s, gates every PR. `tests/fixtures/`
 holds captured PDGA payloads (the regression corpus from
 `notes/HARDENING.md` item 1); `tests/fixtures/capture.py` adds new ones. When a
 live-API shape change bites, the fix is a fixture plus a test, not just a
