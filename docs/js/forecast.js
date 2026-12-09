@@ -26,24 +26,24 @@ import { moversHtml } from "./movers.js";
    the page.
    ========================================================================== */
 const COL_GLOSS = {
-  rank: "Current position in the World Standings, on points.",
-  country: "The player's country, from their PDGA profile.",
-  name: "Links to the player's PDGA profile. 🥇 marks a points-event win this season.",
-  points: "DGPT points banked so far, after the per-class counting caps — the number the standings are ordered by, and a hard floor, since points only ever go up.",
-  mean_pts: "The points total the model expects them to finish the season on, averaged over every simulated season.",
-  spark: "Where they finish in the final World Standings across every simulated season, as a distribution: one bar per position, green inside the automatic-bid cut.",
-  rating: "PDGA player rating — the model's only input for how well someone plays. About 6 rating points equal one stroke per round in MPO, 7.3 in FPO.",
-  starts: "Points events played so far this season.",
-  mean_rank: "Their average finishing position in the standings across the simulated seasons.",
+  rank: "Current standings position.",
+  country: "From the player's PDGA profile.",
+  name: "Links to the PDGA profile. 🥇 = won a points event this season.",
+  points: "Points banked so far, after the counting caps. The standings are ordered by it, and it is a floor: points only go up.",
+  mean_pts: "Average season-end points across all simulated seasons.",
+  spark: "Final standings position across all simulated seasons: one bar per position, green inside the cut.",
+  rating: "PDGA rating, the model's only measure of skill. About 6 rating points = 1 stroke per round in MPO, 7.3 in FPO.",
+  starts: "Points events played this season.",
+  mean_rank: "Average final standings position across all simulated seasons.",
 };
 
 const ACRONYMS = [
-  ["MPO / FPO", "The two divisions: Mixed Pro Open and Female Pro Open. Each has its own standings, its own cut and its own Cup field."],
-  ["DGPT", "Disc Golf Pro Tour — the tour whose standings this forecast simulates."],
-  ["GMC", "The Green Mountain Championship, the first of the two playoff events."],
-  ["MVP Open", "The MVP Open x OTB, the second playoff event. MVP is a disc manufacturer, not an award — an \u201cMVP Bid\u201d is a Cup place earned by finishing high there."],
-  ["The Cup", "The Powerball Cup, the season-ending championship this whole forecast points at. It awards no points of its own."],
-  ["PDGA", "Professional Disc Golf Association — the source of every result, rating and registration here."],
+  ["MPO / FPO", "The two divisions, Mixed Pro Open and Female Pro Open, each with its own standings, cut and Cup field."],
+  ["DGPT", "Disc Golf Pro Tour, whose standings this site forecasts."],
+  ["GMC", "The Green Mountain Championship, the first playoff event."],
+  ["MVP Open", "The MVP Open x OTB, the second playoff event. MVP is a disc maker, not an award: an \u201cMVP Bid\u201d is a Cup spot won by finishing high there."],
+  ["The Cup", "The Powerball Cup, the season-ending championship. It awards no points."],
+  ["PDGA", "Professional Disc Golf Association, the source of every result, rating and registration here."],
 ];
 
 /* One definition list, from the columns actually on screen plus the acronyms
@@ -58,14 +58,14 @@ function colGuideHtml(cols, meta) {
   return `<details class="colguide">
     <summary>What do these columns mean?</summary>
     <div class="cg-body">
-      <p class="cg-lede">Every column on screen, and the names the definitions use.
-        Percentages above 10% are shown to the whole percent — open any row for the
+      <p class="cg-lede">Every column on screen, and the names they use.
+        Percentages above 10% are rounded to the whole percent; open a row for the
         unrounded figures.</p>
       <dl class="cg-dl">${rows}</dl>
       <p class="cg-band">Names</p>
       <dl class="cg-dl">${acr}</dl>
-      <p class="cg-note">Top ${meta.cut} in the standings qualify directly for a field of
-        ${meta.field_size}. <a href="how-it-works.html">How the points system works</a>.</p>
+      <p class="cg-note">The top ${meta.cut} in the standings get automatic bids to a
+        field of ${meta.field_size}. <a href="how-it-works.html">How the points system works</a>.</p>
     </div>
   </details>`;
 }
@@ -93,9 +93,9 @@ function asIsBasis(meta) {
 }
 
 const AS_IS_CUP = {
-  auto: ["", "Automatic bid"],
-  mvp: ["MVP", "Cup spot from an MVP Open finish outside the cut"],
-  invite: ["inv", "Special invite for a DGPT/Major win — bottom seed"],
+  auto: ["", "automatic bid"],
+  mvp: ["MVP", "MVP Bid"],
+  invite: ["inv", "winner's invite, bottom seed"],
 };
 
 /* Rank, coloured by what it means for the Cup when the table is final (green
@@ -113,7 +113,7 @@ function asIsCell(p, meta) {
     if (entry) {
       cls = "pos";
       tag = entry[0] ? `<span class="pos asis-cup">${entry[0]}</span>` : "";
-      why = ` — in the Cup (${entry[1].toLowerCase()}), starting on ${fmtStroke(a.strokes ?? 0)}`;
+      why = ` — in the Cup (${entry[1]}), starting on ${fmtStroke(a.strokes ?? 0)}`;
     } else if (p.p_champ > 0.004) {
       cls = "neg";
       why = " — misses the Cup";
@@ -131,20 +131,20 @@ function asIsCell(p, meta) {
 function forecastCols(meta, adv = false) {
   const perf = meta.field_size - meta.cut; // MVP-performance championship spots
   const advCols = !adv ? [] : [
-    { key: "p_gmc_cut", label: "GMC pts cut", title: `P(top ${meta.gmc_cut} on points before GMC — inside the primary window, before the field expands to fill)`, num: true, get: (p) => p.p_gmc_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_gmc_cut ?? 0)}</span>`, dir0: "desc" },
-    { key: "p_mvp_cut", label: "MVP pts cut", title: `P(top ${meta.mvp_cut} on points before the MVP Open — qualifying without needing the GMC-performance path)`, num: true, get: (p) => p.p_mvp_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_mvp_cut ?? 0)}</span>`, dir0: "desc" },
-    { key: "exp_starts", label: "Proj. starts", title: "Projected remaining events played (sum of attendance odds, playoff gating included)", num: true, get: (p) => p.exp_starts ?? 0, cell: (p) => `<span class="dim">${(p.exp_starts ?? 0).toFixed(1)}</span>`, dir0: "desc" },
-    { key: "proj_dropped", label: "Proj. dropped", title: "Expected points from already-banked finishes that end up not counting under the per-class caps", num: true, get: (p) => p.proj_dropped ?? 0, cell: (p) => `<span class="dim">${fmtPts(p.proj_dropped ?? 0)}</span>`, dir0: "desc" },
+    { key: "p_gmc_cut", label: "GMC pts cut", title: `P(top ${meta.gmc_cut} on points before GMC, before the field expands to fill)`, num: true, get: (p) => p.p_gmc_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_gmc_cut ?? 0)}</span>`, dir0: "desc" },
+    { key: "p_mvp_cut", label: "MVP pts cut", title: `P(top ${meta.mvp_cut} on points before the MVP Open: in without needing a GMC finish)`, num: true, get: (p) => p.p_mvp_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_mvp_cut ?? 0)}</span>`, dir0: "desc" },
+    { key: "exp_starts", label: "Proj. starts", title: "Projected events still to play (sum of attendance odds, playoff qualification included)", num: true, get: (p) => p.exp_starts ?? 0, cell: (p) => `<span class="dim">${(p.exp_starts ?? 0).toFixed(1)}</span>`, dir0: "desc" },
+    { key: "proj_dropped", label: "Proj. dropped", title: "Expected points from banked finishes that the counting caps end up dropping", num: true, get: (p) => p.proj_dropped ?? 0, cell: (p) => `<span class="dim">${fmtPts(p.proj_dropped ?? 0)}</span>`, dir0: "desc" },
   ];
   // The starting-strokes distribution answers the question the finish
   // distribution only implies — where you actually tee off — so it takes the
   // slot outright, and Advanced keeps both. Bundles published before the seed
   // ladder existed have no `strokes`, and fall back to the old column alone.
   const finishCol = { key: "spark", label: "Finish distribution", hide: "t1", num: false, sortable: false,
-    title: `Where they finish in the final World Standings across all ${meta.n_sims.toLocaleString()} simulated seasons, as a distribution — one bar per position, green inside the top ${meta.cut}, and a last bar for ${meta.max_hist_rank}th or worse`,
+    title: `Final standings position across all ${meta.n_sims.toLocaleString()} simulated seasons: one bar per position, green inside the top ${meta.cut}, last bar ${meta.max_hist_rank}th or worse`,
     cell: (p) => sparkCell(p, meta) };
   const strokesCol = { key: "strokes", label: "Starting strokes", hide: "t1", num: false, sortable: false,
-    title: `Distribution of the score they'd start the Cup on: their projected finishing position run through the seed ladder (${fmtStroke((meta.start_strokes || { values: [0] }).values[0])} for the No. 1 seed, E for the bottom seeds), with a final bar for the seasons they miss the field`,
+    title: `The score they'd start the Cup on: projected standings position run through the seed ladder (${fmtStroke((meta.start_strokes || { values: [0] }).values[0])} for the No. 1 seed, E for bottom seeds), plus a last bar for seasons they miss the field`,
     cell: (p) => strokesCell(p, meta) };
   const distCols = !(meta.start_strokes && meta.start_strokes.values)
     ? [finishCol] : adv ? [strokesCol, finishCol] : [strokesCol];
@@ -159,16 +159,16 @@ function forecastCols(meta, adv = false) {
     { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: nameCell, dir0: "asc" },
     { key: "points", label: "Points", num: true, get: (p) => p.points, cell: (p) => `<b>${fmtPts(p.points)}</b>`, dir0: "desc" },
     ...(meta.as_is ? [{ key: "as_is", label: "If over now", num: true,
-      title: `Where they would finish the standings if play stopped now and the event were final — not a forecast. ${asIsBasis(meta)}. ▲▼ is the move from the current standings${meta.as_is.decides_cup ? ". Green is in the Cup field, red is out; MVP and inv mark a Cup spot from an MVP Open finish or an event-win invite" : ""}`,
+      title: `Where they'd finish the standings if play stopped now and the event went final — not a forecast. ${asIsBasis(meta)}. ▲▼ = move from the current standings${meta.as_is.decides_cup ? ". Green = in the Cup field, red = out; MVP = MVP Bid, inv = winner's invite" : ""}`,
       get: (p) => p.as_is ? p.as_is.rank : 1e9, cell: (p) => asIsCell(p, meta), dir0: "asc" }] : []),
-    { key: "p_champ", label: "Cup", title: "P(in the Powerball Cup field): automatic bid, MVP-performance qualifier, or a DGPT/Major event win (special invite — 100% if already won)", num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
-    ...(hasCupWin ? [{ key: "p_cup_win", label: "Win Cup", hide: "t1", title: `P(wins the Powerball Cup): the four-round championship played out from each seed's starting strokes, over every season where they reach it. Unlike Cup, this one is a race — the whole field's odds add to 100%`, num: true, get: (p) => p.p_cup_win ?? 0, cell: (p) => `<b class="${probClass(p.p_cup_win ?? 0)}">${fmtPct(p.p_cup_win ?? 0)}</b>`, dir0: "desc" }] : []),
+    { key: "p_champ", label: "Cup", title: "P(in the Powerball Cup field) by any route: automatic bid, MVP Bid, or a winner's invite for a DGPT Elite Series or Major win (100% once won)", num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
+    ...(hasCupWin ? [{ key: "p_cup_win", label: "Win Cup", hide: "t1", title: `P(wins the Powerball Cup): four rounds played from each seed's starting strokes, in every season they qualify. Unlike Cup, a race: the field's odds sum to 100%`, num: true, get: (p) => p.p_cup_win ?? 0, cell: (p) => `<b class="${probClass(p.p_cup_win ?? 0)}">${fmtPct(p.p_cup_win ?? 0)}</b>`, dir0: "desc" }] : []),
     { key: "mean_pts", label: "Proj. pts", hide: "t1", num: true, get: (p) => p.mean_pts, cell: (p) => `<span class="dim">${fmtPts(p.mean_pts)}</span>`, dir0: "desc" },
     ...distCols,
-    { key: "p_cut", label: "Auto Bid", hide: "t2", title: `P(finish top ${meta.cut} in World Standings — automatic Powerball Cup berth)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
-    { key: "p_mvp_qual", label: "MVP Bid", hide: "t2", title: `P(earns a Cup spot via a top-${perf} MVP Open finish, outside the standings cut)`, num: true, get: (p) => p.p_mvp_qual, cell: (p) => `<span class="${probClass(p.p_mvp_qual)}">${fmtPct(p.p_mvp_qual)}</span>`, dir0: "desc" },
-    { key: "p_gmc", label: "GMC", hide: "t3", title: `P(makes the Green Mountain Championship field — signed up already, or reached by a later registration wave: top ${meta.gmc_cut} on points, expanding to ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => p.p_gmc, cell: (p) => fieldCell(p.p_gmc, p.reg_gmc, "Green Mountain Championship"), dir0: "desc" },
-    { key: "p_mvp", label: "MVP", hide: "t3", title: `P(makes the MVP Open field — signed up already, or reached by a later invite tier: top ${meta.mvp_cut} on points, plus the top ${meta.mvp_perf || 8} GMC finishers from outside the field)`, num: true, get: (p) => p.p_mvp, cell: (p) => fieldCell(p.p_mvp, p.reg_mvp, "MVP Open"), dir0: "desc" },
+    { key: "p_cut", label: "Auto Bid", hide: "t2", title: `P(top ${meta.cut} in the standings: automatic bid)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
+    { key: "p_mvp_qual", label: "MVP Bid", hide: "t2", title: `P(Cup spot from a top-${perf} MVP Open finish, from outside the cut)`, num: true, get: (p) => p.p_mvp_qual, cell: (p) => `<span class="${probClass(p.p_mvp_qual)}">${fmtPct(p.p_mvp_qual)}</span>`, dir0: "desc" },
+    { key: "p_gmc", label: "GMC", hide: "t3", title: `P(in the Green Mountain Championship field: signed up, or reached by a later wave — top ${meta.gmc_cut} on points, ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => p.p_gmc, cell: (p) => fieldCell(p.p_gmc, p.reg_gmc, "Green Mountain Championship"), dir0: "desc" },
+    { key: "p_mvp", label: "MVP", hide: "t3", title: `P(in the MVP Open field: signed up, or reached by a later wave — top ${meta.mvp_cut} on points, plus the top ${meta.mvp_perf || 8} GMC finishers from outside that line)`, num: true, get: (p) => p.p_mvp, cell: (p) => fieldCell(p.p_mvp, p.reg_mvp, "MVP Open"), dir0: "desc" },
     { key: "rating", label: "Rating", hide: "t4", num: true, get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
     { key: "starts", label: "Starts", hide: "t4", num: true, get: (p) => p.banked.length, cell: (p) => `<span class="dim">${p.banked.length}</span>`, dir0: "desc" },
     { key: "mean_rank", label: "Proj. rank", hide: "t4", num: true, get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
@@ -218,8 +218,8 @@ function renderForecast(d) {
     <div class="table-wrap${state.colsMode !== "auto" ? " cols-all" : ""}">
       <table class="table-ledger${meta.as_is ? " has-asis" : ""}" id="forecast-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
     </div>
-    <p class="dim" style="font-size:.75rem;margin-top:6px">${rows.length} players · click a column to sort · click a row for the event breakdown and inline what-if · tap or hover a sparkline for exact odds · <b>Cup</b> = Auto Bid + MVP Bid + event-winner invites.
-    🥇 = won a points event this year; a DGPT Elite or Major win earns a guaranteed Cup spot via special invite (Cup = 100%), so these odds already include winning a remaining event.
+    <p class="dim" style="font-size:.75rem;margin-top:6px">${rows.length} players · click a column to sort · click a row for events and the what-if · tap or hover a sparkline for exact odds.
+    <b>Cup</b> = Auto Bid + MVP Bid + winner's invites, so it already counts the chance of winning a remaining event. 🥇 = won a points event this season (a DGPT Elite Series or Major win is a guaranteed Cup spot).
     <br>${playoffNote(meta)}</p>`;
 
   // switching the movers window re-renders, so remember the panel was open
@@ -319,10 +319,10 @@ function wireWhatif(detail, p, d) {
 }
 
 
-const DOUBLES_NOTE = "No partner listed yet — projected with a field-average partner. Teams refresh automatically from registration.";
-const PLAYOFF_NOTE = "Not signed up yet. Registration opens in waves off the standings, and the later ones haven't — so this field is still modelled from the qualification gate.";
-const SIGNED_NOTE = "On the published signup list — in this field in every simulation, whatever the standings do.";
-const PLAYIN_NOTE = "Not directly qualified for Worlds: in the field only by winning through the one-round play-in.";
+const DOUBLES_NOTE = "No partner listed yet: projected with a field-average partner. Teams update from registration.";
+const PLAYOFF_NOTE = "Not signed up. Later registration waves haven't opened, so this field is modelled from the qualification rules.";
+const SIGNED_NOTE = "On the signup list: in this field in every simulation, whatever the standings do.";
+const PLAYIN_NOTE = "Not directly qualified: reaches Worlds only through the one-round play-in.";
 
 function detailHtml(p, d) {
   const meta = d.meta;
@@ -359,7 +359,7 @@ function detailHtml(p, d) {
     let note = "";
     if (e.tid === meta.dbl_tid) {
       note += p.dbl && p.dbl.partner_name
-        ? ` <span class="chip" ${tipAttrs(`Doubles team — projected with the averaged team rating (${p.dbl.team_rating})`)}>w/ ${p.dbl.partner_name}</span>`
+        ? ` <span class="chip" ${tipAttrs(`Doubles team, projected at the average team rating (${p.dbl.team_rating})`)}>w/ ${p.dbl.partner_name}</span>`
         : ` <span class="note-flag" ${tipAttrs(`${DOUBLES_NOTE}`)}>⚑ ${p.dbl ? "partner TBD" : "teams TBD"}</span>`;
     }
     if (e.cls === "playoff") {
@@ -368,7 +368,7 @@ function detailHtml(p, d) {
       const done = isGmc ? meta.gmc_field_set : meta.mvp_field_set;
       note += signed ? ` <span class="chip" ${tipAttrs(`${SIGNED_NOTE}`)}>signed up</span>`
         : done ? ""   // field is final and they are not in it: nothing to caveat
-        : ` <span class="note-flag" ${tipAttrs(`${PLAYOFF_NOTE}`)}>⚑ qualification only</span>`;
+        : ` <span class="note-flag" ${tipAttrs(`${PLAYOFF_NOTE}`)}>⚑ not signed up</span>`;
     }
     // Worlds via the play-in: no schedule row of its own (it awards no
     // points), so it shows up as a qualifier on the event it feeds
@@ -406,17 +406,17 @@ function detailHtml(p, d) {
   ].map(([lbl, v]) => `${lbl} <b>${fmtPctExact(v)}</b>`).join(" · ");
 
   return `<p class="exact-odds">Unrounded: ${exact}
-    <span class="dim" ${tipAttrs("The table rounds above 10% because the model cannot resolve a tenth of a percent: the score model's spread is one pooled constant, and the cutline replay moves about half a point run to run. These are the simulation's own figures, carried to two decimals.")}>why these differ from the table</span></p>
+    <span class="dim" ${tipAttrs("The table rounds above 10% because the model can't resolve a tenth of a percent: its score spread is one pooled constant, and the cutline replay moves about half a point run to run. These are the simulation's own figures, to two decimals.")}>why these differ from the table</span></p>
   <div class="detail-grid">
     <div>
-      <div class="band">Season so far — counts best ${meta.count_dgpt} DGPT/DGPT+, both playoffs, best ${meta.majors_counted} majors, all Jomez bonus (struck through = doesn't count)</div>
-      <table class="table-ledger detail-tbl"><thead><tr><th>Event</th><th class="num">Pts (place)</th><th class="num" ${tipAttrs(`chance this finish ends up not counting by season's end`)}>Drop odds</th></tr></thead>
+      <div class="band">Season so far — best ${meta.count_dgpt} DGPT/DGPT+, both playoffs, best ${meta.majors_counted} majors and all JomezPro bonus count; struck through = dropped</div>
+      <table class="table-ledger detail-tbl"><thead><tr><th>Event</th><th class="num">Pts (place)</th><th class="num" ${tipAttrs(`Chance the caps drop this finish by season's end`)}>Drop odds</th></tr></thead>
         <tbody>${banked || '<tr><td colspan="3" class="dim">no results yet</td></tr>'}</tbody></table>
     </div>
     <div>
-      <div class="band">What-if — check the events they'll play; projected points if they do</div>
+      <div class="band">What-if — tick the events they'll play; projected points if they do</div>
       <table class="table-ledger detail-tbl"><thead><tr>
-        <th></th><th>Event</th><th class="num">Plays</th><th class="num" ${tipAttrs(`10th-percentile points — a low/floor outcome`)}>10th</th><th class="num">Med</th><th class="num">90th</th><th class="num" ${tipAttrs(`probability of winning the event`)}>Win%</th>
+        <th></th><th>Event</th><th class="num">Plays</th><th class="num" ${tipAttrs(`10th-percentile points: a bad week`)}>10th</th><th class="num">Med</th><th class="num">90th</th><th class="num" ${tipAttrs(`Chance of winning the event`)}>Win%</th>
       </tr></thead><tbody>${upcoming || '<tr><td colspan="7" class="dim">no remaining events</td></tr>'}</tbody></table>
       <div class="wf-scenario" data-pdga="${p.pdga}">
         <span class="stat" id="wf-cut">${fmtPct(p.p_cut)}</span>
