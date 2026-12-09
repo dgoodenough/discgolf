@@ -15,9 +15,92 @@ Engineering hardening (pipeline robustness, testing, alerting — changes that
 
 ---
 
+## 0. The 2026 scorecard (offseason, 2026-12)
+
+The season's snapshots graded against what happened, before any lever below
+is judged. `python -m dgpt.evaluate --division MPO --bundle <final mpo.json>`
+(the bundle read off the `site` branch with `git show origin/site:docs/data/mpo.json`,
+never committed). The final bundle reports the season's facts as 0/1 —
+`p_cut` (auto bid), `p_champ` (Cup field: 28+4 MPO, 18+2 FPO), `p_cup_win` —
+and the GMC / MVP points gates come from the last history block where they
+were locked at 0/1. Three things had to be fixed in `evaluate.py` first: it
+crashed on the blank `p_cup_win` of every snapshot before that column existed
+(2026-09-05); it scored `p_gmc`/`p_mvp` after their playoff was played, when the
+sim retires them to all-zero, as a field-wide miss; and pooling snapshots
+counted a bubble player fifty times. All three are handled (retired blocks
+skipped, a one-row-per-player calibration table added, base-rate skill and log
+loss alongside Brier).
+
+```
+Brier (skill vs base-rate forecast)   first snapshot   ~midseason      late           last open
+                                      07-04, 13 in     08-03, 17 in    09-08, 21 in   09-27, 22-23 in
+MPO p_champ  (in Cup field)           .0159 (.75)      .0125 (.73)     .0094 (.79)    .0053 (.88)
+MPO p_cut    (auto bid)               .0089 (.84)      .0075 (.81)     .0045 (.88)    .0016 (.96)
+MPO p_gmc    (top-100 gate)           .0228 (.87)      .0072 (.94)     locked
+MPO p_mvp    (top-72 gate)            .0112 (.92)      .0064 (.93)     .0027 (.97)    locked
+MPO p_cup_win                         —                —               .00054 (.63)   .00053 (.63)
+FPO p_champ                           .0226 (.80)      .0123 (.86)     .0108 (.88)    .0047 (.95)
+FPO p_cut                             .0082 (.92)      .0020 (.97)     .0014 (.98)    .00003 (1.0)
+FPO p_gmc    (top-50 gate)            .0361 (.84)      .0210 (.88)     locked
+FPO p_mvp    (top-36 gate)            .0444 (.75)      .0199 (.86)     .00006         locked
+FPO p_cup_win                         —                —               .0032 (.33)    .0035 (.27)
+
+Cup winners vs the last pre-Cup snapshot:
+  MPO  Gannon Buhr     44.5%  favourite (next: Wysocki 17.8, Heimburg 11.6)
+  FPO  Silva Saarinen  22.3%  favourite (next: Salonen 19.4, Handley 19.0, Scoggins 18.0)
+```
+
+```
+Calibration, one row per player (mean p over the snapshots it was open), MPO
+           p_champ            p_cut              p_gmc              p_mvp
+ bin       n  mean  obs       n  mean  obs       n  mean  obs       n  mean  obs
+ 0-10%   302  0.6%  1.0%     57  1.1%  0%      330  0.4%  0%      198  0.5%  0.5%
+10-30%    16   18%    6%      3   16%  0%       20   19%    5%        3   20%    0%
+30-50%     2   40%  100%      4   38%   75%     11   39%   55%        4   43%   25%
+50-70%     7   61%   29%      5   61%   40%      5   66%  100%        6   61%   67%
+70-90%     3   84%  100%      3   83%  100%      4   80%  100%        3   79%  100%
+90-100%    9   98%  100%     10   98%  100%     14   98%  100%       21   99%  100%
+
+Players whose mean p was 20-90%: expected vs observed (sd of the count)
+MPO  p_champ 9.0 vs 8 (1.9)   p_cut 7.1 vs 8 (1.6)   p_gmc 12.9 vs 16 (2.4)   p_mvp 8.3 vs 8 (1.8)
+FPO  p_champ 4.1 vs 3 (1.3)   p_cut 3.5 vs 4 (0.9)   p_gmc  3.8 vs 4 (1.3)    p_mvp 5.0 vs 5 (1.5)
+```
+
+What it says:
+
+- **Every column beats the base rate at every snapshot**, including the first
+  one graded (13 events in — the history starts 2026-07-04, so the
+  preseason and early-season calls were never recorded and cannot be graded).
+  Skill rises through the season as it should; nothing gets *worse* with more
+  information except FPO `p_cup_win`, where a five-way race the model called
+  nearly flat (22/19/19/18/14%) was won by the favourite, and the fading skill
+  is the field's odds converging rather than the favourite's moving.
+- **The middle of the calibration table is too thin to read.** Fewer than
+  twenty players per division ever sat between 30% and 70% on any question;
+  every mid bin is n<=11. The one pattern worth a look is the MPO GMC gate:
+  of the 29 players whose mean `p_gmc` was 20-90%, 16 cleared it against 12.9
+  expected — underconfident in the direction of "the bubble player makes it",
+  but z~1.2. Not a finding; a thing to recheck against 2027's scorecard.
+- **The pooled-over-snapshots table is misleading and should not be quoted.**
+  It shows MPO `p_cut` 20-30% resolving at 51% and 70-80% at 47%, but those
+  are a handful of bubble players repeated across fifty snapshots, which is
+  why `evaluate.py` now prints the per-player table beside it.
+- Both Cups went to the favourite. That is two draws, not evidence; it is
+  recorded here because the variance work in item 1 moves exactly these
+  numbers.
+
+Pipeline gaps the grading turned up (HARDENING territory, not model changes):
+`snapshot._PRED_KEYS` omits `p_cup_win`, so a day whose only change is Cup
+odds is "unchanged" and skipped — the history stops at 2026-09-28 and holds
+no snapshot from Cup week at all. The history also starts 13 events in, so
+the hardest calls of the season are unrecorded. And the final-results seam
+is implicit: nothing writes an actuals file, which is why `--bundle` exists.
+
+---
+
 ## 1. Rating-dependent round-score variance (heteroskedasticity)
 
-**Status:** logged, not scheduled · raised 2026-07 (mid-season hunch)
+**Status:** fitted 2026-12, gate met, prototyped OFF behind `simulate.SD_BY_RATING` · raised 2026-07 (mid-season hunch)
 
 **Hypothesis.** Round-score standard deviation *decreases* with rating. Players
 at every rating level have blow-up/outlier rounds, but the very best play more
@@ -99,6 +182,139 @@ overfitting `b` on one season, so cross-validate across events and gate on PIT.
 artifact — and (b) per-tier PIT calibration visibly improves out-of-sample.
 If the effect is real but tiny, log it as "confirmed, immaterial" and move on.
 
+### Offseason fit, 2026-12
+
+**Verdict: ship — the gate as written is met** (owner's call; prototyped
+behind `simulate.SD_BY_RATING`, off by default). Linear for *both* divisions,
+not the FPO step the mid-season histogram suggested. One caveat to weigh
+before flipping it: the out-of-sample gain is clear at the round level, but at
+the event level the sim actually draws from, and on event outcomes, it is
+within noise either way.
+
+*Data.* No PDGA credentials here, no cached rounds in the repo, nothing in the
+site bundle (it banks points, not scores). The public live-scoring endpoint
+`dgpt.live_api` already uses needs no auth, so every completed 2026 points
+event was pulled into `data/cache/live/` (gitignored) through `live_api`'s
+own cache: 159 round sheets, 23 MPO and 22 FPO events (Heinola Open FPO's
+sheets 404). `calibrate.collect_rounds` crashed on Pro Worlds' pooled sheets
+and now reads them through `live_api._body`. Everything below is
+`python -m dgpt.calibrate --sd-study`.
+
+```
+Full season: 156 rounds, 11,468 player-rounds   (refit rpps MPO 5.77, FPO 7.54; pooled SD 3.75 / 3.69)
+
+round-level residual SD by rating (equal-count buckets)
+MPO  860-996 4.21 | 996-1011 3.97 | 1011-1021 3.87 | 1021-1028 3.56 | 1028-1036 3.49 | 1036-1060 3.29
+FPO  801-911 4.17 | 911-932  3.81 | 932-950   3.56 | 950-962   3.66 | 962-970   3.52 | 970-999   3.34
+
+event-level SD = (sum of a player's round residuals)/sqrt(R) — the quantity ROUND_SD=4.2 is
+MPO  860-999 4.74 | 999-1013 4.16 | 1013-1023 3.87 | 1023-1030 4.13 | 1030-1036 3.97 | 1036-1060 3.58
+FPO  840-920 4.52 | 920-943  4.58 | 943-953   3.77 | 953-963   4.01 | 963-972   3.62 | 972-999   3.60
+
+fits                 slope /100 rating pts (player-cluster bootstrap 95% CI)   span p5->p95      step
+MPO round  sd = 3.59 - 1.57/100*(r-1020)  (-1.91..-1.19)                    1.02 strokes      4.05 <1019, 3.45 above
+MPO event  sd = 3.95 - 2.00/100*(r-1020)  (-2.72..-1.26)                    1.36 strokes      4.97 <991,  3.95 above
+FPO round  sd = 3.63 - 0.78/100*(r-945)   (-1.12..-0.43)                    0.88 strokes      4.02 <936,  3.50 above
+FPO event  sd = 4.09 - 1.26/100*(r-945)   (-2.03..-0.62)                    1.22 strokes      4.56 <943,  3.77 above
+```
+
+Gate (a), materiality: the span is 0.9-1.4 strokes against a 0.4-0.5 bar, and
+no CI comes near zero. Met with room.
+
+Gate (b), out of sample: leave-one-event-out — refit the rating slope and every
+SD model without the event, then score the held-out event.
+
+```
+held-out log-lik per obs, gain vs one constant SD (± paired-by-event SE), events where it wins
+                  linear                       step
+MPO round    +.0076 ± .0026   18/23       +.0041 ± .0022   12/23
+MPO event    +.0053 ± .0063   15/23       -.0011 ± .0040   12/23
+FPO round    +.0043 ± .0021   15/22       +.0039 ± .0023   15/22
+FPO event    +.0041 ± .0040   12/22       +.0001 ± .0038   11/22
+
+held-out PIT by tier — share in the outer two deciles (20% if calibrated) / L1 distance from uniform
+                   round level                         event level
+                   const        linear                 const        linear
+MPO  <1010        22.8 .080    19.5 .066              25.2 .148    20.5 .162
+MPO  1010-1030    18.2 .088    19.8 .065              18.0 .166    18.5 .156
+MPO  >=1030       14.8 .161    19.6 .077              14.8 .201    20.0 .139
+FPO  <930         22.8 .129    19.8 .085              26.8 .326    20.5 .211
+FPO  930-960      18.5 .128    19.2 .132              20.4 .190    19.4 .190
+FPO  >=960        16.3 .076    19.9 .061              16.6 .150    19.3 .144
+```
+
+That is the exact signature the hunch predicted, now seen out of sample: under
+one constant SD the top tier lands in the tails 15% of the time instead of 20
+(SD too wide for them) and the bottom tier 23-27% (too narrow), at both levels;
+the linear model brings every tier to 19.5-20.5. It is "visibly improves",
+which is what (b) asks. Linear beats step everywhere it matters — MPO is
+smooth in rating, and FPO's apparent shelf at ~930 does not survive held-out
+scoring at the event level. Prefer the one-parameter-shape model for both.
+
+Outcome replay (the forecast's own currency; an ad-hoc script, not committed: 40k draws per
+event, held-out SD params, the sim's own rpps and ROUND_SD, Cup excluded):
+
+```
+            winner log loss          mean P(favourite wins)   favourites who won
+            prod   const   linear    prod   linear
+MPO (22)    2.527  2.513   2.521     .337   .410              9/22  (41%)
+FPO (22)    1.882  1.873   1.876     .332   .360              10/22 (45%)
+linear vs prod, per event: MPO -0.006 ± 0.036, FPO -0.006 ± 0.022 (better on 13/22, 14/22)
+```
+
+Neutral within noise — 22 events cannot separate these. The one suggestive
+number: MPO favourites won 41% of the time, exactly what the linear model
+says (41%) and more than production's 34%.
+
+*Confounds.*
+
+- *WD truncation — it masks the effect, it does not create it.* WD rates fall
+  with rating (MPO 4.2% of entries at 860-993, 0.5% at 1035-1060; FPO 2.3% ->
+  0.0%), so the dropped blow-ups are bottom-heavy. `collect_rounds` also drops
+  a withdrawn player's *completed* rounds (86 of them); putting those back
+  moves the MPO buckets to 4.24 ... 3.34 (steeper at the bottom). Worst case,
+  imputing every round a WD cost (85 MPO, 21 FPO) as a +2.5 SD blow-up:
+  MPO bottom bucket 4.53, top 3.37, slope -1.92/100 (span 1.25); FPO span
+  1.10. The fitted slope is a floor on the true one.
+- *Few-rounds noise.* Handled by pooling within rating, never per player; the
+  bootstrap resamples players, so a few prolific elites cannot carry it.
+- *Rating or tier?* Answered above: smooth (linear) fits as well or better
+  everywhere held out.
+- *Course type.* Not separated. Round SD by class runs 3.47 (Cup) to 4.00
+  (majors), but the top tier plays more majors, which would bias *against*
+  the finding.
+- *Event vs round.* Within-event form correlation does not undo the shape:
+  event-level SD falls with rating at least as steeply as round-level. The
+  pooled event-level SD fits at 4.09 MPO / 4.04 FPO against the 4.2 constant.
+
+*The prototype.* `simulate.SD_SHAPE_2026` is the event-level linear fit
+divided by its pooled SD, so switching it on reshapes the spread around the
+calibrated 4.2 rather than also re-levelling it:
+`sd = ROUND_SD * clip(a + b*(rating - center), lo, hi)`, clipped at the
+fit's 1st/99th-percentile ratings (MPO 3.24 at 1060, 4.06 at 1020, 5.29 at
+960; FPO 3.60 at 995, 4.19 at 950, 5.11 at 880). It is wired into singles
+events pre-event and live, the Cup (season draw, and live through
+`sideodds.cup_stats`), side events, and the 2027 projection; doubles teams,
+the Worlds play-in and the pre-event display stats keep the constant.
+Effect on the published 2027 tab (20k sims, the run reproduces the published
+bundle exactly with the flag off):
+
+```
+2027 Cup win          off      on
+MPO Gannon Buhr      .478     .574
+MPO Wysocki          .147     .140
+MPO Heimburg         .092     .079
+MPO players >= 1%     11        9
+FPO Salonen          .283     .301
+FPO players >= 1%      7        6
+```
+
+To ship: set `simulate.SD_BY_RATING = simulate.SD_SHAPE_2026`, then update
+the `round_sd` that `export.py` / `project.py` write to `meta` (still the
+scalar) and the site's How-it-works copy — `docs/js/sim.js` replays events in
+the browser with a single SD and would disagree with the bundle until it
+reads the per-player shape. Refit on 2027's rounds before 2028.
+
 **Spin-off threads (from this discussion, not yet fleshed out):**
 - Variance may track *course type* (tight wooded vs open bomber courses) or
   weather more than rating — a wooded-course SD multiplier could be the better
@@ -115,9 +331,9 @@ If the effect is real but tiny, log it as "confirmed, immaterial" and move on.
 
 ## 2. Rating drift over a forecast horizon (and why the good ones drift down)
 
-**Status:** logged, not scheduled · raised 2026-09, after the 2027 tab shipped ·
-deliberately parked until the 2026 Cup is played and this season's predictions
-are frozen
+**Status:** fitted 2026-12, gate (first half) met, prototyped OFF behind `season2027.RATING_DRIFT` ·
+raised 2026-09, after the 2027 tab shipped · parked until the 2026 Cup was played
+and the season frozen (done)
 
 **Hypothesis.** A player's rating on the day of a future event is not their
 rating today, and the difference is not symmetric noise. It has a *level*
@@ -257,6 +473,151 @@ contending pack) AND the 2026 forecast's own calibration does not degrade —
 this touches both, and the live forecast is the product. If the fit comes back
 with reversion too slow to matter over a season, log it as "confirmed,
 immaterial" and just say so on the tab instead.
+
+### Offseason fit, 2026-12
+
+**Verdict: ship, on the 2027 tab** (owner's call; prototyped behind
+`season2027.RATING_DRIFT`, off by default). The first half of the gate is met
+by a wide margin and survives every parameter variant tried. The second half
+— the live 2026 forecast's calibration — was not tested, because the
+prototype deliberately does not touch `simulate.py`: drift lives only in the
+forward projection, which is exactly where a fourteen-month horizon is. If
+the owner later wants drift inside the live forecast (horizons <= 3 months;
+expected effect ~0.5 stroke/round for a top player), that needs its own
+replay of the 2026 snapshots and is not covered here.
+
+*Data — better than the note feared.* `data/current_ratings.json` only keeps
+the current snapshot, but the pipeline commits it on every refresh, so its git
+history *is* the dated ratings archive the note asked for: 138 versions,
+2026-07-15 to 2026-12-08, ~13-17k MPO and ~1.4-1.8k FPO players — the whole
+pool, not the standings table. Mass-change commits mark the PDGA publishes:
+five rating states (Jul 15, Aug 11, Sep 8, Oct 13, Nov 10), four monthly
+transitions, lags up to 3.9 months. `python -m dgpt.ratingdrift` rebuilds it
+and fits `r(t+h) - mu = phi_h (r(t) - mu) + e`, `phi_h = exp(-k h)`, at every
+lag, three populations, ratings >= 900 MPO / >= 800 FPO.
+
+```
+MPO                         lag 1 mo   2 mo    3 mo    3.9 mo        mu (lag 3.9)   resid sd 3.9 mo
+whole pool        k /yr      .100      .095    .092    .089          989            8.28
+pool, active*     k /yr      .219      .144    .121    .109          989            9.05
+standings table   k /yr      .182      .164    .155    .159          1017           5.96
+FPO
+whole pool        k /yr      .024      .033    .037    .039          960 (unstable) 8.82
+pool, active*     k /yr      .052      .047    .046    .047          960 (unstable) 9.50
+standings table   k /yr      .035      .017    .013    .026          1160 (nonsense) 7.27
+* rating moved at least once inside the lag (drops the ~50% of the pool that is idle in a month)
+
+MPO 1-month change by starting rating (whole pool)          3.9-month change
+  band        n      mean    sd                              mean    sd
+  900-950   25759   +0.45   5.07                            +1.71   9.00
+  950-980   16509   +0.14   4.25                            +0.65   7.77
+  980-1000   5081   +0.02   3.88                            +0.25   7.12
+ 1000-1010   1120   -0.18   3.28                            -0.24   6.02
+ 1010-1020    588   -0.23   3.80                            -0.82   6.88
+ 1020-1030    330   +0.07   2.99                            +0.75   5.39
+ 1030-1040    150   -0.29   2.49                            -0.78   3.63
+ 1040-1050     40   -0.57   1.96                            -2.10   3.21
+ 1050+         12   -0.58   1.04                             (n<5)
+FPO top bands: 960-975 +0.39 (n 70), 975-990 +0.75 (n 16), 990+ +1.33 (n 9) per month
+```
+
+Read:
+
+- **MPO reversion is real and roughly OU-shaped.** `k` is stable across lags
+  in the table population (.18 -> .16) and in the whole pool (.10 -> .09) —
+  OU predicts exactly that; the short-lag inflation in the active subset is
+  the selection of "moved this month", which fades with the lag. The three
+  populations disagree on *k* (.09-.16/yr) and *mu* (989 vs 1017) but agree
+  on what matters for the top: Gannon's expected slide by the 2027 Cup is
+  -6.2 points under the table fit and -7.2 under the active-pool fit.
+- **FPO shows no reversion.** `k` fits at .01-.05/yr with a *mu* that wanders
+  from 950 to 1385 — unidentified. The top FPO bands drift *up*. FPO gets
+  spread only (`k = 0`); its upward drift is not modelled.
+- **Ceiling or cap?** Smooth. The mean change turns negative gently from
+  ~1000 and steepens through 1040-1050; there is no shelf. But only three MPO
+  players have ever been >= 1050 in this archive (1063, 1053, 1052), so the
+  very top is thin whichever way it is read.
+- **The spread narrows with rating, steeply** — 5.07 a month at 900-950,
+  1.96 at 1040-1050, 1.04 above. Fitted as `sigma(r)` linear per sqrt(year),
+  clipped: MPO 9.55 at 1000, 6.84 at 1030, 5.68 at >= 1043; FPO 11.9 at 930,
+  10.3 at 990. Against item 1: round SD falls ~22% bottom to top, rating
+  drift SD ~60%. Same direction — both are "consistency rises with rating" —
+  but the drift gradient is much steeper, and the gap is plausibly
+  mechanical: a rating averages the rounds of the last year, and the top
+  players play the most rated rounds, so their rating moves least per round
+  played. One real cause plus a round-count amplifier; the two levers do not
+  double-count, because one is the noise *given* the rating and the other is
+  the uncertainty *in* the rating.
+- *Sub-diffusion.* Residual SD grows slower than sqrt(lag) (MPO whole pool
+  4.62 -> 8.28 over 1 -> 3.9 mo; sqrt would give 9.1), so extrapolating the
+  3.9-month spread to 12 months as OU does likely overstates it by 10-25%.
+  Tested below as sigma x 0.75.
+
+*Confounds.*
+
+- *Selection.* Addressed by fitting the whole pool as well as the table. The
+  prototype uses the **table** fit deliberately: the 2027 roster *is* the 2026
+  table, so its selection is the conditioning we want for this forecast,
+  even though it is the wrong one for reading `k` as a law of ratings. The
+  whole-pool fits are the sensitivity check.
+- *Only monthly updates.* Four transitions is the honest sample; it is now
+  ~4x the note's first look (which was two updates on the table only), and
+  every month the pipeline runs adds one. Refit before the 2027 season.
+- *Age and career stage.* **Blocked**: no birth-year or first-PDGA-year data
+  without PDGA API credentials (`pdga_api` needs `.env`). With them, a
+  member-profile pull for the ~900 table players would give the covariate.
+- *Ceiling vs cap.* Above: smooth, thin at the very top.
+
+*The prototype.* `season2027.RATING_DRIFT = season2027.DRIFT_FIT_2026` makes
+each simulated season walk every player's rating along one OU path from the
+ratings' publish date (2026-11-10) through every event's start date and the
+Cup (`ratingdrift.sample_paths`: exact OU transition, sigma at the rating the
+step starts from). Ratings, field averages and the Cup are all read off the
+path; attendance is not (it does not depend on rating in this model), and the
+EuroTour's unnamed outside field keeps today's ratings. Drift draws come from
+their own generator, so with drift on the season's own random stream is the
+same draw for draw — every difference below is paired, and far smaller than
+the independent-run SE of 0.0035 at p=0.45.
+
+```
+2027 Powerball Cup win (20k sims; off reproduces the published bundle exactly)
+                         off     drift   +SD lever   both
+MPO Gannon Buhr  1060   .478     .345     .574       .400
+MPO Wysocki      1051   .147     .120     .140       .123
+MPO Heimburg     1048   .092     .085     .079       .085
+MPO Robinson     1046   .062     .060     .052       .058
+MPO Tipton       1041   .021     .028     .016       .025
+MPO McMahon      1040   .012     .017     .008       .015
+MPO players >= 1%         11       18        9         13
+MPO 1/sum(p^2)          3.76     6.66     2.78       5.26
+MPO P(No.1 seed), fav   .971     .817     .992       .845
+MPO p_cut in (5%,95%)     36       53       34         53
+FPO Salonen       999   .283     .240     .301       .253
+FPO players >= 1%          7        9        6          9
+FPO 1/sum(p^2)          5.09     6.35     4.83       5.99
+
+MPO drift variants (Gannon's Cup win / players >= 1% / 1/sum(p^2))
+  table fit (prototype)          .345   18   6.66
+  reversion only (sigma 0)       .417   12   4.71
+  spread only (k 0)              .398   12   5.25
+  sigma x 0.75 (sub-diffusion)   .373   13   5.79
+  whole-pool active fit          .274   24   9.78
+```
+
+Gate, first half: the favourite moves 6-20 points depending on the variant
+(13 at the prototype), against a paired MC noise well under one; the
+contending pack at >= 1% grows from 11 to 12-24 and the effective number of
+contenders from 3.8 to 4.7-9.8. Reversion and spread contribute about
+equally. The 2027 tab stops echoing 2026: Gannon's 47.8% (2026's live
+forecast had him at 44.5% the day before the Cup) becomes 34.5%, the No.1
+seed stops being a 97% lock, and 17 more players are live for the 28th auto
+bid. Note the interaction with item 1: the SD lever alone pushes Gannon *up*
+to 57%; with both on he is at 40%. They should be decided together.
+
+To ship: set `season2027.RATING_DRIFT = season2027.DRIFT_FIT_2026` (the
+bundle's `meta.notes` then carries `season2027.DRIFT_NOTE` automatically, so
+the page says what the code did). Refit with `python -m dgpt.ratingdrift`
+once a few 2027 updates exist, and move `asof` with it.
 
 ---
 

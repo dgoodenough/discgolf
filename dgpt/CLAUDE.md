@@ -96,7 +96,8 @@ Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
 `evaluate` (the grading functions; `scorecard` publishes them), `banked` (the
-fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
+fetch-free points cross-check), `roundquality` (per-round withdrawal summary), `ratingdrift` (offseason
+rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Rules
 
@@ -149,7 +150,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 429 tests, ~3s, gates every PR.
+`python -m pytest tests -q` — 445 tests, ~3s, gates every PR.
 `.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
 +7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
 that reads the wall clock should pin it instead. `tests/fixtures/`
