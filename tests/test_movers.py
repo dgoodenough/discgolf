@@ -349,3 +349,28 @@ def test_a_baseline_predating_the_signup_column_is_not_diffed(world, monkeypatch
 
     m = _run(monkeypatch, dt.date(2026, 7, 27))["mpo"]["day"]["movers"][0]
     assert m["reg_added"] == []
+
+
+
+# ---------------------------------------------------------------- driver tag
+# notes/MOVERS_DESIGN.md §9b: one word by precedence, an inference by design.
+
+@pytest.mark.parametrize("ctx, playing, want", [
+    ({"last_result": {"tid": 1, "pts": 80, "place": 3}, "rating_delta": 9, "reg_added": [5]}, False, "result"),
+    ({"last_result": None, "rating_delta": 9, "reg_added": [5]}, True, "result"),
+    ({"last_result": None, "rating_delta": -3, "reg_added": [5]}, False, "ratings"),
+    ({"last_result": None, "rating_delta": 2, "reg_added": [5]}, False, "registration"),
+    ({"last_result": None, "rating_delta": None, "reg_removed": [5]}, False, "registration"),
+    ({"last_result": None, "rating_delta": 0, "reg_added": [], "reg_removed": []}, False, "field drift"),
+    ({}, False, "field drift"),
+])
+def test_driver_precedence(ctx, playing, want):
+    assert movers.driver(ctx, playing) == want
+    assert want in movers.DRIVERS
+
+
+def test_every_emitted_mover_carries_a_driver(world, monkeypatch):
+    world({"2026-07-26": {1: 0.40}}, live={1: 0.60}, schedule=GMC_SCHED,
+          signed="-", signed_live={1: {"reg_gmc": 1, "reg_mvp": 0}})
+    m = _run(monkeypatch, dt.date(2026, 7, 27))["mpo"]["day"]["movers"][0]
+    assert m["driver"] == "registration"

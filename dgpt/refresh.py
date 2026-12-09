@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import argparse
 
-from . import (export, feed, liveodds, movers, project, schedule, season2027,
-               sideodds, simulate, snapshot, standings)
+from . import (export, feed, liveodds, movers, project, schedule, scorecard, season2027,
+               sideodds, simulate, snapshot, standings, swings)
 
 
 def project_season(division: str, table: list[dict], sched: list[dict], n_sims: int) -> None:
@@ -81,6 +81,10 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json())
+        # Read-side panels over the tracked history; both swallow their own
+        # failures, so neither can cost the forecast a publish.
+        print("  " + swings.write())
+        print("  " + scorecard.write_json())
 
     # The tour planner's bundle: a re-encode of tracked files under
     # data/tourplan/, no network. Never fatal, for the same reason as the

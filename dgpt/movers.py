@@ -79,6 +79,38 @@ REG_GATED_CLASSES = ("playoff", "championship")
 SIGNUP_TIDS = (config.TID_GMC, config.TID_MVP)
 
 
+# The "driver" tag (notes/MOVERS_DESIGN.md §9b): one word per row naming the
+# most likely reason it moved, picked by precedence from the context the row
+# already carries. It is an INFERENCE, labelled as one on the page — the honest
+# version replays the sim one input at a time, which this is not. Precedence is
+# by how directly each input moves a player's own season: a result in the
+# window banks points; a ratings update moves every simulated round they have
+# left; a registration change adds or removes a start; anything else is the
+# field moving around them (other players' results, sim noise).
+RATING_DRIVER_MIN = 3
+DRIVERS = ("result", "ratings", "registration", "field drift")
+
+
+def driver(m: dict, playing: bool = False) -> str:
+    """The driver tag for one mover row. `playing` = in the field of an event
+    that is live right now, which for a live window is a result in the making
+    even though nothing is banked yet."""
+    if m.get("last_result") or playing:
+        return "result"
+    if m.get("rating_delta") is not None and abs(m["rating_delta"]) >= RATING_DRIVER_MIN:
+        return "ratings"
+    if m.get("reg_added") or m.get("reg_removed"):
+        return "registration"
+    return "field drift"
+
+
+def _playing_live(bundle: dict) -> set[int]:
+    """Players in the field of an event that is live in this bundle."""
+    live = {str(s["tid"]) for s in bundle.get("schedule", []) if s.get("live")}
+    return {p["pdga"] for p in bundle.get("players", [])
+            if live & {str(t) for t in (p.get("live") or {})}}
+
+
 def _load_bundle(division: str) -> dict:
     return json.loads((APP_DATA / f"{division.lower()}.json").read_text(encoding="utf-8"))
 
@@ -283,6 +315,9 @@ def _division_movers(division: str, window: str, rows: list[dict], dates: list[s
     # between locked players aren't pushed off the list on busy event days
     movers.sort(key=lambda m: -(abs(m["delta"]) + 0.02 * abs(m["proj_rank_delta"] or 0.0)))
     movers = movers[:TOP_N]
+    playing = _playing_live(bundle) if live_latest else set()
+    for m in movers:
+        m["driver"] = driver(m, m["pdga"] in playing)
 
     # sparkline: p_champ across the window's horizon, forward-filled
     axis = _spark_axis(today, window)
@@ -413,6 +448,9 @@ def _season_movers(division: str, bundle: dict, rows: list[dict], dates: list[st
         })
     movers.sort(key=lambda m: -abs(m["delta"]))
     movers = movers[:TOP_N]
+    playing = _playing_live(bundle)
+    for m in movers:
+        m["driver"] = driver(m, m["pdga"] in playing)
 
     axis = _season_axis(today)
     series_by_date = {a: _rank_asof(bundle, division, a) for a in axis[:-1]}
