@@ -13,7 +13,7 @@ schedule.build()        the season's points-eligible events, from the PDGA API
   -> points.refresh_classes()
 standings.compute()     per division, from banked results
   -> simulate.run()     the Monte Carlo
-     -> export.export()     docs/data/<div>.json      <- the seam with docs/
+     -> export.export()     docs/data/<div>{,.core,.detail}.json  <- the seam with docs/
      -> snapshot.record()   predictions/history_*.csv <- the scorecard
      -> liveodds.record()   the live win-probability series
      -> sideodds.record()   the same, for no-points events (USDGC, Throw Pink)

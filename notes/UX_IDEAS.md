@@ -11,9 +11,10 @@ site, the repo, and the published MPO bundle. Numbers quoted below are
 measured against `origin/site` as of 2026-09-04 19:57Z, three events left
 in the season.
 
-**Status.** Recommendation 1, the two unanimous cheap items, and the two
-answered open questions are implemented — see [The short list](#the-short-list)
-for what shipped and what is still open. Recommendations 2–10 are held.
+**Status.** Recommendations 1, 4, 5 and the URL half of 6, the two unanimous
+cheap items, and the two answered open questions are implemented — see [The
+short list](#the-short-list) for what shipped and what is still open.
+Recommendations 2, 3 and 7–10, and the per-player social card from 6, are held.
 
 **The room**
 
@@ -334,9 +335,9 @@ the surface each one affects.
 | 1 | **Make every tooltip touch-accessible.** Tap-to-reveal on sparklines, charts, and column headers; convert `title=` header copy into a tappable glossary sheet. | mobile | **shipped** | The site's documentation is currently invisible to every phone reader. Nothing else on this list changes as many readers' experience. |
 | 2 | **Add a search / jump-to-player box, and default the table to contenders** with "show all" beneath it. | both | held | 560 rendered rows for a 45-player race; the pro's primary use case is "find my row." |
 | 3 | **Stop deleting the sparklines on phones.** Replace tier-hiding with a sticky `Player` column and horizontally scrollable data columns. | mobile | held | The signature visual is absent at exactly the width most people read at. |
-| 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | held | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
-| 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | held | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
-| 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
+| 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | **shipped** 2026-12-08 | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
+| 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | **shipped** 2026-12-08 | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
+| 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | **URL state shipped** 2026-12-08; social card held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
 | 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | held | The strongest trust asset in the repo is currently a local command. |
 | 8 | **Surface leverage in the player row** — "Idlewild is worth ±19 pts of auto-bid odds to you" — instead of only in a hover-only grid on tab two. | both | held | Turns a forecast into a decision, which is what the pro actually needs. |
 | 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | held | Free from a series already stored; the most postable statistic on the site. |
@@ -458,5 +459,70 @@ checks: every probe surface reads out on tap, marks toggle, the tip stays in
 the viewport, row expansion works from the keyboard and reports its state, the
 rounding rule holds in both bands, and desktop hover is unchanged.
 
-**Still to do from this round:** recommendations 2–10, Q3, Q4, and the broader
+**Still to do from this round:** recommendations 2, 3 and 7–10 (4, 5 and the URL half of 6 shipped 2026-12-08, below), Q3, Q4, and the broader
 acronym treatment from Q5.
+
+---
+
+## What shipped, 2026-12-08
+
+**Recommendation 4 — the bundle is split.** `export.write_bundle` writes each
+division three ways: `<div>.core.json` (first paint), `<div>.detail.json`
+(cutlines plus every player's finish and starting-strokes distributions,
+keyed by PDGA number), and the unchanged whole `<div>.json`, which the
+Python readers (movers, feed) and any page still running the previous script
+keep using. The core also drops the event name and class repeated on every
+banked result — at 358 KB the biggest block in the file, which the review
+had not counted — into one `event_names` map the client folds back in.
+`tests/test_bundle_split.py` holds that core + detail merge back to the
+whole bundle exactly.
+
+First-paint bytes for MPO (raw / gzip, as Pages serves it):
+
+| bundle | whole `mpo.json` | `mpo.core.json` | `mpo.detail.json` |
+|---|---|---|---|
+| 2026-08-11, in season (from main's history) | 959 KB / 147 KB | **368 KB / 40 KB** | 447 KB / 102 KB |
+| 2026-12-08, season over | 1,091 KB / 48 KB | **422 KB / 37 KB** | 477 KB / 8 KB |
+
+FPO in season: 574 KB / 124 KB → 137 KB / 17 KB. The offseason gzip numbers
+flatter the whole bundle — with nothing left to simulate, the 25,000 cutlines
+are one repeated value — so the in-season row is the one that matters: first
+paint drops to ~27% of the transferred bytes and ~38% of the bytes to parse.
+
+The detail is fetched once per bundle, only when something needs it: a row
+expanded (the what-if replay), the "What's left" tab, or the sparkline
+columns — and those only when visible, so on a phone in Auto columns it is
+never fetched at all for the table. One finding the review did not have: the
+distributions *are* first-paint data on desktop, where the table draws a
+sparkline per row. Those cells paint empty and are drawn in place
+(`fillSparks`) when the detail lands a moment later, rather than re-rendering
+a table the reader may already be using.
+
+**Recommendation 5 — service worker, stale-while-revalidate.** `docs/sw.js`.
+Data is fetched exactly as the page asks, cache-buster included, so the
+ten-minute edge cache stays bypassed; the worker only keeps the last good
+copy of each file. The page races the network against that copy: if the
+network has not answered in 600 ms it paints the copy with "Showing 8:41 PM —
+reconnecting…", and swaps the fresh bundle in (open row and scroll kept) when
+it lands. A fast connection never sees the copy, so the banner does not flash
+on every load. With no connection at all the banner says "Offline", every
+tab that has been opened before still works, and the page revalidates on the
+`online` event. Code is network-first, not stale-while-revalidate: online the
+worker is a pass-through, so a deploy is never one visit late and a page can
+never be assembled from an old cached module and a new fetched one.
+
+**Recommendation 6 — app state in the URL** (the social card is still held).
+`#fpo/race`, `#mpo?sort=p_cut.asc`, `#mpo-75412?sort=p_cut.asc`; the
+original `#mpo-75412` permalink is unchanged. Tab and division changes push
+history, so Back and Forward walk them; sorting and opening a row replace it.
+
+Verified in Chromium (Playwright) at 1280×900 and on a 390×844 touch phone,
+against both the current bundle and the 2026-08-11 in-season one: 44 checks,
+including first paint fetching only the core, the detail fetching on row
+expand / "What's left" / "All columns" (and not otherwise on the phone), an
+in-season what-if moving on the lazily loaded cutlines, the URL round-trip
+through reload, Back and Forward, an offline reload painting the cached copy
+with the banner, a throttled network painting the copy first and swapping, a
+pre-split bundle (core and detail 404) working unchanged, a detail from a
+different refresh being refused for the whole bundle, no console errors, and
+no horizontal scroll at phone width on any season view.
