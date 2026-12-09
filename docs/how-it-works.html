@@ -20,16 +20,14 @@
 <div class="page">
   <h1>How the DGPT points system works</h1>
   <p class="hint"><a href="index.html">← back to the forecast</a></p>
-  <p>The Disc Golf Pro Tour crowns its season champion at the <b>Powerball Cup</b>
-  (the DGPT Championship). Who gets to play in it is decided by the
-  <b>Powerball DGPT World Standings</b> — a season-long points race. This page
-  explains how the points work, what counts, and how a player gets in.</p>
+  <p>The <b>Powerball Cup</b> is the Disc Golf Pro Tour's season-ending
+  championship. Its field comes from the <b>Powerball DGPT World Standings</b>,
+  a season-long points race.</p>
 
-  <div class="band">1 · Every event awards points by finishing place</div>
-  <p>Each points event awards points on a fixed curve: the winner gets the
-  most, and every place after that gets a bit less, and every finisher earns
-  something (FPO points bottom out at 1 from 50th place, MPO from 125th). Bigger events
-  award more — the same curve is scaled up by event class:</p>
+  <div class="band">1 · Points by finishing place</div>
+  <p>Every finisher at a points event scores on a fixed curve: most for the win,
+  less for each place after, and never less than 1 (reached at 50th in FPO,
+  125th in MPO). Bigger events scale the curve up:</p>
   <table class="table-ledger">
     <thead><tr><th>Event class</th><th class="num">Win awards</th><th>Scale</th></tr></thead>
     <tbody>
@@ -37,21 +35,18 @@
       <tr><td>DGPT+</td><td class="num">200</td><td>base × 4⁄3</td></tr>
       <tr><td>DGPT Playoffs</td><td class="num">250</td><td>base × 5⁄3</td></tr>
       <tr><td>PDGA Major</td><td class="num">300</td><td>base × 2</td></tr>
-      <tr><td>Doubles Championship</td><td class="num">137.5</td><td>each partner gets half the combined points of the two singles places their team finish spans</td></tr>
+      <tr><td>Doubles Championship</td><td class="num">137.5</td><td>each partner gets the average of the two singles places the team's finish spans</td></tr>
       <tr><td>JomezPro Series</td><td class="num">20</td><td>flat bonus: 20 for a win, 10 for top 5, 5 for top 10</td></tr>
     </tbody>
   </table>
-  <p><b>Ties</b> split the pot: everyone in a tie gets the average of the
-  points for the places the tie covers (two players tied 2nd each get the
-  average of 2nd- and 3rd-place points).</p>
+  <p><b>Ties</b> split the points: two players tied for 2nd each get the average
+  of 2nd and 3rd.</p>
   <details class="expl" id="points-table">
     <summary>Points for every finishing place, both divisions</summary>
     <div class="expl-body">
-      <p class="expl-lede">The full curve for each division, scaled to each
-      event class. Rows are merged where every column is the same. The two
-      divisions share the top eight places and then part: FPO points fall
-      away faster and reach the <b>1-point floor</b> at 50th, where MPO
-      doesn't until 125th. Every finisher past the last row keeps its value.</p>
+      <p class="expl-lede">The divisions match through 8th; after that FPO falls
+      faster to the 1-point floor. Rows with identical values are merged, and
+      places past the last row keep its value.</p>
       <div class="pv-scroll">
       <table class="table-ledger" id="points-by-place">
         <thead>
@@ -129,51 +124,45 @@
         </tbody>
       </table>
       </div>
-      <p class="expl-note">Values are rounded to two decimals, as the official
-      standings show them. <b>Doubles</b> isn't a column of its own: a team
-      finishing <i>n</i>th gives each partner the average of the DGPT points for
-      places 2<i>n</i>−1 and 2<i>n</i> (1st = (150 + 125) ⁄ 2 = 137.5). Ties
-      average across the places they cover, as above.</p>
+      <p class="expl-note">Rounded to two decimals, as the official standings
+      show them. Doubles has no column: a team finishing <i>n</i>th gives each
+      partner the average of DGPT places 2<i>n</i>−1 and 2<i>n</i>
+      (1st = (150 + 125) ⁄ 2 = 137.5).</p>
     </div>
   </details>
 
-  <div class="band">2 · Not every finish counts</div>
-  <p>A player's season total isn't everything they earned — each class of
-  event has its own cap, so skipping events (or having a bad one) eventually
+  <div class="band">2 · Which finishes count</div>
+  <p>Each event class has its own cap, so a skipped or bad event eventually
   stops hurting:</p>
   <table class="table-ledger">
     <thead><tr><th>Class</th><th>What counts</th></tr></thead>
     <tbody>
       <tr><td>DGPT + DGPT+ (incl. doubles)</td><td>best <b>10</b> finishes (of ~15 events)</td></tr>
-      <tr><td>Playoffs (GMC + MVP Open)</td><td><b>both</b> count, always</td></tr>
-      <tr><td>Majors</td><td>best <b>2</b> — MPO has 3 eligible majors, FPO has 4</td></tr>
+      <tr><td>Playoffs (GMC + MVP Open)</td><td><b>both</b>, always</td></tr>
+      <tr><td>Majors</td><td>best <b>2</b> — of 3 in MPO, 4 in FPO</td></tr>
       <tr><td>JomezPro bonus</td><td>all of it, on top</td></tr>
     </tbody>
   </table>
-  <p>That's 14 counted finishes plus bonus, for a theoretical maximum of
-  <b>2,800 points</b>. Wrinkles: the Heinola Open awards <b>no FPO points</b>
-  (it ends four days before the U.S. Women's Championship), and the
-  <b>USDGC awards no points</b> because it falls after the points season ends at
-  the MVP Open. In the forecast's expanded player view, finishes that don't
-  count are struck through.</p>
+  <p>That is 14 counted finishes plus bonus: a maximum of <b>2,800 points</b>.
+  Two exceptions: the Heinola Open awards <b>no FPO points</b> (it ends four days
+  before the U.S. Women's Championship), and the <b>USDGC awards none</b>, because
+  the points season ends at the MVP Open. In an expanded player row, finishes
+  that don't count are struck through.</p>
 
-  <div class="band">3 · How you make the Powerball Cup</div>
-  <p>The Cup field is <b>32 MPO / 20 FPO</b>. Three ways in:</p>
+  <div class="band">3 · Three ways into the Cup</div>
+  <p>The Cup field is <b>32 MPO / 20 FPO</b>:</p>
   <ul>
-    <li><b>Automatic bid</b> — finish the season top <b>28</b> MPO / top <b>18</b> FPO in the standings.</li>
-    <li><b>Playoff run</b> — the top <b>4</b> MPO / <b>2</b> FPO finishers at the MVP Open who missed the standings cut take the last spots.</li>
-    <li><b>Winner's invite</b> — win any DGPT Elite or Major singles event and you're in regardless, added as a bottom seed without bumping anyone (doubles and Jomez wins don't qualify).</li>
+    <li><b>Automatic bid</b> — finish the season top <b>28</b> MPO / <b>18</b> FPO in the standings.</li>
+    <li><b>MVP Bid</b> — the top <b>4</b> MPO / <b>2</b> FPO finishers at the MVP Open from outside the cut take the last spots.</li>
+    <li><b>Winner's invite</b> — win any DGPT Elite Series or Major singles event. You join as a bottom seed without bumping anyone; doubles and JomezPro wins don't count.</li>
   </ul>
-  <p>The playoffs themselves are gated by the standings, both read at the
-  same moment — where the table stood <b>after Pro Worlds</b>, the last major
-  of the season. The <b>Green Mountain Championship</b> field is the top 100
-  MPO / 50 FPO (expanding to 120/60 if it doesn't fill), and the <b>MVP
-  Open</b> field is the top 72/36, plus the top 8/4 GMC finishers from
-  outside that line. So a hot September can carry a player from 90th place
-  all the way into the Cup.</p>
+  <p>Both playoff events are gated by the standings as they stood <b>after Pro
+  Worlds</b>, the season's last major. The <b>Green Mountain Championship</b>
+  takes the top 100 MPO / 50 FPO (120/60 if it doesn't fill). The <b>MVP Open</b>
+  takes the top 72/36, plus the top 8/4 GMC finishers from outside that line —
+  so a hot September can carry a player from 90th into the Cup.</p>
 
-  <p>Neither field opens all at once — each is invited in waves, and every
-  wave that opens stays open:</p>
+  <p>Each field is invited in waves, and an opened wave stays open:</p>
   <table class="table-ledger">
     <thead><tr><th>Opens</th><th>Event</th><th>Who</th></tr></thead>
     <tbody>
@@ -182,26 +171,21 @@
       <tr><td>Aug 13</td><td>MVP Open</td><td>Tier 1 — top <b>50</b> MPO / <b>25</b> FPO (post-Ledgestone)</td></tr>
       <tr><td>Sep 1</td><td>GMC</td><td>Standings wave 2 — top <b>100</b> MPO / <b>50</b> FPO</td></tr>
       <tr><td>Sep 1</td><td>MVP Open</td><td>Tier 2 — top <b>72</b> MPO / <b>36</b> FPO (post-Worlds)</td></tr>
-      <tr><td>Sep 20</td><td>MVP Open</td><td>Decided at GMC — the top <b>8</b> MPO / <b>4</b> FPO finishers from outside the tier lines</td></tr>
+      <tr><td>Sep 20</td><td>MVP Open</td><td>Won at GMC — the top <b>8</b> MPO / <b>4</b> FPO finishers from outside the tier lines</td></tr>
     </tbody>
   </table>
-  <p>That last row is a wave you win rather than one you are invited to, and
-  it is the reason the MVP Open's field cannot be settled early: however
-  complete its entry list looks in September, the players who take those
-  spots are not known until GMC has been played.</p>
-  <p>The forecast reads the published signup lists and <b>takes them
-  literally</b>: a player who has entered is in that field in every simulated
-  season, wherever the standings finish — which is how a tour-card holder
-  ranked outside the top 100 ends up playing GMC. A player who has
-  <em>not</em> entered still gets in on points, because the waves that would
-  reach them haven't opened yet. That uncertainty shrinks with every wave.</p>
+  <p>That last wave is won, not invited, so the MVP Open field can't be settled
+  until GMC is played, however complete its entry list looks.</p>
+  <p>The forecast <b>takes signup lists literally</b>: a player who has entered is
+  in that field in every simulated season, wherever they finish in the
+  standings — which is how a tour-card holder outside the top 100 plays GMC. A
+  player who hasn't entered still qualifies on points through the waves not yet
+  open. That uncertainty shrinks with each wave.</p>
 
   <div class="band">4 · What a seed is worth</div>
-  <p>The standings don't only decide who plays the Cup — they decide what
-  score each qualifier starts on. The Powerball Cup is four rounds of stroke
-  play at <b>Ivy Hill</b>, Lynchburg, Virginia, Oct 15–18, and every player
-  tees off on a <b>starting score set by their World Standings position</b>.
-  A season spent climbing the table is carried onto the first tee:</p>
+  <p>The standings also set where each qualifier starts. The Cup is four rounds
+  of stroke play at <b>Ivy Hill</b>, Lynchburg, Virginia, Oct 15–18, and each
+  player tees off on <b>starting strokes set by their standings rank</b>:</p>
   <table class="table-ledger">
     <thead><tr><th>Starts at</th><th>MPO standings rank</th><th>FPO standings rank</th></tr></thead>
     <tbody>
@@ -215,97 +199,73 @@
       <tr><td><b>even</b></td><td>25th–28th, plus wildcards</td><td>17th–18th, plus wildcards</td></tr>
     </tbody>
   </table>
-  <p>The two ladders are the same ladder, FPO's one stroke lower throughout —
-  which is 2026's single change to the format: both top seeds gave up a stroke
-  from 2025's −8 and −7. Everyone who arrives from outside the standings cut
-  is a <b>bottom seed at even</b>: the four MPO / two FPO wildcards out of the
-  MVP Open, and any event winner playing on the special invite. The tour's
-  wider format review is due to be announced later this year, for 2027.</p>
-  <p>So the forecast publishes the ladder as its own column. <b>Starting
-  strokes</b> runs each simulated season's finishing position through the table
-  above and shows the distribution of the score that player would tee off on,
-  with a last bar for the seasons they never make the field at all — a
-  qualification picture and a seeding picture in one. The finish-distribution
-  sparkline it replaces is still there under <b>Advanced</b>, alongside it.</p>
-  <p>And once the strokes are known, the Cup can be played. <b>Win Cup</b> is
-  the championship itself, simulated: in every season where a player reaches
-  Lynchburg, their four rounds are drawn from their rating the same way every
-  other event on this site is drawn, the seed's head start is added to the
-  total, and the lowest score wins. Read it against <b>Cup</b> next to it —
-  Cup is a question each player answers alone, so 32 of them can all sit at
-  100%; Win Cup is a race, so the whole field's odds add to 100% instead. It
-  is the one number here that says a stroke of seeding is worth exactly a
-  stroke, rather than assuming the best player wins.</p>
-  <p>This is also why a seeding battle between two players who are already
-  locked in is still a battle, and why <b>Biggest Movers</b> tracks projected
-  final seed next to Cup odds: once qualification odds hit 100%, position is
-  the only thing left to win. And the week is worth more than any other on
-  tour — a record
+  <p>FPO's ladder runs one stroke shallower. That is 2026's only format change:
+  both top seeds lost a stroke from 2025's −8 and −7. Everyone from outside the
+  cut starts <b>even</b> as a bottom seed: the 4 MPO / 2 FPO MVP Bids and any
+  winner's invite. A wider format review is due for 2027.</p>
+  <p>The forecast's <b>Starting strokes</b> column runs each simulated finish
+  through this ladder, with a last bar for the seasons a player misses the
+  field: qualification and seeding in one picture. The finish-distribution
+  sparkline it replaced is still under <b>Advanced</b>.</p>
+  <p><b>Win Cup</b> plays the Cup itself: in every season a player qualifies,
+  their four rounds are drawn from their rating like any other event, their
+  starting strokes are added, and the low total wins. <b>Cup</b> asks whether
+  you are there, so all 32 qualifiers can sit at 100%; Win Cup is a race, so the
+  field's odds sum to 100%. It counts a stroke of seeding as exactly a stroke,
+  rather than assuming the best player wins.</p>
+  <p>So a seeding battle between two players already locked in still matters,
+  and <b>Biggest movers</b> tracks projected seed beside Cup odds. The stakes: a
+  record
   <a href="https://www.dgpt.com/announcements/2026-powerball-cup-purse/">$350,000
-  purse</a>, $50,000 of it to each of the MPO and FPO winners.</p>
+  purse</a>, $50,000 each to the MPO and FPO winners.</p>
 
   <div class="band">5 · The Worlds play-in</div>
-  <p>Pro Worlds fills most of its field on tour and PDGA criteria and leaves a
-  few spots open. Those are decided at a <b>one-round play-in</b> the week of
-  the event: the top <b>6 MPO</b> and <b>2 FPO</b> advance into the Worlds
-  field. The play-in awards no World Standings points itself, so it has no row
-  in the schedule — but Worlds is a major, so winning through it is a door
-  into 300-point finishes. Players on the entry list who missed direct
-  qualification carry a <b>play-in</b> flag on the Worlds row in their
-  expanded view, showing how often they win a spot. It is raced against the
-  whole entry list, entrants with no World Standings row included, so those
-  spots stay as scarce in the model as they are on the course — and the two
-  divisions look nothing alike. The 2026 MPO play-in drew 53 players, nine of
-  them with a standings row and none of them near the Cup; the FPO play-in
-  drew five, all five ranked, competing for two spots.</p>
+  <p>Pro Worlds leaves a few spots for a <b>one-round play-in</b> the week of the
+  event: the top <b>6 MPO</b> and <b>2 FPO</b> advance. The play-in awards no
+  points, so it has no schedule row, but it is a door into a major's 300-point
+  finishes. Entrants who missed direct qualification carry a <b>play-in</b> flag
+  on their Worlds row, showing how often they win a spot. It is raced against
+  the whole entry list, including entrants with no standings row, so the spots
+  are as scarce in the model as on the course. The 2026 MPO play-in drew 53
+  players (nine ranked, none near the Cup); the FPO one drew five, all ranked,
+  for two spots.</p>
 
-  <div class="band">6 · What the forecast does with all this</div>
-  <p>The forecast simulates the rest of the season 100,000 times: each
-  player's scores are drawn from their PDGA rating, fields come from real
-  registration lists (or participation patterns where registration isn't
-  open, or the qualification rules above where a field is invited rather than
-  entered), live events are projected from the holes actually remaining, and
-  every rule above is applied to every simulated season. The percentages you
-  see are just how often each outcome happened. Full methodology and source:
+  <div class="band">6 · How the forecast works</div>
+  <p>The forecast simulates the rest of the season 100,000 times. Scores are
+  drawn from PDGA ratings. Fields come from registration lists, or from past
+  attendance where registration isn't open, or from the qualification rules
+  where a field is invited. Live events are projected from the holes left. Every
+  rule above applies in every simulated season, and each percentage is how
+  often that outcome happened. Methodology and source:
   <a href="https://github.com/dgoodenough/discgolf">github.com/dgoodenough/discgolf</a>.</p>
 
   <div class="band" id="experimental">7 · The experimental tabs: 2027, What if, and the EuroTour</div>
-  <p>Everything above describes a season being played. The <b>2027</b> and
-  <b>EuroTour</b> tabs describe two that have not started, and they are a
-  different kind of thing — a projection built out of a schedule announcement
-  rather than a forecast built out of results. The <b>What if</b> tab is a
-  third thing again: it drops a player who does not exist into the 2027 field.
-  All three are labelled experimental on the page for a reason, and it is worth
-  knowing exactly which parts are facts and which are ours.</p>
+  <p>The <b>2027</b> and <b>EuroTour</b> tabs project seasons that haven't
+  started, from schedule announcements rather than results. <b>What if</b> drops
+  an invented player into the 2027 field. All three are labelled experimental;
+  here is what is fact and what is assumed.</p>
 
-  <p><b>What is real.</b> The calendar. The DGPT published the 2027 schedule:
-  every event, its designation, its host city and its dates. Round counts are
-  read off those dates — a three-day stop plays three rounds, Pro Worlds'
-  five-day window five — which is the rule every 2026 event obeys. Three
-  structural changes are real too, and they are the interesting part: the
-  postseason moves behind the <b>USDGC</b>, which enters the MPO points race
-  for the first time as a fourth major; the Playoffs move to <b>Ivy Hill</b>
-  and the <b>Kansas City Wide Open</b>, with the Cup in Austin; and the
-  JomezPro Series grows from three stops to <b>seven</b>, which quietly makes
-  its all-counting bonus pool one of the larger terms in a touring pro's
-  season total.</p>
+  <p><b>Fact.</b> The 2027 calendar: every event, its designation, host city and
+  dates. Round counts come from the dates — a three-day stop plays three
+  rounds, Pro Worlds' five-day window five — the rule every 2026 event follows.
+  Three structural changes: the <b>USDGC</b> joins the MPO points race as a
+  fourth major, with the postseason after it; the playoffs move to <b>Ivy
+  Hill</b> and the <b>Kansas City Wide Open</b>, with the Cup in Austin; and the
+  JomezPro Series grows from three stops to <b>seven</b>, making its uncapped
+  bonus one of the bigger parts of a season total.</p>
 
-  <p><b>What is assumed on the 2027 tab.</b> That the points structure does
-  not change: same per-place curves, same class multipliers, same per-class
-  counting caps (best 10 DGPT, both playoffs, best 2 majors, all JomezPro
-  bonus), same playoff qualification windows and the same Cup seed ladder,
-  with Ivy Hill inheriting the Green Mountain Championship's rules and the
-  Kansas City Wide Open the MVP Open's. That players carry today's ratings
-  into next season unchanged. And that each of them plays the same <i>share</i>
-  of US stops, European stops and JomezPro stops as they played this year —
-  applied to a bigger calendar, so more starts rather than the same ones. The
-  weakest single assumption is the USDGC: it is an invitational whose 2027
-  invitation rules are not published, and it is modelled here like any other
-  US stop.</p>
+  <p><b>Assumed on the 2027 tab.</b> The 2026 points structure carries over:
+  curves, class multipliers, counting caps (best 10 DGPT, both playoffs, best 2
+  majors, all JomezPro bonus), playoff qualification and the seed ladder, with
+  Ivy Hill taking the Green Mountain Championship's rules and the Kansas City
+  Wide Open the MVP Open's. Ratings stay as they are today. Each player plays
+  the same <i>share</i> of US, European and JomezPro stops as this year, so a
+  bigger calendar means more starts. The weakest assumption is the USDGC: its
+  2027 invitation rules aren't published, so it is modelled as an ordinary US
+  stop.</p>
 
-  <p><b>The EuroTour's scoring is published, and it is used as published.</b>
-  Eight events across three points categories, each paying a fixed amount for a
-  win and counting a fixed number of results:</p>
+  <p><b>EuroTour scoring is published and used as is:</b> eight events in three
+  categories, each with a fixed win value and number of counted results:</p>
 
   <table class="table-ledger">
     <thead><tr><th>Cat.</th><th>Win</th><th>Events</th><th class="num">Counted</th><th class="num">Max</th></tr></thead>
@@ -316,121 +276,107 @@
     </tbody>
   </table>
 
-  <p>Six results counted, and 1,100 points for a perfect season — the DGPT's
-  own figure, which is the arithmetic check that the table above has been read
-  correctly. The counting caps are the interesting part rather than the points:
-  category 1 is the only place to bank 250 and it can only be banked once, so
+  <p>Six counted results and 1,100 points for a perfect season, matching the
+  DGPT's own figure. Category 1 is the only place to bank 250, and only once:
   winning both the European Championships and the European Open is worth no
-  more than winning either, while category 3 discards nothing and gives a
-  player who cannot travel a floor to build on. The 2028 card bands are
-  published too: a Full Tour Card to the top 6 MPO / top 3 FPO, a EuroTour Card
-  through 24th / 12th.</p>
+  more than winning one. Category 3 drops nothing, a floor for a player who
+  can't travel. The 2028 cards are published too: a Full Tour Card to the top 6
+  MPO / 3 FPO, a EuroTour Card through 24th / 12th.</p>
 
-  <p><b>What is assumed there.</b> Only the win value of each category is
-  published, so the shape of the curve below first place is ours — the DGPT's
-  own per-place curve, scaled so first pays the category's number. That scaling
-  lands category 3 on exactly the Elite Series curve and categories 2 and 1 on
-  the DGPT+ and Playoff multipliers, which is a good sign that it is how the
-  table was built, but it is still an inference. The national championship
-  weekend is modelled as parallel single-country fields, which is what the
-  eligibility rules describe — entry restricted by citizenship or residence,
-  one championship per player — with the smallest federations pooled into a
-  single regional championship, itself an eligible category, so that a lone
-  entrant cannot win a national title unopposed every season.</p>
+  <p><b>Assumed on the EuroTour tab.</b> Only each category's win value is
+  published, so the rest of the curve is ours: the DGPT per-place curve, scaled
+  so first pays the category's number. That puts category 3 exactly on the
+  Elite Series curve and categories 2 and 1 on the DGPT+ and Playoff
+  multipliers — a good sign, but still an inference. The national championship
+  weekend is modelled as parallel single-country fields (entry by citizenship
+  or residence, one championship per player), with the smallest federations
+  pooled into one regional championship so a lone entrant can't win a national
+  title unopposed every season.</p>
 
-  <p><b>The EuroTour tab's real blind spot is its roster.</b> It is built from
-  players who appear in the 2026 DGPT World Standings, which is where the
-  ratings and the attendance rates come from. A European who plays only
-  domestic events has no row in it, and in a real EuroTour standings a good
-  number of them certainly would. At the three stops that are open to the whole
-  tour — the European Open and both European Elite Series events — the model at
-  least races the table against an outside field drawn from the rest of the
-  standings, so a European's finish there is set against everyone who shows up
-  rather than against Europeans alone. Nowhere else can it do that. Read the
-  table as "how the players we can see would fare", not as the field.</p>
+  <p><b>The EuroTour tab's real blind spot is its roster.</b> It holds only
+  players in the 2026 DGPT World Standings, the source of its ratings and
+  attendance rates. Europeans who play only domestic events are missing, and a
+  real EuroTour would have plenty of them. At the three stops open to the whole
+  tour — the European Open and both European Elite Series events — the model
+  adds an outside field drawn from the rest of the standings; nowhere else can
+  it. Read the table as how the players we can see would fare, not as the
+  field.</p>
 
-  <p><b>Displacement is not modelled.</b> A European who has already earned a
-  Full Tour Card through the DGPT World Standings passes their EuroTour Card
-  down the standings, and a Full Tour Card winner may elect to take a EuroTour
-  Card instead if they expect less US travel. Both rules only ever push cards
-  <i>further down</i>, so for a player sitting just outside a band the odds here
-  are a floor.</p>
+  <p><b>Displacement is not modelled.</b> A European who already holds a Full
+  Tour Card through the DGPT standings passes their EuroTour Card down, and a
+  Full Tour Card winner may take a EuroTour Card instead. Both only push cards
+  <i>further down</i>, so for a player just outside a band these odds are a
+  floor.</p>
 
-  <p><b>The What-if tab is the 2027 projection asked backwards.</b> Instead of
-  "where does this player finish", it asks "what would it take" — set a rating
-  and a number of DGPT, DGPT+, major and JomezPro starts, and it reports every
-  column the 2027 table carries for a player who does not exist. It runs in
-  your browser, 8,000 simulated seasons every time you move a slider, against a
-  summary of the projection the daily refresh ships alongside it: the season
-  totals sitting at each standings position, the two playoff qualification
-  lines, the odds a given finish at a playoff event wins a Cup place, and the
-  ratings you would meet at each Cup seed.</p>
+  <p><b>What if runs the 2027 projection backwards.</b> Set a rating and a number
+  of DGPT, DGPT+, major and JomezPro starts, and it reports every 2027-table
+  column for a player who doesn't exist. It runs in your browser, 8,000
+  simulated seasons per slider move, against a summary the daily refresh ships:
+  the season totals at each standings position, the two playoff qualification
+  lines, the Cup odds for each playoff finish, and the ratings at each Cup
+  seed.</p>
 
-  <p><b>What it adds to the assumptions above.</b> Four things, and the tab
-  lists all four. The field is <i>frozen</i>: you are added to the standings
-  rather than swapped into them, so every point you win is a point nobody else
-  loses — which flatters you most where the race is tightest, and at the very
-  top means you are racing a player the model still has winning the season.
-  Which events you play is a fresh random draw from each class every simulated
-  season, so a player who only entered the stops that suit them would do better
-  than this. The doubles championship is left off entirely, because it needs a
-  partner and 2027 pairings cannot be known. And the Cup is played out against
-  the mean rating at each seed rather than against a distribution of who holds
-  it. The two playoff events are deliberately <i>not</i> sliders: you qualify
-  for those on points or you do not, and watching that happen as you drag the
-  others is most of the point.</p>
+  <p><b>Its extra assumptions</b>, which the tab also lists: the field is
+  <i>frozen</i> — you are added to the standings, not swapped in, so your points
+  cost nobody anything. That flatters you most where the race is tightest, and
+  at the top you are racing a player the model still has winning. Which events
+  you play is a fresh random draw from each class every season, so a player who
+  picks the events that suit them would do better. Doubles is left out, since
+  2027 partners are unknown. The Cup is played against the mean rating at each
+  seed, not a distribution of who holds it. The playoffs are deliberately not
+  sliders: you qualify on points or you don't, and watching that happen is most
+  of the point.</p>
 
-  <p>The 2027 and EuroTour tables are rebuilt once a day off the current
-  standings, at 20,000 simulated seasons rather than 100,000 — the assumptions
-  above are worth far more uncertainty than the extra runs would buy back. The
-  What-if tab reads the same daily bundle and does its own arithmetic as you
-  move the controls.</p>
+  <p>The 2027 and EuroTour tables are rebuilt daily from the current standings
+  at 20,000 simulated seasons, not 100,000 — the assumptions carry far more
+  uncertainty than extra runs would remove. What if reads the same daily
+  bundle.</p>
 
   <div class="band">Changelog</div>
   <table class="table-ledger">
     <tbody>
-      <tr><td class="changelog-date">Sep 27</td><td><b>The MVP Open is allowed to finish on Monday.</b> The DGPT has pre-authorized a Monday return to finish round 3, or to settle a tie for the win or for a Cup place. PDGA still lists the event as ending Sunday, and the forecast used to treat the day after an event's end date as final. So a Monday finish would have been banked on Monday morning from Sunday's unfinished scores. The event now stays live, and unbanked, until the scoreboard says it is done. A tie for first no longer counts as a result until the playoff is played. Also fixed: once the MVP Open was banked, the four MPO and two FPO Cup places it awards for finishing position dropped out of the Cup odds. They now come from the actual result. And if the final round moves to one of the DGPT's shortened 13- or 9-hole layouts, the live odds count the holes that are actually left, not a full 18.</td></tr>
-      <tr><td class="changelog-date">Sep 26</td><td><b>New column: If over now.</b> With weather threatening the MVP Open, the forecast's one built-in assumption — that every round gets played — is the thing most worth seeing past. While an event is live, this column shows where each player would finish the standings if play stopped now and the event went final: not a forecast, one answer. It is scored the way a called-off event is scored, not off the live leaderboard. Completed rounds count in full, and a round in progress counts only on the holes <b>every</b> player has finished, so if a lightning stop leaves the early cards through 18 and the late ones through 9, holes 1–9 count for everyone and the rest are thrown away. Because the MVP Open is the last event before the Cup, the column also settles the Cup field: the rank is green inside it and red for a contender who would miss, with <b>MVP</b> and <b>inv</b> marking the spots won by an MVP Open finish or an event-win invite. The ▲▼ is the move from the standings as they stand before the event. Tap a rank for the points and the starting strokes.</td></tr>
-      <tr><td class="changelog-date">Sep 23</td><td><b>The full points table is published.</b> Section 1 now has the points for every finishing place in both divisions, at each event class, under <a href="#points-table">Points for every finishing place</a>. It is generated from the same curve the forecast scores with, and a test keeps the two in step.</td></tr>
-      <tr><td class="changelog-date">Sep 22</td><td><b>A gap to the cutline now comes with a price, and there is a head-to-head panel.</b> "137 short" is a true number that nobody can act on. On the What's left tab, the cutline chart now also draws the line where it lands in a kind season and in a cruel one — its 10th and 90th percentiles either side of the median — and a table under it prices all three as a <b>finishing place at the last event on the calendar</b>: the worst place that still carries a player over each line. The reason the same gap costs two players different finishes is the 2026 counting caps. A result is only worth what it beats, so a player whose best two playoff finishes are already banked keeps only the difference, and the arithmetic has to run through their own pools rather than off the points table. Below it, <b>Head to head</b> takes any two players still in contention and answers the other question: not how far from the line, but how far from each other. Pick a pair and it walks the leader's weekend down the points curve — a win, a podium, a 20th, dead last — and for each one gives the finish the chaser needs and how many places clear of them that is. The margin is not a fixed number, because the curve is brutally top-heavy: catching someone who finishes 3rd is a different task from catching the same player finishing 30th, and against a big enough lead the panel says so outright rather than printing a column of dashes. Both are exact arithmetic on the published curve, not a simulation — they say what has to happen, not how likely it is, which is what the rest of the tab is for.</td></tr>
-      <tr><td class="changelog-date">Sep 20</td><td><b>The event-odds tab now shows who went out, who came back, and when.</b> Under the win-probability chart there is a tally of <b>skulls</b> — one for each player who, at that moment, took none of the ten thousand simulated tournaments. That is the strongest thing this model can say about anybody: with 10,000 runs it is not "unlikely", it is the resolution floor. They are sparse on Thursday and a wall of them on Sunday afternoon. Climbing back out takes ten times that, 0.1%, which is what the rest of the tab means by alive — do it and you get a <b>phoenix</b>. The gap between the two thresholds is deliberate: on a single one, a player sitting on the floor flickers between marks every few minutes, and across the races on file the gap holds the worst case to two deaths for any one player while keeping the bird genuinely rare, about one an event. The table below is no longer cut at 0.1% either — it carries <b>the whole field</b>, everyone still alive first and then the players who have fallen through, most recently out at the top, with a new <b>Out</b> column giving the moment each one went. A player who was never above the floor reads "never" rather than a time, because being recorded for your place on the leaderboard is not the same as having been in it. The thresholds are each player's own odds, not the fork chart's lines: those are scores, and a player slips under one without playing a bad hole whenever the field ahead of them birdies.</td></tr>
-      <tr><td class="changelog-date">Sep 20</td><td><b>Fixed: the event-odds charts were unreachable past halfway on a phone.</b> They are held to a minimum width so a dozen labelled lines stay readable, which on a 390px screen leaves a little over half the chart off the side of its own scroll box — and the tap-to-read handler had claimed the horizontal drag, so no gesture was left that could scroll to the rest. A sideways swipe now moves the chart and a tap still reads it out. Nothing changed for a mouse, where hovering scrubs exactly as before.</td></tr>
-      <tr><td class="changelog-date">Sep 20</td><td><b>The event-odds charts no longer spend most of their width on nobody playing.</b> The time axis was real wall-clock, which sounds like the honest choice and mostly wasn't: scoring is recorded about every six minutes while a round is on and then not at all until the next morning, so across the four races on file between <b>69% and 81%</b> of the axis was dead ground and the tournament itself was squeezed into the gaps between the nights. Any stretch longer than twenty-five minutes is now drawn at twenty-five minutes, with a break mark on the axis showing where the clock was cut. Nothing is hidden by that: a block is only recorded when the scoring actually moved, so every line crossed those hours as a single straight segment either way, and inside a round the spacing is untouched — a frantic finish is still wide and a slow stretch still narrow. The chart also now labels each run of play by its day rather than ruling off at midnight, and <b>a new picker crops both charts to one day</b>, rescaling them to it. Neither the day picker nor the axis moves a number. There is deliberately no drag-to-zoom: horizontal drag is how these charts are read on a phone, and a zoom box would have to fight the readout for the same finger.</td></tr>
-      <tr><td class="changelog-date">Sep 19</td><td><b>The fork line now sets its lines by risk.</b> Yesterday's version cut them on each player's own win probability — the worst score still holding better than 10%, better than 1%, and so on. That reads like a calibrated statement and is not one: how much of the field sits below such a line depends on how many players clear the bar, so measured across this season's recorded updates the "10%" line carried a median 13% chance of being wrong, and 47% at its worst. A label that swings four-fold behind a fixed number is not telling you anything. The lines are now quantiles of the winner's score instead. Walk the board down from the leader adding up win probability, and stop once you have covered 80%, 95% or 99.5% of it; what is left below is the chance the call is wrong, so each line is labelled by its own error rate — <b>1 in 5</b>, <b>1 in 20</b>, <b>1 in 200</b>. Over a 24-event season, and checking once an event, the 1-in-20 line is being wrong about once a season and the 1-in-200 line about once a decade. Scrubbing the chart now also reports how many players are still in it at each tolerance. The reading is unchanged in the one way that matters — the guarantee runs downward, and above a line nothing is promised — and nothing about the model or any projected number changed.</td></tr>
-      <tr><td class="changelog-date">Sep 18</td><td><b>New on the Event odds tab: the fork line.</b> Borrowed from the Upshot podcast, whose question about a player on the leaderboard is "at what line can you stick a fork in them, cause they're done?" The chart above it asks who is winning; this one answers the question everyone outside the lead card is asking, which is how far back the tournament is still live. Each line is a score rather than a probability — the worst number on the board still holding better than 10%, 1%, 0.1%, and better than nothing at all — drawn through the event on the same axis as the race above it, so a vertical slice is the same instant in both. Read it downward: below a line there is nobody above those odds, because if there were, the line would be down there with them. Above one, nothing is promised — a player can sit on the leaders' score and still be a longshot — so each band is a ceiling rather than a guarantee. Tap or drag for the whole ladder at any point in the event, including who was holding each line there. Nothing about the model or any projected number changed; this is a second reading of the live win probabilities already being recorded.</td></tr>
-      <tr><td class="changelog-date">Sep 17</td><td><b>New tab: What if.</b> The 2027 tab answers "who makes the Cup". This one answers the question people actually ask at a tournament — <i>what would it take?</i> Set a rating and how many DGPT, DGPT+, major and JomezPro events you would enter, and every column the 2027 table carries is recomputed for a player who does not exist: projected points and finishing position, the odds of an automatic bid, a Kansas City Wide Open bid, either playoff field, winning the standings, reaching the Powerball Cup and winning it, plus the distribution of where you finish and what you would start the Cup on. It runs in the browser — 8,000 simulated seasons per slider move — against a summary of the daily projection: the season total sitting at each standings position, both playoff qualification lines, and the field you would meet at each Cup seed. Two things it cannot do and says so: the field is frozen, so the points you win are not taken off anybody, and <i>which</i> events you play is a random draw rather than a plan. The playoffs are not sliders on purpose — you earn those on points, which is half of what is being computed. Nothing about the 2026 forecast or the 2027 table changed.</td></tr>
-      <tr><td class="changelog-date">Sep 9</td><td><b>Two experimental tabs: 2027 and the EuroTour.</b> The DGPT published its 2027 schedule, so the whole of next season is now projected — every announced event, round counts read off the dates, this year's ratings and this year's attendance rates, and the 2026 points structure, playoff ladder and Cup seed table assumed to carry over. The new postseason cadence is in it: the USDGC enters the MPO points race as a fourth major, and the Playoffs follow it at Ivy Hill and the Kansas City Wide Open before the Cup in Austin. A second tab does the same for the announced <b>EuroTour</b>, whose 2028 Tour Cards it races for, using its published points structure: three categories paying 250 / 200 / 150 for a win, your best six results, 1,100 for a perfect season. Its weakness there is the field rather than the rules — the table can only hold European players who appear in the 2026 DGPT World Standings. Both tabs open with what they are missing and carry the model's own assumption list; <a href="#experimental">section 7 above</a> spells out which parts are facts. Nothing about the 2026 forecast changed.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>Every explanation on the site now works on a phone.</b> The definitions behind each column, the exact odds under a sparkline, the standings board on the event-odds chart — all of it was a mouse hover, which meant that on a touchscreen none of it existed, and several panels cheerfully instructed you to "hover any cell". Charts and sparklines now read out on a tap or a drag (the page still scrolls vertically underneath, so nothing is trapped), inline marks like the 🥇 open their note when tapped, and a new <b>What do these columns mean?</b> panel above the table carries every column definition plus the names they lean on — MPO, GMC, MVP Open — for anyone who did not arrive already knowing them. Nothing changed for a mouse.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>Percentages are quoted to the whole percent above 10%.</b> The site used to print 41.3%, which claimed a precision it does not have: the score model's spread is a single pooled number for every player, and the what-if replay moves about half a point run to run. Below 10% a tenth still tells you something real and stays. The exact figures did not go anywhere — open any row and they are the first line, carried to two decimals. Nothing about the model changed, only what it admits to knowing.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>Rows open from the keyboard, and there is an RSS feed of the movers.</b> The row expander was the site's main control and was mouse-only; it now takes Tab and Enter, and announces whether it is open. And the Biggest Movers panel is published as a <a href="data/movers.xml">feed</a> — point any reader at it to be told when someone's Cup odds swing, without this site needing to send anything. A player's daily entry updates in place as a tournament plays rather than notifying every five minutes.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>The what-if's cutline is now weighted correctly.</b> Expanding a row runs that player's season against 25,000 recorded cutlines, and the cutline they actually have to beat is the one made of <i>other</i> players — which is the 28th-place total in the seasons they missed the cut and the 29th in the seasons they made it. That was being handled by averaging the two cutlines and testing against the average, which is not the same thing: a season total landing between the two counted as a certain miss rather than a partial one, and that gap is exactly where a bubble player sits. It now weighs the two outcomes instead of the two thresholds. Today the difference is smaller than the replay's own noise, and it stops being small in a one-event-left finish. Still an approximation in one respect worth naming: a player who wins takes points that would have gone to the players the cutline is made of, and no row expander can re-run the whole field to account for it.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Win Cup.</b> With the seed ladder known, the championship itself can be simulated instead of left as the thing the season points at. Every season a player reaches the Cup, its four rounds are now played out — scores drawn from ratings exactly as every other event is, the starting strokes added on, low score wins. It sits beside Cup because the two answer different questions: Cup is "are you there", where the whole field can read 100%, and Win Cup is "do you take it", where the field adds to 100%.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>Fixed: the road into the MVP Open through GMC had quietly closed.</b> The last places at the MVP Open go to the top 8 MPO / 4 FPO finishers at the Green Mountain Championship who have not already qualified on points. PDGA Live stages the MVP Open weeks before it is played, and once the final invite wave opened on Sep 1 the model began reading that staged roster as the finished field — which switched off the GMC-performance path along with it, and zeroed the MVP odds of everyone not yet entered, points leaders included. The field is now held open until GMC has actually been played. Playoff and Cup odds rise for every player whose route ran through that door.</td></tr>
-      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Starting strokes.</b> The DGPT published the Powerball Cup seed table, so the forecast can now show not just whether a player reaches the Cup but what score they would start it on — every simulated finish run through the ladder, with a last bar for the seasons they miss the field. It takes over from the finish-distribution sparkline, which moves to <b>Advanced</b> and is shown next to it there. Everything the announcement said about qualifying was already in the model, down to the three players holding a winner's invite. Corrected on this page: the MVP Open's points cut is read after Worlds, not after GMC.</td></tr>
-      <tr><td class="changelog-date">Aug 29</td><td><b>New "Event odds" tab: the race to win the tournament that's on.</b> The model has always projected a live event's winner — that number drives the Cup odds — but only ever published it as a snapshot. It is now kept as a series, so every contender's win probability is drawn through the event, hole by hole, and you can see who was ever in it and where it turned. Below the chart, everyone still above 0.1%, with what a win there would do for their Cup odds.</td></tr>
-      <tr><td class="changelog-date">Aug 19</td><td><b>Playoff signups are now taken literally.</b> GMC and MVP Open registration opened in August, so anyone already entered is in that field in every simulation regardless of the standings — and only players the later waves haven't reached are still modelled on points. The <b>Worlds play-in</b> is modelled too: 6 MPO / 2 FPO spots, decided over one round, which is the only way into Worlds for entrants who missed direct qualification.</td></tr>
-      <tr><td class="changelog-date">Aug 12</td><td>Behind the scenes: the simulation was reorganized without changing a single projected number (every output checked identical, run for run), the published data moved off the project's main branch, and two latent crash paths were closed. Nothing you see should have changed.</td></tr>
-      <tr><td class="changelog-date">Aug 10</td><td><b>The header now says how old the numbers are</b>, and flags a publish later than the refresh cadence allows. This also fixes a bug where a Sunday final round running past 00:00 UTC read as already over: live scores stopped updating and the page could sit frozen on the lead card mid-round.</td></tr>
-      <tr><td class="changelog-date">Aug 9</td><td>An event is no longer treated as complete while its final round is still to come. The standings cross-check against StatMando now runs as soon as a tournament banks, instead of only on the weekly refresh.</td></tr>
+      <tr><td class="changelog-date">Sep 27</td><td><b>The MVP Open can finish on Monday.</b> The DGPT pre-authorized a Monday return to finish round 3 or settle a tie for the win or a Cup spot. PDGA still lists a Sunday finish, and the forecast treated the day after an event's end date as final, so a Monday finish would have been banked from Sunday's unfinished scores. The event now stays live, unbanked, until the scoreboard says it is done, and a tie for first doesn't count until the playoff is played. Also fixed: once the MVP Open banked, its 4 MPO / 2 FPO MVP Bids dropped out of the Cup odds; they now come from the result. And if the final round moves to a shortened 13- or 9-hole layout, the live odds count the holes actually left.</td></tr>
+      <tr><td class="changelog-date">Sep 26</td><td><b>New column: If over now.</b> While an event is live, where each player would finish the standings if play stopped now and the event went final — one answer, not a forecast. It is scored like a called-off event, not off the live leaderboard: completed rounds count in full, and a round in progress only on holes <b>every</b> player has finished (if early cards are through 18 and late ones through 9, holes 1–9 count and the rest are dropped). At the MVP Open, the last event before the Cup, it also settles the Cup field: green inside it, red for a contender who would miss, with <b>MVP</b> and <b>inv</b> marking MVP Bids and winner's invites. ▲▼ is the move from the pre-event standings. Tap a rank for the points and starting strokes.</td></tr>
+      <tr><td class="changelog-date">Sep 23</td><td><b>The full points table is published</b> in section 1, under <a href="#points-table">Points for every finishing place</a>. It is generated from the curve the forecast scores with, and a test keeps the two in step.</td></tr>
+      <tr><td class="changelog-date">Sep 22</td><td><b>Cutline gaps priced as finishes, and a head-to-head panel.</b> On What's left, the cutline chart adds its 10th and 90th percentiles beside the median, and a table prices each as a <b>finishing place at the last event on the calendar</b>: the worst place that still clears it. The same gap can cost two players different finishes because of the counting caps — a result is only worth what it beats. <b>Head to head</b> takes two contenders and walks the leader's weekend down the points curve, giving the finish the chaser needs at each step and the margin in places; against a lead too big to close, it says so. Both are exact arithmetic on the curve, not simulation: what has to happen, not how likely it is.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Event odds now show who went out and who came back.</b> Under the win-probability chart, a <b>skull</b> marks each player who, at that moment, won none of the 10,000 simulated tournaments — the model's resolution floor. Climbing back above 0.1%, the tab's meaning of alive, earns a <b>phoenix</b>. The gap between the two thresholds stops a player on the floor from flickering: across the races on file, at most two deaths for any player and about one phoenix an event. The table now lists <b>the whole field</b> — the living first, then the fallen, most recently out on top — with a new <b>Out</b> column for when each went. A player never above the floor reads "never". The thresholds are each player's own odds, not the fork chart's score lines.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Fixed: event-odds charts were unreachable past halfway on a phone.</b> The charts keep a minimum width, so on a 390px screen over half sits off the side of its scroll box, and the tap readout had claimed the horizontal drag. A sideways swipe now scrolls and a tap still reads out. Mouse unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Event-odds charts no longer spend most of their width on nobody playing.</b> On a wall-clock axis, overnight gaps took <b>69% to 81%</b> of the width across the four races on file. Any gap over 25 minutes is now drawn as 25, with a break mark on the axis. Nothing is hidden: a block is only recorded when scoring moves, so every line crossed those gaps as one straight segment anyway, and spacing within a round is unchanged. Runs of play are labelled by day, and <b>a new picker crops both charts to one day</b>. Neither changes a number. There is no drag-to-zoom: horizontal drag is how these charts are read on a phone.</td></tr>
+      <tr><td class="changelog-date">Sep 19</td><td><b>The fork chart's lines are now set by risk.</b> They were cut on each player's own win probability (the worst score still above 10%, 1%, …), which looks calibrated but isn't: across this season's updates the "10%" line had a median 13% chance of being wrong, and 47% at worst. The lines are now quantiles of the winner's score: walk down from the leader adding up win probability, stop at 80%, 95% or 99.5%, and label each line by what is left — <b>1 in 5</b>, <b>1 in 20</b>, <b>1 in 200</b>. Checked once an event over a 24-event season, 1 in 20 is wrong about once a season and 1 in 200 about once a decade. The readout also counts the players still in at each line. The guarantee still runs downward only; no projected number changed.</td></tr>
+      <tr><td class="changelog-date">Sep 18</td><td><b>New on Event odds: the fork chart.</b> From the Upshot podcast's question: "at what line can you stick a fork in them, cause they're done?" The race chart asks who is winning; this one asks how far back the tournament is still live. Each line is a score — the worst on the board still holding better than 10%, 1%, 0.1%, or any chance at all — on the same axis as the race chart, so a vertical slice is the same moment in both. Below a line nobody has better odds; above it nothing is promised, so each band is a ceiling, not a guarantee. Tap or drag for the whole ladder and who holds each line. A second reading of the same live odds; no projected number changed.</td></tr>
+      <tr><td class="changelog-date">Sep 17</td><td><b>New tab: What if.</b> Set a rating and how many DGPT, DGPT+, major and JomezPro events you would enter, and every 2027-table column is computed for a player who doesn't exist: projected points and rank; odds of an automatic bid, a Kansas City Wide Open bid, either playoff field, winning the standings, reaching the Cup and winning it; and the finish and starting-strokes distributions. It runs in the browser — 8,000 simulated seasons per slider move — against a summary of the daily projection. Two stated limits: the field is frozen, so your points come off nobody, and <i>which</i> events you play is a random draw, not a plan. The playoffs aren't sliders: you earn those on points. Nothing else changed.</td></tr>
+      <tr><td class="changelog-date">Sep 9</td><td><b>Two experimental tabs: 2027 and the EuroTour.</b> The DGPT published its 2027 schedule, so next season is projected: every announced event, round counts from the dates, this year's ratings and attendance rates, and 2026's points structure, playoff ladder and seed ladder carried over. It includes the new postseason: the USDGC joins the MPO points race as a fourth major, then the playoffs at Ivy Hill and the Kansas City Wide Open before the Cup in Austin. The <b>EuroTour</b> tab races for 2028 Tour Cards under its published scoring: three categories paying 250 / 200 / 150 for a win, best six results, 1,100 for a perfect season. Its weakness is the field: only Europeans in the 2026 DGPT World Standings. Both tabs list their assumptions; <a href="#experimental">section 7</a> separates fact from assumption. The 2026 forecast is unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Every explanation now works on a phone.</b> Column definitions, sparkline odds and the event-odds readout were mouse-hover only. Charts and sparklines now read out on a tap or drag (the page still scrolls vertically), marks like 🥇 open on tap, and a new <b>What do these columns mean?</b> panel above the table defines every column and the names they use — MPO, GMC, MVP Open. Mouse unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Percentages above 10% are now whole numbers.</b> 41.3% claimed a precision the model doesn't have: its score spread is one pooled number for every player, and the what-if replay moves about half a point run to run. Below 10% the tenth stays. The unrounded figures are the first line of any expanded row, to two decimals.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Rows open from the keyboard, and Biggest movers has an RSS feed.</b> Rows take Tab and Enter and announce whether they are open. The movers are published as a <a href="data/movers.xml">feed</a> for any reader to watch Cup-odds swings; a player's daily entry updates in place during a tournament rather than notifying every five minutes.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>The what-if cutline is weighted correctly.</b> An expanded row replays the player's season against 25,000 recorded cutlines. The line they must beat is made of <i>other</i> players: the 28th-place total in seasons they missed the cut, the 29th in seasons they made it. The two were averaged and the total tested against the average, so a total landing between them counted as a certain miss — exactly where a bubble player sits. It now weights the two outcomes instead. Today the difference is below the replay's own noise; it grows in a one-event-left finish. Still approximate: a player who wins takes points from the players the cutline is made of, and a row expander can't re-run the whole field.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Win Cup.</b> With the seed ladder known, the Cup itself is simulated: four rounds drawn from ratings like any other event, starting strokes added, low score wins. Cup asks "are you there?", and every qualifier can read 100%; Win Cup asks "do you win it?", and the field sums to 100%.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Fixed: the GMC route into the MVP Open had closed.</b> The last MVP Open spots go to the top 8 MPO / 4 FPO GMC finishers not already qualified on points. PDGA Live stages the MVP Open weeks early, and after the final invite wave opened on Sep 1 the model read that staged roster as the finished field — closing the GMC route and zeroing the MVP odds of everyone not yet entered, points leaders included. The field now stays open until GMC is played. Playoff and Cup odds rise for everyone on that route.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Starting strokes.</b> The DGPT published the Cup seed table, so the forecast now shows what score a player would start the Cup on: each simulated finish run through the ladder, with a last bar for missing the field. It replaces the finish-distribution sparkline, which moves to <b>Advanced</b>. Everything else in the announcement was already modelled, down to the three players holding a winner's invite. Corrected on this page: the MVP Open's points cut is read after Worlds, not after GMC.</td></tr>
+      <tr><td class="changelog-date">Aug 29</td><td><b>New Event odds tab.</b> The live event's win probabilities, which drive the Cup odds, were only ever a snapshot. They are now kept as a series and drawn hole by hole, so you can see who was in it and where it turned. Below the chart: everyone above 0.1%, and what a win would do to their Cup odds.</td></tr>
+      <tr><td class="changelog-date">Aug 19</td><td><b>Playoff signups are taken literally.</b> GMC and MVP Open registration opened, so anyone entered is in that field in every simulation; only players the later waves haven't reached are modelled on points. The <b>Worlds play-in</b> is modelled too: 6 MPO / 2 FPO spots over one round, the only way into Worlds for entrants who missed direct qualification.</td></tr>
+      <tr><td class="changelog-date">Aug 12</td><td>Behind the scenes: the simulation was reorganized with identical output, run for run; the published data moved off the main branch; and two latent crash paths were closed. No visible change.</td></tr>
+      <tr><td class="changelog-date">Aug 10</td><td><b>The header shows how old the numbers are</b>, and flags a publish later than the refresh cadence allows. Also fixed: a Sunday final round running past 00:00 UTC read as over, so live scores stopped and the page could freeze mid-round.</td></tr>
+      <tr><td class="changelog-date">Aug 9</td><td>An event is no longer complete while its final round is still to come. The StatMando cross-check now runs as soon as an event banks, not only on the weekly refresh.</td></tr>
       <tr><td class="changelog-date">Aug 7</td><td>A sudden-death playoff no longer counts as a round the field played.</td></tr>
-      <tr><td class="changelog-date">Aug 6</td><td>The full refresh now runs daily, so a mid-week registration change — a withdrawal, a late entry — shows up within a day rather than waiting for the next scheduled rebuild.</td></tr>
-      <tr><td class="changelog-date">Aug 3</td><td>Finishers past the end of the published points table now earn the curve's floor instead of nothing. Biggest Movers gained a projected-seed column, and a move in projected finishing position now qualifies as a story on its own. Live coverage survives a Sunday-night UTC rollover.</td></tr>
-      <tr><td class="changelog-date">Jul 31</td><td>Ledgestone plays four rounds, not three: events with a Finals round are counted correctly, which had been shortening their projections. The day tracker tells the live story rather than replaying the last completed event.</td></tr>
-      <tr><td class="changelog-date">Jul 29</td><td><b>Biggest Movers rebuilt around day, week and season tabs</b>, each with a sparkline — Cup-odds trend through the week, and standings rank across the whole season.</td></tr>
-      <tr><td class="changelog-date">Jul 27</td><td>Live totals are summed from each round's own score rather than a running total that can drift between sheets. Doubles teams now pair from the roster's own Teammates data, which had been collapsing most teams into solo entries and halving the field.</td></tr>
+      <tr><td class="changelog-date">Aug 6</td><td>The full refresh now runs daily, so a withdrawal or late entry shows up within a day.</td></tr>
+      <tr><td class="changelog-date">Aug 3</td><td>Finishers past the end of the published points table now earn the curve's floor instead of nothing. Biggest movers gained a projected-seed column, and a move in projected rank now qualifies on its own. Live coverage survives a Sunday-night UTC rollover.</td></tr>
+      <tr><td class="changelog-date">Jul 31</td><td>Ledgestone plays four rounds, not three: events with a Finals round had been under-projected. The day tracker follows the live event rather than replaying the last completed one.</td></tr>
+      <tr><td class="changelog-date">Jul 29</td><td><b>Biggest movers rebuilt around day, week and season tabs</b>, each with a sparkline: Cup odds through the week, standings rank across the season.</td></tr>
+      <tr><td class="changelog-date">Jul 27</td><td>Live totals are summed from each round's score rather than a running total that can drift between sheets. Doubles teams pair from the roster's Teammates data, which had been collapsing most teams into solo entries and halving the field.</td></tr>
       <tr><td class="changelog-date">Jul 22</td><td>Doubles win odds projected against the real team field.</td></tr>
-      <tr><td class="changelog-date">Jul 20</td><td>The page always fetches the newest data instead of a cached copy, so it tracks its own updates. Biggest Movers gained a rating-change column.</td></tr>
-      <tr><td class="changelog-date">Jul 16</td><td>Live scores read correctly at events that publish only per-round scores (USWDGC), and the live field is assembled from every round sheet, so a weather delay no longer drops players out of it.</td></tr>
-      <tr><td class="changelog-date">Jul 15</td><td><b>Event finishes are projected against the real field, player by player, instead of a single-number summary of it.</b> The old approach broke on wide-open fields: at the USWDGC the club-level entrants stretched the spread so far that the model read the favorites as beatable by anyone, cutting their win odds several times over. Monthly PDGA ratings updates are now picked up automatically.</td></tr>
-      <tr><td class="changelog-date">Jul 13</td><td>The site rides out a StatMando mid-update instead of going stale, and dropped-event styling is muted rather than shouting.</td></tr>
-      <tr><td class="changelog-date">Jul 10</td><td>Players who haven't teed off yet stay in a live event's field, marked "yet to tee off", instead of vanishing and handing the early starters all the win probability. The live refresh drives its own cadence during play.</td></tr>
-      <tr><td class="changelog-date">Jul 9</td><td><b>Model recalibrated against all 6,667 completed 2026 player-rounds.</b> The round-noise constant inherited from 2021 was nearly double the real spread; scores now track ratings more tightly (MPO ≈6 rating points per stroke as before, FPO ≈7.3). Odds sharpened accordingly — high-rated part-timers gained the most. Standings are now auto-validated against StatMando after every weekly refresh.</td></tr>
-      <tr><td class="changelog-date">Jul 8</td><td>Advanced view: projected remaining starts, projected dropped points, and the playoff points-cut odds. Every banked finish now shows its odds of being dropped by season's end.</td></tr>
-      <tr><td class="changelog-date">Jul 7</td><td>Counting fixed to per-class caps (best 10 DGPT, both playoffs, best 2 majors). Doubles teams pulled from registration with team-level projections. Rows for every registrant, dates and places throughout, weekly movers panel, this page.</td></tr>
-      <tr><td class="changelog-date">Jul 5</td><td>Ale Open banked the moment it finished. GMC/MVP columns now mean "makes the field". Winner's-invite path folded into Cup odds (100% for winners).</td></tr>
-      <tr><td class="changelog-date">Jul 4</td><td>Live events: results feed in near-real-time (15-min refresh during play) and in-progress events are projected from the remaining holes. Prediction snapshots recorded for end-of-season scoring.</td></tr>
-      <tr><td class="changelog-date">Jul 3</td><td>Launch: 100k-run forecast, sortable table with finish-distribution sparklines, inline what-if, playoff-field odds, dark Ledger theme.</td></tr>
-      <tr><td class="changelog-date">Jul 2</td><td>Points engine validated exactly against official StatMando standings (0 diffs, both divisions).</td></tr>
+      <tr><td class="changelog-date">Jul 20</td><td>The page always fetches the newest data instead of a cached copy. Biggest movers gained a rating-change column.</td></tr>
+      <tr><td class="changelog-date">Jul 16</td><td>Live scores read correctly at events that publish only per-round scores (USWDGC), and the live field is built from every round sheet, so a weather delay no longer drops players from it.</td></tr>
+      <tr><td class="changelog-date">Jul 15</td><td><b>Event finishes are projected against the real field, player by player</b>, not a one-number summary of it. The old approach broke on wide-open fields: at the USWDGC, club-level entrants stretched the spread so far that the favorites' win odds were cut several times over. Monthly PDGA ratings updates are now picked up automatically.</td></tr>
+      <tr><td class="changelog-date">Jul 13</td><td>The site rides out a StatMando mid-update instead of going stale, and dropped events are styled quietly.</td></tr>
+      <tr><td class="changelog-date">Jul 10</td><td>Players yet to tee off stay in a live event's field instead of vanishing and handing the early starters all the win probability. The live refresh sets its own cadence during play.</td></tr>
+      <tr><td class="changelog-date">Jul 9</td><td><b>Model recalibrated on all 6,667 completed 2026 player-rounds.</b> The round-noise constant inherited from 2021 was nearly double the real spread; scores now track ratings more tightly (≈6 rating points per stroke in MPO as before, ≈7.3 in FPO). Odds sharpened, most for high-rated part-timers. The standings are now auto-validated against StatMando after every weekly refresh.</td></tr>
+      <tr><td class="changelog-date">Jul 8</td><td>Advanced view: projected remaining starts, projected dropped points, and the playoff points-cut odds. Every banked finish shows its odds of being dropped by season's end.</td></tr>
+      <tr><td class="changelog-date">Jul 7</td><td>Counting fixed to per-class caps (best 10 DGPT, both playoffs, best 2 majors). Doubles teams pulled from registration, with team-level projections. Rows for every registrant, dates and places throughout, a weekly movers panel, and this page.</td></tr>
+      <tr><td class="changelog-date">Jul 5</td><td>Ale Open banked the moment it finished. GMC/MVP columns now mean "makes the field". Winner's invites folded into Cup odds (100% for winners).</td></tr>
+      <tr><td class="changelog-date">Jul 4</td><td>Live events: results feed in near real time (15-minute refresh during play), and events in progress are projected from the holes left. Prediction snapshots recorded for end-of-season scoring.</td></tr>
+      <tr><td class="changelog-date">Jul 3</td><td>Launch: 100,000-season forecast, sortable table with finish-distribution sparklines, inline what-if, playoff-field odds, dark Ledger theme.</td></tr>
+      <tr><td class="changelog-date">Jul 2</td><td>Points engine validated exactly against the official StatMando standings (0 diffs, both divisions).</td></tr>
     </tbody>
   </table>
 
