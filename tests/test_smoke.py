@@ -296,9 +296,11 @@ def test_banked_mvp_open_still_awards_its_cup_spots(tiny_world, fake_api):
     MVP-performance Cup spots used to be read only off the draw — so the
     moment it banked, every one of them vanished. They come from the banked
     result instead: the best MVP finishers outside the standings cut."""
-    rows = [r for r in schedule.load() if r["tournament_id"] != config.TID_GMC]
+    # GMC played and banked too (an empty sheet: nobody banks points from it),
+    # since the season spec's ladder needs both playoff rows to be there
+    rows = schedule.load()
     for r in rows:
-        if r["tournament_id"] == config.TID_MVP:
+        if r["tournament_id"] in (config.TID_GMC, config.TID_MVP):
             r["completed"] = True
     import csv
     with open(schedule.SCHEDULE_CSV, "w", newline="", encoding="utf-8") as f:
@@ -314,6 +316,11 @@ def test_banked_mvp_open_still_awards_its_cup_spots(tiny_world, fake_api):
              for i, (p, n, r) in enumerate(tiny_world.players[:10], 1)]
     sheet += [row(p, n, r, played=18, has_score=True, running_place=140 + i, grand_total=200)
               for i, (p, n, r) in enumerate(deep)]
+    gmc_sheet = [row(p, n, r, played=18, has_score=True, running_place=i, grand_total=200)
+                 for i, (p, n, r) in enumerate(tiny_world.players[:20], 1)]
+    fake_api.event(config.TID_GMC, event_payload("Test GMC", 3, [("MPO", 3)], end_date="2000-01-01"))
+    for rnd in (1, 2, 3):
+        fake_api.round(config.TID_GMC, "MPO", rnd, round_payload(gmc_sheet))
     fake_api.event(config.TID_MVP, event_payload("Test MVP", 3, [("MPO", 3)], end_date="2000-01-01"))
     for rnd in (1, 2, 3):
         fake_api.round(config.TID_MVP, "MPO", rnd, round_payload(sheet))

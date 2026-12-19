@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import config, fields, season2027, simulate, whatif
+from . import config, fields, postseason, season2027, simulate, whatif
 
 DEFAULT_SIMS = 20_000
 MAX_HIST_RANK = simulate.MAX_HIST_RANK
@@ -567,6 +567,14 @@ class _Postseason:
     stroke_bucket: np.ndarray
     invite_classes: tuple[str, ...]
 
+    @property
+    def ladder(self) -> list[postseason.Playoff]:
+        """The two playoffs as the shared engine takes them: no signup lists
+        and nothing banked a season out, so the gates are the whole field."""
+        return [postseason.Playoff("playoff1", self.ei1, cut=self.cut1, fill=self.fill1),
+                postseason.Playoff("playoff2", self.ei2, cut=self.cut2,
+                                   perf_from=0, perf_spots=self.perf2)]
+
     @classmethod
     def build(cls, spec: season2027.TourSpec, evs: list[season2027.Event],
               division: str) -> "_Postseason":
@@ -618,6 +626,19 @@ class _Accumulators:
         self.strokes = np.zeros((n, nb), dtype=np.int64)
 
 
+class _KitAdapter:
+    """The what-if kit's names for the engine's gate / performance hooks."""
+
+    def __init__(self, kit):
+        self.kit = kit
+
+    def gate(self, k: int, standing, size: int) -> None:
+        self.kit.gate(f"play{k + 1}", standing, size)
+
+    def perf(self, k: int, place, elig, chosen) -> None:
+        self.kit.perf(f"play{k + 1}", place, elig, chosen)
+
+
 def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None) -> None:
     pre = post.pre if post else list(range(len(drawer.evs)))
     cols: dict[str, list[np.ndarray]] = {}
@@ -638,44 +659,33 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
         _rank_and_record(base, acc, rows_ix, n)
         return
 
-    # -- playoff 1: field = top `fill1` in the standings as they stand --
-    rank_pre1 = simulate._rank_of(base, rows_ix, n)
-    plays1 = rank_pre1 <= post.fill1
-    if kit:
-        kit.gate("play1", base, post.fill1)
-    acc.play1 += plays1.sum(axis=0)
-    pts1, place1 = drawer.draw(post.ei1, plays1, rows_ix, first)
-    sim_win |= (place1 == 1) & plays1
+    # -- the playoffs, on the engine the live forecast uses (dgpt.postseason):
+    # playoff 1 is the top `fill1` in the standings as they stand; playoff 2
+    # the top `cut2` after playoff 1, plus its top `perf2` from outside that
+    def draw(ei, plays):
+        pts, place = drawer.draw(ei, plays, rows_ix, first)
+        return pts, place, plays
 
-    # -- playoff 2: top `cut2` on points, plus the top `perf2` from playoff 1 --
-    after1 = base + pts1
-    rank_pre2 = simulate._rank_of(after1, rows_ix, n)
-    plays2 = rank_pre2 <= post.cut2
-    elig = plays1 & ~plays2
-    advanced = simulate._top_k_by_place(place1, elig, post.perf2, n)
-    if kit:
-        kit.gate("play2", after1, post.cut2)
-        kit.perf("play2", place1, elig, advanced)
-    plays2 = plays2 | advanced
-    acc.play2 += plays2.sum(axis=0)
-    pts2, place2 = drawer.draw(post.ei2, plays2, rows_ix, first)
-    sim_win |= (place2 == 1) & plays2
+    ladder = postseason.run_ladder(post.ladder, base, draw, rows_ix, n,
+                                   observer=_KitAdapter(kit) if kit else None)
+    acc.play1 += ladder.plays[0].sum(axis=0)
+    acc.play2 += ladder.plays[1].sum(axis=0)
+    sim_win |= ladder.wins
 
     # Pools are capped independently, so the season total is the sum of their
     # totals — and `base` is already the non-playoff half. Re-running
     # _pool_total over everything would re-stack and re-sort a 14-deep pool a
     # second time per chunk for an answer it has.
-    totals = base + _pool_total({"playoff": [pts1, pts2]}, spec, c, n)
+    totals = base + _pool_total({"playoff": ladder.extra}, spec, c, n)
     ranks = _rank_and_record(totals, acc, rows_ix, n)
 
     # -- Cup field: automatic bids, the playoff-2 performance path, invites --
     auto = ranks <= post.standings_cut
     champ = auto.copy()
-    elig_champ = plays2 & ~auto
-    perf = simulate._top_k_by_place(place2, elig_champ, post.perf_champ, n)
+    perf, elig_champ = postseason.cup_perf(ladder, 1, auto, post.perf_champ, n)
     if kit:
         kit.final(totals, drawer.rtg)
-        kit.perf("champ", place2, elig_champ, perf)
+        kit.perf("champ", ladder.place[1], elig_champ, perf)
     acc.perf += perf.sum(axis=0)
     champ |= perf
     champ |= sim_win

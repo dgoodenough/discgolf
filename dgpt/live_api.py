@@ -506,7 +506,11 @@ def doubles_teams(tournament_id: int, division: str) -> dict[int, dict]:
     except Exception:
         pass
 
-    # 2) DGS registration page fallback
+    # 2) DGS registration page fallback — only where the season spec knows
+    # this season's page (2027: not yet). Reading 2026's page for a 2027
+    # event would pay 2026's partners (audit #7).
+    if not config.DOUBLES_REG_URL:
+        return out
     try:
         req = urllib.request.Request(config.DOUBLES_REG_URL, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as r:

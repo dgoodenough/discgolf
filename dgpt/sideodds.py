@@ -338,7 +338,7 @@ class CupLive:
 
 
 def cup_stats(division: str, ranks: dict[int, int], n_sims: int = DEFAULT_SIMS,
-              seed: int | None = 2026) -> CupLive | None:
+              seed: int | None = 2026, tid: int | None = None) -> CupLive | None:
     """Live win odds for the Powerball Cup, starting strokes included.
 
     `ranks` is the final World Standings rank by PDGA number, which sets each
@@ -347,7 +347,12 @@ def cup_stats(division: str, ranks: dict[int, int], n_sims: int = DEFAULT_SIMS,
     """
     import numpy as np
 
-    tid = config.TID_CHAMPIONSHIP
+    if tid is None:   # the Cup by role, from the schedule on disk
+        from . import season
+        cup = season.schedule_roles().championship
+        tid = cup["tournament_id"] if cup else None
+    if tid is None:
+        return None
     state = live_api.live_field(tid, division)
     if not state:
         return None

@@ -72,8 +72,12 @@ def network(tiny_world, fake_api, monkeypatch):
 
     rows = schedule.load()
     monkeypatch.setattr(config, "MAJOR_TIDS_MPO", config.MAJOR_TIDS_MPO | {900004})
+    # PDGA's 2026 naming, which the 2026 listing build classifies by:
+    # "DGPT+ " for an Elite+ event, "DGPT Playoffs - " for a playoff
     listing = lambda r: (r["tournament_id"],  # noqa: E731
-                         r["name"].replace("Test Plus", "DGPT+ Test Plus"),
+                         r["name"].replace("Test Plus", "DGPT+ Test Plus")
+                         .replace("Test GMC", "DGPT Playoffs - Test GMC")
+                         .replace("Test MVP", "DGPT Playoffs - Test MVP"),
                          r["start_date"], r["end_date"])
     client = _FakeClient({
         "ES": [listing(r) for r in rows if r["cls"] != "major"],
@@ -96,7 +100,8 @@ def _refresh():
         standings.compute(division)
         try:
             res = simulate.run(division, n_sims=200, chunk=100)
-        except ValueError:  # the tiny world has no FPO field to simulate
+        except ValueError as e:  # the tiny world has no FPO field to simulate
+            assert "no players with a known rating" in str(e), e
             continue
         export.export(res)
         snapshot.record(res, division)
@@ -148,12 +153,12 @@ def test_refresh_fetch_inventory(network):
         # FPO: standings/roster reads for a division the tiny world lacks
         f"{RD}900004&Division=FPO&Round=1": 1,
         f"{RD}{config.TID_DOUBLES}&Division=FPO&Round=1": 1,
-        f"{RD}{config.TID_GMC}&Division=FPO&Round=1": 1,
-        f"{RD}{config.TID_MVP}&Division=FPO&Round=1": 1,
         # Repeated 404s: a failed fetch is not memoized, so every caller that
         # asks for an unstaged sheet asks the network again (review finding 2).
-        f"{RD}{config.TID_GMC}&Division=MPO&Round=1": 3,
-        f"{RD}{config.TID_MVP}&Division=MPO&Round=1": 3,
+        # (The playoffs are classified `playoff` from their PDGA names, so the
+        # roster-add pass skips them, as it did in production all season.)
+        f"{RD}{config.TID_GMC}&Division=MPO&Round=1": 2,
+        f"{RD}{config.TID_MVP}&Division=MPO&Round=1": 2,
         f"{RD}900003&Division=FPO&Round=1": 2,
     })
 
