@@ -2166,33 +2166,33 @@
 {
 "label": "Full Tour Card holders",
 "min_rating": 1010,
-"opens": "D-271"
+"opens": "2026-03-23"
 },
 {
 "label": "DGPT standings wave 1",
-"opens": "D-128",
+"opens": "2026-08-13",
 "top": 60
 },
 {
 "label": "DGPT standings wave 2",
-"opens": "D-109",
+"opens": "2026-09-01",
 "top": 100
 }
 ],
 "mvp": [
 {
 "label": "Tier 1 invites (post-Ledgestone)",
-"opens": "D-128",
+"opens": "2026-08-13",
 "top": 50
 },
 {
 "label": "Tier 2 invites (post-Worlds)",
-"opens": "D-109",
+"opens": "2026-09-01",
 "top": 72
 },
 {
 "label": "GMC performance qualifiers",
-"opens": "D-89",
+"opens": "2026-09-21",
 "perf": 8
 }
 ]

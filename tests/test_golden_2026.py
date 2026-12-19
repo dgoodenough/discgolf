@@ -25,22 +25,25 @@ GOLDEN = Path(__file__).parent / "fixtures" / "golden"
 _DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})(T[0-9:+.Z-]+)?\b")
 
 
-def normalise(obj):
-    """Dates become day offsets from today; the generated stamp goes."""
-    today = dt.date.today()
+RELATIVE_KEYS = {"start", "end", "start_date", "end_date"}
 
-    def fix(s: str) -> str:
-        def rep(m):
-            d = dt.date.fromisoformat(m.group(1))
-            return f"D{(d - today).days:+d}"
-        return _DATE.sub(rep, s)
 
+def normalise(obj, key=None, *, relative=True):
+    """The tiny world's calendar (schedule and event start / end dates, all
+    placed relative to today) becomes day offsets from today, so the goldens
+    hold on any day; every other date (the 2026 registration phases, the
+    2027 calendar) stays absolute, time of day dropped. The generated stamp
+    goes."""
     if isinstance(obj, dict):
-        return {k: normalise(v) for k, v in obj.items() if k != "generated"}
+        return {k: normalise(v, k, relative=relative) for k, v in obj.items() if k != "generated"}
     if isinstance(obj, list):
-        return [normalise(v) for v in obj]
+        return [normalise(v, key, relative=relative) for v in obj]
     if isinstance(obj, str):
-        return fix(obj)
+        m = _DATE.fullmatch(obj)
+        if m:
+            if relative and key in RELATIVE_KEYS:
+                return f"D{(dt.date.fromisoformat(m.group(1)) - dt.date.today()).days:+d}"
+            return m.group(1)
     return obj
 
 
@@ -58,9 +61,9 @@ def _legacy_only(bundle: dict) -> dict:
     return out
 
 
-def _check(name: str, got) -> None:
+def _check(name: str, got, *, relative: bool = True) -> None:
     path = GOLDEN / name
-    got = normalise(_legacy_only(got))
+    got = normalise(_legacy_only(got), relative=relative)
     if os.environ.get("DGPT_WRITE_GOLDEN"):
         path.write_text(json.dumps(got, indent=0, sort_keys=True), encoding="utf-8")
     want = json.loads(path.read_text(encoding="utf-8"))
@@ -141,4 +144,4 @@ def test_the_2027_projection_is_unchanged(monkeypatch, tmp_path):
         res = project.run(spec, "MPO", table, sched, n_sims=400, chunk=100)
         project.export(res)
         out = json.loads((tmp_path / "data" / f"{spec.key}_mpo.json").read_text(encoding="utf-8"))
-        _check(f"projection_{spec.key}_mpo.json", out)
+        _check(f"projection_{spec.key}_mpo.json", out, relative=False)
