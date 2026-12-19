@@ -20,7 +20,7 @@ BASE_CURVES_CSV = DATA_DIR / "pointslogic" / "base_curves_2025.csv"
 
 # The live season. Everything season-shaped is read from
 # data/seasons/<SEASON>.json by use_season() at the bottom of this module.
-SEASON = 2026
+SEASON = 2027
 
 # Who we say we are to PDGA (REST API and live scoring alike), so a request in
 # their logs points back here. The two scrapes of third-party pages keep their

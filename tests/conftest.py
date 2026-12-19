@@ -25,6 +25,13 @@ from dgpt import (config, export, fields, invariants, live_api, liveodds, movers
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
+# The suite's reference season is 2026 (see _season_2026). Switched at import,
+# before any test module is collected, because some read the 2026 ids at
+# module level (tests/test_cup_live.py's CUP, tests/test_movers.py's
+# GMC_SCHED); the live season is put back after each test.
+LIVE_SEASON = config.SEASON
+config.use_season(2026)
+
 
 def load_payload(name: str) -> dict:
     """A captured fixture's `data` body (see tests/fixtures/capture.py)."""
@@ -39,13 +46,12 @@ def _season_2026():
 
     The suite's tiny world and most of its assertions are the 2026 rulebook,
     which is the golden reference the season specs are held to; 2027 tests
-    opt in with the `season_2027` fixture. The live default (config.SEASON)
-    is put back afterwards.
+    opt in with the `season_2027` fixture. (LIVE_SEASON is the season the
+    pipeline runs; tests/test_season.py checks it.)
     """
-    live = config.SEASON
     config.use_season(2026)
     yield
-    config.use_season(live)
+    config.use_season(2026)
 
 
 @pytest.fixture

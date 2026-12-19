@@ -455,6 +455,13 @@ def _build_doubles(remaining: list[dict], roster: _Roster,
 
     # field average over everyone actually playing (both team members),
     # not just the entrants of record — it stands in for a solo's partner
+    if not pairs and not solos:
+        # Nobody registered yet (a preseason, or before the list opens): no
+        # teams to draw, so the event falls back to the singles field on the
+        # doubles curve, team place read off it — the documented pre-pairing
+        # model. A team draw over zero teams put nobody in the field and paid
+        # the doubles points to no one.
+        return _Doubles(ei=ei)
     rtg = roster.player_ratings
     involved = sorted({i for pr in pairs for i in pr} | set(solos))
     favg_players = float(rtg[involved].mean()) if involved else 1000.0

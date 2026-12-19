@@ -131,3 +131,23 @@ def test_2027_has_no_hardcoded_2026_ids():
     assert config.is_placeholder(270031) and not config.is_placeholder(109873)
     config.use_season(2026)
     assert not config.is_placeholder(270031)
+
+
+def test_the_live_season_is_2027_and_its_schedule_is_on_file():
+    """The rollover itself: the pipeline runs 2027, and the tracked live
+    schedule the daily gate reads before the first build exists and fits the
+    2027 spec (the gate fails closed on a missing file)."""
+    from tests.conftest import LIVE_SEASON
+    from dgpt import schedule
+    assert LIVE_SEASON == 2027
+    config.use_season(2027)
+    try:
+        assert schedule.SCHEDULE_CSV.name == "schedule_live_2027.csv"
+        assert schedule.SCHEDULE_CSV.exists()
+        rows = schedule.load()
+        r = season.roles(rows)
+        assert [p["short_name"] for p in r.playoffs] == ["Ivy Hill", "Kansas City Wide Open"]
+        assert {x["tournament_id"] for x in rows if not x["placeholder"]} >= {109873, 109368, 109619}
+        assert not any(x["completed"] for x in rows)
+    finally:
+        config.use_season(2026)
