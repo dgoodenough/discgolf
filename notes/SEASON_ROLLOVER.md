@@ -482,9 +482,51 @@ publishes the 2027 rules, so the spec should carry these as
 | 1 | Not published yet. **Assume 2026's multipliers** (playoff 250 for a win, DGPT+ 200, major 300) and the 2025 base curves. | Copy 2026's points block; mark it `assumed`. |
 | 2 | **Assume best 10 of the DGPT pool** (now 14 events), **both playoffs**, **best 2 majors** (MPO has four in 2027, FPO four). | Same pools as 2026; the majors pool grows to four events in both divisions. The banked-majors array must take four (audit crash item, `simulate.py:199`). |
 | 3 | The **USDGC is an MPO-only PDGA Major** (Oct 7–10, Rock Hill); the 2027 qualifying document is attached, summarised below. | Class `major` in MPO, absent from FPO. Its field needs an invitation model, not a rate-based attendance guess (below). |
-| 4 | **Keep the 20 / 10 / 5 JomezPro bonus bands** until told otherwise. **Don't rely on "JomezPro" in the PDGA name**: take which stops are JomezPro events from the DGPT's own schedule (<https://www.dgpt.com/schedule/>). | The Jomez flag becomes a per-event field in the season file, sourced from dgpt.com, not a regex over PDGA names (`schedule.py:24-33`). That page can't be reached from this session yet. |
+| 4 | **Keep the 20 / 10 / 5 JomezPro bonus bands** until told otherwise. **Don't rely on "JomezPro" in the PDGA name**: take which stops are JomezPro events from the DGPT's own schedule (<https://www.dgpt.com/schedule/>). | The Jomez flag becomes a per-event field in the season file, sourced from dgpt.com, not a regex over PDGA names (`schedule.py:24-33`). See the next subsection. |
 | 5 | **No FPO-points exemption expected.** Heinola's was a one-off for travel: most of the FPO field went from Finland to Utah for the USWDGC the next weekend. In 2027 the events around the USWDGC are in the US. | `no_fpo_points: []`. Keep the mechanism; it's cheap. |
 | 19 | **Throw Pink returns**: FPO, PDGA A-tier, same week and venue as the USDGC (Oct 7–10, Winthrop). A draft qualifying document is attached. | Stays an odds-only side event (`config.SIDE_EVENTS`), now with an invitation-based field (below). |
+
+#### JomezPro stops and the DGPT schedule (read 2026-12-19)
+
+Read from <https://www.dgpt.com/schedule/> (2027 tab). An event is a JomezPro
+stop when its own card carries "Watch on JomezPro". There are **seven**, and
+they match the seven `jomez` rows in `data/schedule_2027.csv`:
+
+| DGPT schedule | `schedule_2027.csv` |
+|---|---|
+| **Cherry Blossom Open** (Conyers, GA, Feb 26–28) | 270001 "Greater Atlanta Open", **renamed** |
+| Blue Ridge Championship (Apr 9–11) | 270005 |
+| Tulsa Open at POSTOAK (Apr 23–25) | 270007 |
+| Morley Field Classic (May 14–16) | 270009 |
+| Redwood Open at Brooktrails (May 28–30) | 270012 |
+| Eagles Crossing Open (Jul 30–Aug 1) | 270021 |
+| Discraft Greater Toronto Open (Sep 10–12) | 270027 |
+
+Every other DGPT and Major card says DGN. Several cards carry a **2026**
+"CHAMPIONS (JomezPro Series)" heading; that describes last year's winners,
+not 2027's coverage, so a parser must read the "Watch on" line only.
+
+The page disagrees with our PDGA-sourced schedule in places the spec must
+follow:
+
+- **"MVP Open x OTB" (270030) is listed as "Classic at Maple Hill"**
+  (Leicester, MA, Sep 23–26). The USDGC document (Oct 28) still calls it the
+  MVP Open; the DGPT page is newer. Anything matching it by name, including
+  the 2026 code's MVP-Open-specific playoff logic and site copy, must stop
+  doing so.
+- **"Event TBA (European Elite Series)" (270018) is the Krokhol Open**
+  (Siggerud, Norway, Jul 16–18), listed with DGN coverage.
+- **The Latvian Open** (Riga, Sep 3–5, EuroTour) is on the DGPT page but not
+  in `schedule_2027.csv`.
+- **"European National Championship Weekend" (270020)** is in our file but
+  not on the DGPT page.
+- Small differences: Big Easy Mar 19–21 (the USDGC document says Mar 17–21);
+  "Idlewild Open" (our "LWS Open at Idlewild"); European Open at Nol, Sweden.
+
+Rule for the spec: **the DGPT schedule decides the Jomez flag, names and
+dates; PDGA supplies tournament ids**, joined by date and city rather than
+by name. `dgpt/tourplan.py`'s scrape of pdga.com/news/2027schedule is the
+current source of `schedule_2027.csv` and is behind on these renames.
 
 #### USDGC 2027 field (from "2027 USDGC Qualifying Information", revised 10.28.26)
 
