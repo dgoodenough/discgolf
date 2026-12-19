@@ -31,6 +31,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
   "Archived seasons").
   `data/live_signature.txt`, `data/current_ratings.json`, `data/live_odds.csv`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/hole_swings.csv`,
+  `data/player_countries.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/*.json`,
   `predictions/*.csv` and `predictions/outcomes.json` are cross-run state and
   *do* stay tracked.
@@ -46,7 +47,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (507 tests, ~7s). CI gates every PR.
+- Tests: `python -m pytest tests -q` (513 tests, ~7s). CI gates every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
   `.env.example`).
 

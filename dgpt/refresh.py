@@ -157,6 +157,10 @@ def main() -> None:
         if not args.skip_sim:
             print(f"simulating {division} ({args.sims} runs) ...")
             res = simulate.run(division, n_sims=args.sims)
+            # flags for anyone the country table can't place, before export
+            # reads it (never fatal; dgpt/countries.py)
+            from . import countries
+            print("  " + countries.backfill(res.pdga_numbers))
             simulate.write_csv(res)
             export.export(res)
             print("  " + snapshot.record(

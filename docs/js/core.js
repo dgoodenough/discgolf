@@ -163,6 +163,9 @@ const fmtPts = (x) => (Math.round(x * 100) / 100).toLocaleString("en-US");
 const fmtPct = (x) =>
   x >= 0.999995 ? "100%"
   : x >= 0.9995 ? ">99.9%"
+  // anything else under 1 would round to "100%" below and read as certain
+  // (and sort above a ">99.9%" it is behind): say ">99%" instead
+  : x >= 0.995 ? ">99%"
   : x <= 0.000005 ? "0%"
   : x < 0.0005 ? "<0.1%"
   : x < 0.0995 ? (x * 100).toFixed(1) + "%"

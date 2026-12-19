@@ -130,6 +130,11 @@ replace it. Anything that changes one of those must call `writeHash()`.
   forecast table's scroll box is the open follow-up.
 - The page must not scroll horizontally at phone width. Wide tables and charts
   each go in their own scroll container (`.pv-scroll`, `.fc-wrap`).
+- **Flags come from a vendored font, not the platform.** Windows has no
+  flag-emoji glyphs, so `.flag` lists `fonts/TwemojiCountryFlags.woff2` first
+  (`@font-face` in `style.css`, `unicode-range` limited to flag code points so
+  no other text changes). The art is Twemoji, CC-BY 4.0 — the footer credit is
+  the attribution the licence requires; keep it.
 - **Both themes are first-class.** `tokens.css`'s `.ledger-light` goes on
   `<html>` — set before first paint by an inline script in each page's head,
   toggled and persisted (`localStorage.theme`) by `js/theme.js`, else
