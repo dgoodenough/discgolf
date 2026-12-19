@@ -160,6 +160,12 @@ def _tokens(name: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9]+", s) if t not in drop}
 
 
+_TIERS_BY_CLS = {
+    "elite": ("ES",), "elite_plus": ("ES",), "doubles": ("ES",), "playoff": ("ES",),
+    "championship": ("ES",), "jomez": ("A",), "major": ("M", "XM"),
+}
+
+
 def _link(cal: dict, listed: list[dict], window: int) -> tuple[dict | None, str]:
     """The one PDGA listing that is this calendar event, or (None, why).
 
@@ -171,6 +177,12 @@ def _link(cal: dict, listed: list[dict], window: int) -> tuple[dict | None, str]
     """
     start = dt.date.fromisoformat(cal["start_date"])
     want = _tokens(cal["name"]) | _tokens(cal.get("short_name", ""))
+    # the PDGA tiers a calendar class can be listed under: a DGPT event is
+    # Elite Series, a JomezPro stop an A-tier, a major M (the USDGC XM). A
+    # local A-tier on a DGPT weekend sharing a word with it ("Cascade") must
+    # never be linked: its results would be banked as the DGPT event's.
+    tiers = _TIERS_BY_CLS.get(cal.get("cls"))
+    need = max(1, (len(want) + 1) // 2)   # at least half the calendar name's words
     near = []
     for e in listed:
         try:
@@ -179,9 +191,11 @@ def _link(cal: dict, listed: list[dict], window: int) -> tuple[dict | None, str]
             continue
         if abs((d - start).days) > window:
             continue
+        if tiers and e.get("_tier") and e["_tier"] not in tiers:
+            continue
         got = _tokens(e.get("tournament_name", ""))
         score = len(want & got)
-        if score:
+        if score >= need:
             near.append((score, -abs((d - start).days), e))
     if not near:
         return None, "not listed yet"
@@ -212,8 +226,9 @@ def build_from_calendar(client: PDGAClient | None = None) -> list[dict]:
     try:
         client = client or PDGAClient()
         for tier in rules.get("tiers") or ():
-            listed += client.events(tier=tier, start_date=f"{season}-01-01",
-                                    end_date=f"{season}-12-31")
+            listed += [{**e, "_tier": tier} for e in
+                       client.events(tier=tier, start_date=f"{season}-01-01",
+                                     end_date=f"{season}-12-31")]
     except Exception as e:  # noqa: BLE001 - the calendar is authoritative; ids can wait
         client = None
         print(f"::warning::PDGA event listing unavailable ({type(e).__name__}: {e}) — "

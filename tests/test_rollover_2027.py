@@ -82,7 +82,8 @@ def test_link_by_date_and_name_never_guesses(season_2027):
     """The PDGA lists the Tulsa Open Pro-Am (109620) beside the DGPT stop
     (109619) on the same weekend; the name decides, and a true tie is
     reported rather than picked."""
-    cal = {"name": "Tulsa Open at POSTOAK", "short_name": "Tulsa Open", "start_date": "2027-04-23"}
+    cal = {"name": "Tulsa Open at POSTOAK", "short_name": "Tulsa Open", "start_date": "2027-04-23",
+           "cls": "jomez"}
     listed = [
         {"tournament_id": 109620, "tournament_name": "Tulsa Open", "start_date": "2027-04-23"},
         {"tournament_id": 109619, "tournament_name": "Tulsa Open at POSTOAK", "start_date": "2027-04-23"},
@@ -96,6 +97,23 @@ def test_link_by_date_and_name_never_guesses(season_2027):
     assert e is None and why.startswith("ambiguous")
     far = [{"tournament_id": 7, "tournament_name": "Tulsa Open at POSTOAK", "start_date": "2027-06-01"}]
     assert schedule._link(cal, far, 4) == (None, "not listed yet")
+
+
+def test_a_local_event_sharing_a_word_is_never_linked(season_2027):
+    """A club A-tier on a DGPT weekend ("Cascade Open" beside the Cascade
+    Challenge) must not be taken for the DGPT event: wrong tier, and too
+    little of the name."""
+    cal = {"name": "Cascade Challenge", "short_name": "Cascade Challenge",
+           "start_date": "2027-06-04", "cls": "elite"}
+    local = [{"tournament_id": 9, "tournament_name": "Cascade Open", "start_date": "2027-06-04",
+              "_tier": "A"}]
+    assert schedule._link(cal, local, 4)[0] is None
+    one_word = [{"tournament_id": 9, "tournament_name": "Cascade Open", "start_date": "2027-06-04",
+                 "_tier": "ES"}]
+    assert schedule._link(cal, one_word, 4)[0] is not None   # half the name, right tier
+    es = [{"tournament_id": 10, "tournament_name": "DGPT - Discraft Cascade Challenge",
+           "start_date": "2027-06-04", "_tier": "ES"}]
+    assert int(schedule._link(cal, es, 4)[0]["tournament_id"]) == 10
 
 
 def test_the_real_2027_calendar_builds_and_fits_the_spec(tmp_path, monkeypatch, fake_api, season_2027):
