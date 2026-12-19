@@ -28,8 +28,12 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
   mistake `notes/HARDENING.md` item 6 exists to prevent.
   `data/live_signature.txt`, `data/current_ratings.json`, `data/live_odds.csv`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/hole_swings.csv`,
+  `data/schedule_live_<season>.csv`, `data/seasons/*.json`,
   `predictions/*.csv` and `predictions/outcomes.json` are cross-run state and
   *do* stay tracked.
+- **The live season is `config.SEASON` (2027), and its rules are
+  `data/seasons/<year>.json`.** Events are found by role, never by a
+  hardcoded tournament id (`dgpt/season.py`, notes/SEASON_ROLLOVER.md).
 - **The standings are validated against StatMando and must match exactly.**
   `python -m dgpt.validate` diffs them; CI runs it after every refresh.
   `python -m dgpt.banked` (also run inside every refresh and by validate)
@@ -39,7 +43,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (445 tests, ~3s). CI gates every PR.
+- Tests: `python -m pytest tests -q` (482 tests, ~6s). CI gates every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
   `.env.example`).
 
