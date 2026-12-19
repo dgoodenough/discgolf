@@ -174,8 +174,14 @@ def _describe_dark(tid: int, division: str, event: dict) -> None:
         print(f"  invariant: could not describe {tid} {division}: {type(e).__name__} {e}")
 
 
-def run_checks(write_marker: bool = True) -> list[str]:
-    """Check every live points event; write the marker file (empty = clean)."""
+def live_violations() -> list[str]:
+    """The ingest checks over every live points event (no marker written).
+
+    refresh runs this BEFORE recording the day's prediction snapshot, so a
+    division failing it skips the snapshot rather than freezing a known-bad
+    state as the day of record (notes/HARDENING.md item 8). The fetches are
+    memoized per process, so running it early costs nothing extra.
+    """
     violations: list[str] = []
     for row in schedule.live_events():
         for division in ("MPO", "FPO"):
@@ -186,6 +192,24 @@ def run_checks(write_marker: bool = True) -> list[str]:
             except Exception as e:
                 # a transient fetch failure is not a data violation; just note it
                 print(f"  invariant check skipped for {row['tournament_id']} {division}: {e}")
+    return violations
+
+
+def for_division(violations: list[str], division: str) -> list[str]:
+    """The keys that concern one division. Live keys read "<tid> <DIV> ...",
+    banked-points keys "banked <tid|total> <DIV> ..."."""
+    return [v for v in violations if division in v.split()[:3]]
+
+
+def run_checks(write_marker: bool = True, *, live: list[str] | None = None,
+               extra: list[str] | None = None) -> list[str]:
+    """Check every live points event; write the marker file (empty = clean).
+
+    `live` reuses violations refresh already computed with live_violations();
+    `extra` folds in other publish-gate keys (dgpt.banked) so the workflows
+    read one marker for every check.
+    """
+    violations = list(live_violations() if live is None else live) + list(extra or ())
     if write_marker:
         MARKER.parent.mkdir(parents=True, exist_ok=True)
         MARKER.write_text("".join(v + "\n" for v in sorted(violations)), encoding="utf-8")

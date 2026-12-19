@@ -227,7 +227,8 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
 
     rpps = simulate.RATING_PTS_PER_STROKE[division]
     mu = cur - (rtg - rtg.mean()) / rpps * rem + tie
-    sd = simulate.ROUND_SD * np.sqrt(rem)
+    psd = simulate.player_sd(division, rtg)  # None unless SD_BY_RATING is on
+    sd = simulate.ROUND_SD * np.sqrt(rem) if psd is None else psd * np.sqrt(rem)
     n = len(pdga)
     wins = np.zeros(n, dtype=np.int64)
     place_sum = np.zeros(n)

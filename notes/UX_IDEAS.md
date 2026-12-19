@@ -11,9 +11,11 @@ site, the repo, and the published MPO bundle. Numbers quoted below are
 measured against `origin/site` as of 2026-09-04 19:57Z, three events left
 in the season.
 
-**Status.** Recommendation 1, the two unanimous cheap items, and the two
-answered open questions are implemented — see [The short list](#the-short-list)
-for what shipped and what is still open. Recommendations 2–10 are held.
+**Status.** Recommendations 1–5, 7, 9, 10 and the URL half of 6, the two
+unanimous cheap items, the two answered open questions and Q5's acronym
+treatment are implemented — see [The short list](#the-short-list) for what
+shipped and what is still open. Recommendation 8 and the per-player social
+card from 6 are held.
 
 **The room**
 
@@ -332,15 +334,15 @@ the surface each one affects.
 | # | Recommendation | Surface | Status | Why it's high on the list |
 |---|---|---|---|---|
 | 1 | **Make every tooltip touch-accessible.** Tap-to-reveal on sparklines, charts, and column headers; convert `title=` header copy into a tappable glossary sheet. | mobile | **shipped** | The site's documentation is currently invisible to every phone reader. Nothing else on this list changes as many readers' experience. |
-| 2 | **Add a search / jump-to-player box, and default the table to contenders** with "show all" beneath it. | both | held | 560 rendered rows for a 45-player race; the pro's primary use case is "find my row." |
-| 3 | **Stop deleting the sparklines on phones.** Replace tier-hiding with a sticky `Player` column and horizontally scrollable data columns. | mobile | held | The signature visual is absent at exactly the width most people read at. |
-| 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | held | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
-| 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | held | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
-| 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
-| 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | held | The strongest trust asset in the repo is currently a local command. |
+| 2 | **Add a search / jump-to-player box, and default the table to contenders** with "show all" beneath it. | both | **shipped** | 560 rendered rows for a 45-player race; the pro's primary use case is "find my row." |
+| 3 | **Stop deleting the sparklines on phones.** Replace tier-hiding with a sticky `Player` column and horizontally scrollable data columns. | mobile | **shipped** | The signature visual is absent at exactly the width most people read at. |
+| 4 | **Split the bundle.** Light table payload for first paint; cutline array (150 KB) and per-player distributions (169 KB) fetched on demand. | both | **shipped** 2026-12-08 | 1.07 MB → under ~200 KB for first paint, on tour-site connections. |
+| 5 | **Service-worker cache with stale-while-revalidate**, and a visible "showing 08:41, reconnecting" state. | mobile | **shipped** 2026-12-08 | Keeps both properties: no edge-stale data, and a site that works in a parking lot. |
+| 6 | **Put the whole app state in the URL** — view, division, sort — and generate a per-player social card at build time. | web | **URL state shipped** 2026-12-08; social card held | Makes the app shareable and quotable; the permalink already proves the pattern works. |
+| 7 | **Ship the scorecard.** A public calibration page: reliability curve, running Brier vs. a naive baseline, "when we said 40%." | web | **shipped** | The strongest trust asset in the repo is currently a local command. |
 | 8 | **Surface leverage in the player row** — "Idlewild is worth ±19 pts of auto-bid odds to you" — instead of only in a hover-only grid on tab two. | both | held | Turns a forecast into a decision, which is what the pro actually needs. |
-| 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | held | Free from a series already stored; the most postable statistic on the site. |
-| 10 | **Light mode.** Honor `prefers-color-scheme`, add a toggle, persist it. | both | held | `.ledger-light` is already written and styled in `tokens.css` and never applied. |
+| 9 | **Default to the live tab during play**, and add biggest-hole win-probability swings (per event, and a season leaderboard). | both | **shipped** | Free from a series already stored; the most postable statistic on the site. |
+| 10 | **Light mode.** Honor `prefers-color-scheme`, add a toggle, persist it. | both | **shipped** | `.ledger-light` is already written and styled in `tokens.css` and never applied. |
 
 Plus two that are cheap and were unanimous: **make row expansion keyboard
 accessible** (`tabindex`, `role="button"`, `aria-expanded` — the SVGs already
@@ -350,8 +352,8 @@ who wants them.
 
 ## The open questions — answered
 
-Answered by the author on 2026-09-04. Q1 and Q2 are implemented; Q5 is on the
-to-do below; Q3 and Q4 stay open.
+Answered by the author on 2026-09-04. Q1, Q2 and Q5 are implemented; Q3 and
+Q4 stay open.
 
 **Q1. How wrong is the frozen cutline?** — *"I intended the what-if to be as
 lightweight as possible. If it doesn't add render time, I want it to be more
@@ -401,10 +403,10 @@ reports "no move" below 1pp, since it carries ~0.5pp of noise.
 **Q4. On a phone, is this for the fan or the pro?** — **open.** No answer yet.
 Worth noting the two hold up rec 2 and rec 8 between them.
 
-**Q5. Glossary, or inline first-use expansion?** — on the to-do. The column
-guide shipped with rec 1 spells out MPO/FPO/DGPT/GMC/MVP Open/PDGA, because
-the header copy it surfaces leans on all six. The broader treatment — inline
-first-use expansion across the site and "how it works" — is still to do.
+**Q5. Glossary, or inline first-use expansion?** — both, implemented
+2026-12-08. The column guide shipped with rec 1 stays the one glossary
+(MPO/FPO/DGPT/GMC/MVP Open/PDGA); inline first-use expansion now covers the
+rest — see [What shipped, 2026-12-08](#what-shipped-2026-12-08).
 
 ---
 
@@ -458,5 +460,227 @@ checks: every probe surface reads out on tap, marks toggle, the tip stays in
 the viewport, row expansion works from the keyboard and reports its state, the
 rounding rule holds in both bands, and desktop hover is unchanged.
 
-**Still to do from this round:** recommendations 2–10, Q3, Q4, and the broader
-acronym treatment from Q5.
+**Still to do from this round:** recommendation 8, the social card from 6,
+Q3 and Q4.
+
+---
+
+## What shipped, 2026-12-08
+
+Offseason, measured against `origin/site` as of 2026-12-08 00:31Z: the MPO
+bundle has 559 rendered rows, 32 of them contenders (the Cup field, all at
+100%); FPO 195 and 20.
+
+**Recommendation 2 — find a player; contenders by default.**
+
+- A search box over the table, a real combobox (`role="combobox"`, listbox,
+  `aria-activedescendant`): type, arrow, Enter; Escape closes then clears.
+  Matches every word typed against the name, accent-folded ("jarvi" finds
+  Järvi), or a PDGA number by prefix; word-starts rank above buried matches,
+  then standings order. Each hit shows rank, PDGA number and Cup odds. It
+  searches the division on screen, and a miss says to try the other one.
+- Picking a player does what `#mpo-<pdga>` does — expand the row, centre it —
+  and focuses the row, which on a phone also puts the keyboard away.
+- The table opens on the contenders: `p_champ >= 0.1%` or in a live field,
+  as §6 proposed. A player found by search, or reached by permalink, joins
+  that view at their sorted place ("plus 1 you looked up") — a permalink to a
+  deep-field player would otherwise have found no row. "Show all N players"
+  sits under the table; "Contenders only" clears the looked-up rows.
+
+**Recommendation 3 — nothing is deleted on a phone.**
+
+- The forecast table no longer uses the tiers. Below 940px it sits in its own
+  scroll box, a viewport tall, with Player pinned (`position: sticky`) and
+  the rest swiping under it, so the starting-strokes sparkline and all four
+  bid columns are there at 375px. The box scrolls both ways because a
+  horizontal scroller cannot hand its sticky header to the page; this way the
+  header sticks inside it. The rank column scrolls away under the name.
+- An expanded row pins to the box's left edge and takes the box's width
+  (container query units), so a row opened mid-swipe shows its breakdown
+  rather than the far end of an empty, table-wide cell.
+- Found only by driving a touch browser: a swipe that *starts on a sparkline*
+  did not move the table — the probe's `touch-action: pan-y` swallowed it.
+  Inside the box the sparklines now take `pan-x pan-y`, the bargain the
+  event-odds chart already strikes: drag scrolls, tap reads out.
+- The column control is **Standard / Advanced**. "All columns" existed to
+  undo the tiers, and with nothing hidden it meant only "wider"; Advanced
+  keeps the full-viewport breakout on a desktop. A stale `all` reads as
+  Standard. Desktop at 1280px shows the same columns as before.
+- The 2027/EuroTour, event-odds and tour-planner tables still drop by tier;
+  moving them to the same box is the follow-up.
+
+**Recommendation 10 — light mode.** `.ledger-light` goes on `<html>`, chosen
+before first paint by an inline head script (stored choice, else
+`prefers-color-scheme`), so there is no dark flash; `js/theme.js` wires a
+Dark / Light control on both pages, persists to `localStorage`, and keeps
+following the system for anyone who never chose. `color-scheme` turns the
+native scrollbars and the search field over too. `tokens.css` is untouched.
+Every view was screenshotted in both themes; the one fix needed was the
+leverage grid's fill, which used `--pend` (a dark ochre text colour in
+newsprint, under a black figure) and now uses `--pend-solid`. The race and
+fork-line palettes already had newsprint variants. The "What's left" panels
+render nothing in the offseason, so they were reviewed from their CSS, not
+seen — worth a look in light mode at the first in-season refresh.
+
+**Q5 — acronyms.** The header spells out DGPT, MPO, FPO and PDGA on every
+tab; the table's footnote expands DGPT, names GMC and the MVP Open as the
+playoffs, and links to the column guide's names block (opening it) rather
+than repeating it. How it works expands DGPT, MPO, FPO and PDGA in its first
+paragraph, GMC, MVP Open and USDGC where they first appear, and points at the
+column guide for the full list.
+
+Verified with Playwright against the real bundle, desktop 1280 and a 390×844
+`hasTouch` phone, each in both themes — 141 checks: no console errors, no
+page-level horizontal scroll on any tab, Player and its header pinned after
+a real touch swipe (from a number cell and from a sparkline), header sticky in
+the box, a sparkline tap still reads out, keyboard search finds the last-placed
+MPO player (560th) and expands, centres and focuses his row, pointer search,
+FPO search by PDGA number, show all / contenders, Advanced, a cold permalink to
+a non-contender, and the theme choice surviving reloads ahead of first paint.
+
+**Recommendation 4 — the bundle is split.** `export.write_bundle` writes each
+division three ways: `<div>.core.json` (first paint), `<div>.detail.json`
+(cutlines plus every player's finish and starting-strokes distributions,
+keyed by PDGA number), and the unchanged whole `<div>.json`, which the
+Python readers (movers, feed) and any page still running the previous script
+keep using. The core also drops the event name and class repeated on every
+banked result — at 358 KB the biggest block in the file, which the review
+had not counted — into one `event_names` map the client folds back in.
+`tests/test_bundle_split.py` holds that core + detail merge back to the
+whole bundle exactly.
+
+First-paint bytes for MPO (raw / gzip, as Pages serves it):
+
+| bundle | whole `mpo.json` | `mpo.core.json` | `mpo.detail.json` |
+|---|---|---|---|
+| 2026-08-11, in season (from main's history) | 959 KB / 147 KB | **368 KB / 40 KB** | 447 KB / 102 KB |
+| 2026-12-08, season over | 1,091 KB / 48 KB | **422 KB / 37 KB** | 477 KB / 8 KB |
+
+FPO in season: 574 KB / 124 KB → 137 KB / 17 KB. The offseason gzip numbers
+flatter the whole bundle — with nothing left to simulate, the 25,000 cutlines
+are one repeated value — so the in-season row is the one that matters: first
+paint drops to ~27% of the transferred bytes and ~38% of the bytes to parse.
+
+The detail is fetched once per bundle, only when something needs it: a row
+expanded (the what-if replay), the "What's left" tab, or the sparkline
+columns — and those only when visible, so on a phone in Auto columns it is
+never fetched at all for the table. One finding the review did not have: the
+distributions *are* first-paint data on desktop, where the table draws a
+sparkline per row. Those cells paint empty and are drawn in place
+(`fillSparks`) when the detail lands a moment later, rather than re-rendering
+a table the reader may already be using.
+
+**Recommendation 5 — service worker, stale-while-revalidate.** `docs/sw.js`.
+Data is fetched exactly as the page asks, cache-buster included, so the
+ten-minute edge cache stays bypassed; the worker only keeps the last good
+copy of each file. The page races the network against that copy: if the
+network has not answered in 600 ms it paints the copy with "Showing 8:41 PM —
+reconnecting…", and swaps the fresh bundle in (open row and scroll kept) when
+it lands. A fast connection never sees the copy, so the banner does not flash
+on every load. With no connection at all the banner says "Offline", every
+tab that has been opened before still works, and the page revalidates on the
+`online` event. Code is network-first, not stale-while-revalidate: online the
+worker is a pass-through, so a deploy is never one visit late and a page can
+never be assembled from an old cached module and a new fetched one.
+
+**Recommendation 6 — app state in the URL** (the social card is still held).
+`#fpo/race`, `#mpo?sort=p_cut.asc`, `#mpo-75412?sort=p_cut.asc`; the
+original `#mpo-75412` permalink is unchanged. Tab and division changes push
+history, so Back and Forward walk them; sorting and opening a row replace it.
+
+Verified in Chromium (Playwright) at 1280×900 and on a 390×844 touch phone,
+against both the current bundle and the 2026-08-11 in-season one: 44 checks,
+including first paint fetching only the core, the detail fetching on row
+expand / "What's left" / "All columns" (and not otherwise on the phone), an
+in-season what-if moving on the lazily loaded cutlines, the URL round-trip
+through reload, Back and Forward, an offline reload painting the cached copy
+with the banner, a throttled network painting the copy first and swapping, a
+pre-split bundle (core and detail 404) working unchanged, a detail from a
+different refresh being refused for the whole bundle, no console errors, and
+no horizontal scroll at phone width on any season view.
+
+---
+
+## What shipped, 2026-12-09
+
+**Recommendation 7 — the scorecard.** A Scorecard tab, per division, built on
+`dgpt/evaluate.py`'s own functions and republished every refresh by
+`dgpt/scorecard.py` as `docs/data/scorecard.json`.
+
+- **Outcomes are recorded, not rebuilt.** Once a market is decided the
+  pipeline writes who it happened for to `predictions/outcomes.json` (tracked)
+  and never rewrites it — next season's bundle knows nothing about 2026, and
+  the snapshot history alone cannot say who won the Cup. Standings markets
+  resolve from the final bundle; the GMC and MVP Open fields are read back
+  from the history, where the pipeline pinned `p_gmc`/`p_mvp` to 0/1 the day
+  each signup list was final. The 2026 outcomes were recorded from the
+  published `site` bundle (no PDGA credentials needed).
+- **Only open forecasts are graded.** Through the deciding event's end date
+  for the standings markets, and strictly before the field was published for
+  the playoff fields. Grading the post-decision snapshots would have scored
+  the model on answers it had already been given.
+- **The yardstick is the table.** Skill is measured against "if the season
+  ended today" — 100% for everyone inside the cut on that day's standings —
+  because the base rate (spots ÷ players) is beaten by 76–97% in every
+  qualification market by anything with a
+  standings column in it. Base rate is still reported, in a note.
+- **Sample size is on the page.** The reliability curve pools 76 (MPO) / 70
+  (FPO) daily snapshots, so every bin shows forecasts *and* distinct players,
+  the 0% and 100% calls are counted separately ("said 0% 39,568 times, none
+  happened"), and the Cup-win market says outright that one winner a year is
+  one outcome.
+
+2026 headline (Brier skill vs "if the season ended today"; snapshots from
+2026-07-04, when recording began):
+
+| market | MPO | FPO |
+|---|---|---|
+| Powerball Cup field | 33% better | 46% better |
+| Automatic Cup bid | 41% better | 81% better |
+| GMC field | 57% better | 39% better |
+| MVP Open field | 31% better | 30% better |
+| Win the Cup | naive was perfect (Buhr, #1 seed, won) | 62% better |
+
+Worth a look from the model side (`notes/MODEL_IDEAS.md`): the curves are not
+flat. MPO Cup-field forecasts of 50–80% happened only 27–44% of the time
+(about 10 players per band), and FPO's 30–50% bubble calls landed 4–7% while
+everything above 60% landed ~100% — over-confident in the middle, under-
+confident at the top. Few players per band, so luck explains some of it; the
+page says so.
+
+**Recommendation 9 — live play.**
+
+- **Event odds is the default while an event is live** (a points event, or
+  an odds-only one the race payload marks live). Only as a default: a
+  permalink, a `view=` in the URL, or any tab click already decided, and only
+  the first full render may switch. Verified with the Cup's live flag forced
+  on in the bundle.
+- **Biggest single-hole swings**, as a panel on the Event odds tab with
+  *This event* / *Season* views. Computed per player on their *own* holes
+  played (`thru` in `data/live_odds.csv`), not off the chart's field-mean x,
+  so a swing is the move across exactly one of that player's holes; steps that
+  straddle two holes are skipped (~2% at the live cadence) rather than pinned
+  on one. The page says what a swing includes: everything that moved the odds
+  while they played it, the rest of the field included.
+- **Season leaderboard: the capture question, answered.** `live_odds.csv`
+  keeps only the newest two events, so a season board cannot be rebuilt from
+  it. `dgpt/swings.py` now keeps each event's top ten swings in
+  `data/hole_swings.csv` (tracked, ~10 rows per event and division),
+  recomputed while the event is still in the live history and kept once it is
+  pruned. 2026 was backfilled from the git history of `live_odds.csv`, which
+  starts at Worlds' final round (2026-08-29): Idlewild, GMC, MVP Open, the
+  USDGC, Throw Pink and the Cup are complete; the first half of the season was
+  never recorded and is not on the board.
+- **One feed artifact found and handled.** The 2026 Cup MPO feed listed
+  players only once they teed off, so its first hour priced the race among the
+  early wave alone (Mason Ford "fell" from 61% to 20% on hole 2 without
+  playing a shot as the top seeds appeared). Swings now start only once every
+  player first seen at thru ≤ 1 has appeared. The race chart itself still
+  draws that first hour as recorded.
+
+Verified in Playwright at 1280×900 and 390×844 with touch (40 checks): no
+console errors beyond the blocked analytics script, no page-level horizontal
+scroll on Forecast, Scorecard or Event odds, reliability and Brier readouts by
+hover and by tap, market and division switching, the swings panel in both
+views, the movers driver tags and their tips, and the live default with its
+three overrides (click, permalink, `?view=`).

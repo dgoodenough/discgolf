@@ -149,8 +149,8 @@ function cloudTableHtml(d) {
   return `<div class="pv-scroll"><table class="table-ledger detail-tbl pv-tbl"><thead><tr>
     <th class="num">#</th><th>Player</th><th class="num">Points</th>
     <th class="num" ${tipAttrs(`P(finish top 5)`)}>Top 5</th>
-    <th class="num" ${tipAttrs(`P(finish inside the automatic-bid cut)`)}>Top ${m.cut}</th>
-    <th class="num" ${tipAttrs(`P(finish inside the championship field size)`)}>Top ${m.field_size}</th>
+    <th class="num" ${tipAttrs(`P(top ${m.cut}: automatic bid)`)}>Top ${m.cut}</th>
+    <th class="num" ${tipAttrs(`P(top ${m.field_size}: inside the Cup field size)`)}>Top ${m.field_size}</th>
     <th class="num">Mean</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -245,13 +245,13 @@ function closingEvent(d) {
    right edge with no bars under it. */
 const CUT_BANDS = [
   { f: 0.999, key: "sure", label: "guaranteed", head: "Guaranteed", pct: "99.9th percentile",
-    blurb: "all but the very worst season for the bubble" },
+    blurb: "all but 1 season in 1,000" },
   { f: 0.9, key: "hi", label: "high", head: "High", pct: "90th percentile",
-    blurb: "a season where the line lands high" },
+    blurb: "a high season" },
   { f: 0.5, key: "mid", label: "median", head: "Median", pct: "median",
-    blurb: "where the line usually lands" },
+    blurb: "a typical season" },
   { f: 0.1, key: "lo", label: "low", head: "Low", pct: "10th percentile",
-    blurb: "a season where the line lands low" },
+    blurb: "a low season" },
 ];
 const cutBands = (q) => CUT_BANDS.map((b) => ({ ...b, pts: q(b.f) }));
 // by key, never by index: the display order above is a presentation choice and
@@ -328,7 +328,7 @@ function needShort(n) {
 }
 function needCell(n) {
   if (n.kind === "out") {
-    return `<td class="num dim" ${tipAttrs("Not in this field — this event cannot move their season")}>n/a</td>`;
+    return `<td class="num dim" ${tipAttrs("Not in this field: this event can't move their season")}>n/a</td>`;
   }
   if (n.kind === "never") return `<td class="num dim">—</td>`;
   if (n.kind === "clear" || n.kind === "any") return `<td class="num"><span class="pos">${needShort(n)}</span></td>`;
@@ -421,13 +421,12 @@ function needsTableHtml(d, q) {
   const bands = cutBands(q), evName = shortName(ev.name);
   const rows = contenders(d).filter((p) => p.points <= band(bands, "sure").pts);
   if (!rows.length) {
-    return `<p class="hint">Every contender still in play is already clear of the cutline however it lands.</p>`;
+    return `<p class="hint">Every contender is already clear of the cutline wherever it lands.</p>`;
   }
   const head = bands.map((b) =>
-    `<th class="num" ${tipAttrs(`The worst finish at ${evName} that still carries them past `
-      + `${Math.round(b.pts)} points — the cutline in ${b.blurb} (${b.pct} of the simulations). `
-      + `"clear" means they are already past it, "any" that even the back of the `
-      + `field would do it, "—" that a win would not.`)}>${b.head}`
+    `<th class="num" ${tipAttrs(`Worst finish at ${evName} that still gets them past `
+      + `${Math.round(b.pts)} points, the cutline in ${b.blurb} (${b.pct}). `
+      + `"clear" = already past it, "any" = any finish does it, "—" = a win isn't enough.`)}>${b.head}`
     + `<span class="need-pts">${Math.round(b.pts)}</span></th>`).join("");
   const body = rows.map((p) => {
     const gap = Math.round(band(bands, "mid").pts - p.points);
@@ -438,7 +437,7 @@ function needsTableHtml(d, q) {
   }).join("");
   return `<div class="pv-scroll"><table class="table-ledger detail-tbl pv-tbl need-tbl"><thead><tr>
     <th class="num">#</th><th>Player</th><th class="num">Points</th>
-    <th class="num" ${tipAttrs(`Points short of the median cutline. A + is points already clear of it.`)}>Short</th>
+    <th class="num" ${tipAttrs(`Points short of the median cutline; + = already clear of it`)}>Short</th>
     ${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -576,10 +575,10 @@ function h2hBodyHtml(d, pa, pb) {
     is top-heavy, so a podium from ${lastName(high)} costs ${lastName(low)} far more than a
     30th does.${settles}</p>
     <div class="pv-scroll pv-tall"><table class="table-ledger detail-tbl pv-tbl h2h-tbl"><thead><tr>
-      <th class="num" ${tipAttrs(`Every finishing place, plus the one outcome that is not a place: a DNF banks nothing at all, where even the back of the field pays ${fmtPts(priceHigh(size))}`)}>${lastName(high)} finishes</th>
-      <th class="num" ${tipAttrs(`Their season total after that finish, once the counting caps take their cut`)}>Ends on</th>
-      <th class="num" ${tipAttrs(`The worst finish that still puts ${low.name} ahead. "any" means last place would do it; "—" means a win would not.`)}>${lastName(low)} needs</th>
-      <th class="num" ${tipAttrs(`How far clear of ${lastName(high)} that is. They are in the same field and cannot share a place, so one ahead is as tight as it gets — and "behind is fine" means the caps have eaten ${lastName(high)}'s result. A DNF has no place to be ahead of.`)}>Margin</th>
+      <th class="num" ${tipAttrs(`Every finishing place, plus DNF: a DNF banks nothing, while even last place pays ${fmtPts(priceHigh(size))}`)}>${lastName(high)} finishes</th>
+      <th class="num" ${tipAttrs(`Their season total after that finish and the counting caps`)}>Ends on</th>
+      <th class="num" ${tipAttrs(`Worst finish that still puts ${low.name} ahead. "any" = last place would do it; "—" = a win isn't enough.`)}>${lastName(low)} needs</th>
+      <th class="num" ${tipAttrs(`Places clear of ${lastName(high)}. They can't share a place, so 1 ahead is as tight as it gets; "behind is fine" means the caps have eaten ${lastName(high)}'s result. No margin on a DNF.`)}>Margin</th>
     </tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -626,9 +625,9 @@ function doorsHtml(d) {
   }).join("");
   return `<div class="pv-scroll pv-tall"><table class="table-ledger detail-tbl pv-tbl"><thead><tr>
     <th class="num">#</th><th>Player</th><th class="num">Points</th><th>Route</th>
-    <th class="num" ${tipAttrs(`P(finish top ${m.cut} — automatic bid)`)}>Auto</th>
-    <th class="num" ${tipAttrs(`P(earns a spot on a top-${m.field_size - m.cut} MVP Open finish from outside the cut)`)}>MVP</th>
-    <th class="num" ${tipAttrs(`Share of their Cup odds that comes from the event-winner invite`)}>Invite</th>
+    <th class="num" ${tipAttrs(`P(top ${m.cut}: automatic bid)`)}>Auto</th>
+    <th class="num" ${tipAttrs(`P(MVP Bid: a top-${m.field_size - m.cut} MVP Open finish from outside the cut)`)}>MVP</th>
+    <th class="num" ${tipAttrs(`Part of their Cup odds that comes from a winner's invite`)}>Invite</th>
     <th class="num">Cup</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -739,7 +738,7 @@ function leverageHtml(d) {
 
 function levCell(c, i, p) {
   if (c.na) {
-    return `<td class="num lev-na" ${tipAttrs(`Not in this field — this event cannot move their season`)}>n/a</td>`;
+    return `<td class="num lev-na" ${tipAttrs(`Not in this field: this event can't move their season`)}>n/a</td>`;
   }
   const o = Math.pow(Math.min(1, c.lev / 0.65), 0.75);
   return `<td class="num lev" data-pdga="${p.pdga}" data-e="${i}">
@@ -787,8 +786,7 @@ function computeLeverage(d, div) {
 function renderPossible(d) {
   const m = d.meta, el = $("#view-possible");
   if (!d.events.length) {
-    el.innerHTML = `<p class="hint">The season is over — every event has been played,
-      so there is nothing left to simulate.</p>`;
+    el.innerHTML = `<p class="hint">The season is over: every event has been played.</p>`;
     return;
   }
   const evs = d.events.map((e) => shortName(e.name));
@@ -818,15 +816,15 @@ function renderPossible(d) {
       ${note ? `<p class="pv-note">${note}</p>` : ""}</div></section>`;
 
   el.innerHTML = `
-    <p class="pv-intro"><b>${d.events.length} event${d.events.length === 1 ? "" : "s"} left
-      to award points</b> — ${evs.join(", ")}. The Powerball Cup itself pays none.
-      These ${showLev ? "six" : "five"} panels read the same simulation the table does, sideways: not
-      "will this player get in" but how much of the season is still open, and where.</p>
+    <p class="pv-intro"><b>${d.events.length} points event${d.events.length === 1 ? "" : "s"} left</b>
+      — ${evs.join(", ")} (the Powerball Cup pays none). These ${showLev ? "six" : "five"} panels read
+      the forecast's simulation sideways: not "will this player get in?" but how much of the
+      season is still open, and where.</p>
 
     ${panel("cloud", "The possibility cloud", "one row per contender",
-      `The finishing-position sparkline from every contender's row, stacked. A hard
-       diagonal where the order is settled, smearing into a wide contested band at
-       the cut — that smear is the rest of the season.`,
+      `Every contender's finish-distribution sparkline, stacked. A sharp diagonal where
+       the order is settled smears into a wide band at the cut: that smear is the rest of
+       the season.`,
       `<div class="pv-tools"><div class="seg pv-seg" id="cloud-seg">
         <button data-mode="chart" class="${state.cloudMode === "chart" ? "active" : ""}">Cloud</button>
         <button data-mode="table" class="${state.cloudMode === "table" ? "active" : ""}">Numbers</button>
@@ -835,70 +833,64 @@ function renderPossible(d) {
         <i class="sw pc-over"></i>${m.max_hist_rank}th or worse · opacity scaled to each player's own peak
        </span></div>
        <div id="cloud-holder">${state.cloudMode === "table" ? cloudTableHtml(d) : cloudHtml(d)}</div>`,
-      `Rows are ordered by current points, columns are final standings position.
-       Tap or hover any cell for the exact odds.`)}
+      `Rows: current points order. Columns: final standings position. Tap or hover a
+       cell for exact odds.`)}
 
     ${panel("contested", "How contested each position is", "effective candidates",
-      `The same matrix read down its columns instead of across its rows: for each
-       final position, how many players could still plausibly land there.`,
+      `The same matrix read down its columns: for each final position, how many
+       players could plausibly land there.`,
       contestedHtml(d),
       `Position 1 has <b>${effOne ? effOne.toFixed(1) : "—"}</b> effective candidate${effOne && effOne >= 1.5 ? "s" : ""}${
         effOne && effOne < 1.5 ? " — the top seed is already decided" : ""}, while the last
        automatic bid at #${m.cut} is a <b>${effCut ? effCut.toFixed(0) : "—"}-way</b> scramble.
-       ${locked} of ${m.field_size} spots are effectively spoken for.`)}
+       ${locked} of ${m.field_size} spots are effectively locked.`)}
 
     ${panel("cutline", "The cutline, and how far away you are", "25,000 simulated seasons",
-      `Points only ever go up, so a player's total today is a hard floor and the
-       distance to the cutline is a real, closeable number${closer
-         ? ` — and one with a price on it: a finishing place at ${shortName(closer.name)}` : ""}.`,
+      `Points only go up, so today's total is a floor and the gap to the cutline is
+       real${closer ? `, priced here as a finishing place at ${shortName(closer.name)}` : ""}.`,
       cutlineHtml(d, clq) + needsTableHtml(d, clq),
       `The ${ordinal(m.cut)} spot lands between <b>${Math.round(clq(0.1))}</b> and
-       <b>${Math.round(clq(0.9))}</b> points in 80% of seasons — the two dashed marks.
+       <b>${Math.round(clq(0.9))}</b> points in 80% of seasons (the dashed marks).
        ${behind.length ? `${behind.length} contender${behind.length === 1 ? " is" : "s are"} still
-       short of the median.` : ""} Ticks are coloured by auto-bid odds; tap or hover one for its gap.
-       ${closer ? `Those are the line in a kind season and in a cruel one, and the table prices
-       them, the median, and a fourth line with no mark on the chart — <b>guaranteed</b>, the
-       cutline at its 99.9th percentile, past the last bar — as a finish at
-       ${shortName(closer.name)}: the worst place that still clears it once the counting caps
-       have taken their cut. It holds the rest of the season where it stands${d.events.length > 1
-         ? `, so with ${d.events.length} events left those places are a ceiling — anything banked
-       elsewhere lowers the bar` : ""}.` : ""}`)}
+       short of the median.` : ""} Ticks are coloured by automatic-bid odds; tap or hover one for its gap.
+       ${closer ? `The table prices the low, median and high lines, plus <b>guaranteed</b> (the
+       99.9th percentile, off the chart), as the worst finish at ${shortName(closer.name)} that
+       clears each after the counting caps. It holds the rest of the season fixed${d.events.length > 1
+         ? `, so with ${d.events.length} events left these are ceilings: anything banked elsewhere
+       lowers the bar` : ""}.` : ""}`)}
 
     ${panel("h2h", "Head to head", "two players, one field",
-      `The cutline is one opponent; the player one row up is the other. What it takes to pass
-       someone depends on what they do that weekend — and on the counting caps, which can make
-       the identical finish worth ${closer ? fmtPts(closer.curve[0]) : "250"} points to one of
-       them and a tenth of that to the other.`,
+      `The cutline is one opponent; the player one row up is the other. Passing them depends
+       on what they do that weekend, and on the counting caps, which can make the same finish
+       worth ${closer ? fmtPts(closer.curve[0]) : "250"} points to one player and a tenth of that
+       to the other.`,
       h2hHtml(d),
       `Exact arithmetic on the ${closer ? shortName(closer.name) : "closing event"} points curve,
-       not a simulation: it says what has to happen, not how likely it is. Both players are in
-       the same field and cannot share a place, so "1 ahead" is as tight as a margin gets.
-       Every place is listed rather than a sample of them, down to the back of the
-       ${closer ? `${Math.round(closer.field_size)}-player field plus ${FIELD_SLACK}` : "field"},
-       because entries move right up to the first tee — and then a <b>DNF</b> row under them,
-       which is the real floor: every finishing place pays something, not finishing pays
-       nothing. The list of players is everyone whose standing is still live, ordered by
+       not a simulation: what has to happen, not how likely it is. Every place is listed, down
+       to the back of the
+       ${closer ? `${Math.round(closer.field_size)}-player field plus ${FIELD_SLACK}` : "field"}
+       (entries move until the first tee), then a <b>DNF</b> row: the real floor, since every
+       finishing place pays something. The player lists hold everyone still in contention, by
        points.`)}
 
     ${panel("doors", "The ways in", "three routes, one number",
-      `The Cup number is a sum over three unrelated routes — finish inside the
-       standings cut, finish top ${m.field_size - m.cut} at the MVP Open from outside it, or win a points
-       event and take the special invite. Players already inside the cut are left out;
-       the routes only differ for the ones still fighting.`,
+      `Cup odds add up three routes: automatic bid, MVP Bid (top ${m.field_size - m.cut} at the
+       MVP Open from outside the cut) and winner's invite. Players already safely inside the
+       cut are left out.`,
       doorsHtml(d),
       `${sideDoor ? `<b>${sideDoor}</b> player${sideDoor === 1 ? " is" : "s are"} likelier to reach the
-       Cup through the MVP Open than through the standings — for them the season is one
-       weekend, not four events. ` : ""}${playoffNote(m)}`)}
+       Cup through the MVP Open than through the standings: for them the season is one
+       weekend. ` : ""}${playoffNote(m)}`)}
 
     ${!showLev ? "" : panel("leverage", "Where the season actually gets decided", "auto-bid swing per event",
-      `Per contender, per remaining event: the swing in automatic-bid odds between a
-       90th-percentile week there and a 10th-percentile one. This is what makes the
-       2026 counting caps visible — best ${m.count_dgpt} DGPT, best ${m.majors_counted} majors, both playoffs — because
-       the same event is worth wildly different amounts to players sitting one row apart.`,
+      `For each contender and remaining event: the swing in automatic-bid odds between a
+       good week there (90th percentile) and a bad one (10th). It shows the counting caps at
+       work — best ${m.count_dgpt} DGPT, best ${m.majors_counted} majors, both playoffs — since the same
+       event can be worth very different amounts to players one row apart.`,
       leverageHtml(d),
-      `Tap or hover a cell for the two conditional odds and what a win there is actually worth
-       after the caps. Runs the row expander's own cutline replay held fixed at one
-       result, so figures carry about a point of Monte Carlo noise.
+      `Tap or hover a cell for both odds and what a win there is worth after the caps. Uses
+       the row what-if's cutline replay with one result fixed, so figures carry about a point
+       of noise.
        <span id="lev-status" class="lev-status"></span>`)}`;
 
   wireCloudTips(el);

@@ -140,6 +140,10 @@ def _items(data: dict, names: dict[int, str]) -> list[dict]:
                         f"{WINDOW_LABEL[window]}. "
                         f"Now {_ordinal(m['rank_to'])} in the {div.upper()} standings."]
                 body += _why(m, names)
+                # the panel's one-word driver tag, worded as the inference it
+                # is (dgpt/movers.py `driver`); absent from older movers.json
+                if m.get("driver"):
+                    body.append(f"Likely driver (inferred): {m['driver']}.")
                 items.append({
                     "guid": f"{div}-{m['pdga']}-{window}-{latest.isoformat()}",
                     "title": (f"{div.upper()} · {m['name']}: Cup odds {move} "

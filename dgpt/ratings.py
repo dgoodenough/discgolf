@@ -19,6 +19,8 @@ snapshot keeps serving and the fetch is skipped with a note.
 """
 from __future__ import annotations
 
+import csv
+import datetime as dt
 import hashlib
 import json
 import time
@@ -31,6 +33,21 @@ TTL_SECONDS = 6 * 3600   # ratings move ~monthly; check a few times a day
 MIN_PLAYERS = 50         # fewer than this in a division = partial response, keep old
 
 _memo: dict | None = None  # one load/fetch decision per process
+
+# Dated ratings archive (notes/MODEL_IDEAS.md item 2: the offseason drift fit
+# had only RATINGS_FILE's single current snapshot to work from). Append-only and
+# change-encoded: a row is written only when a player's rating differs from the
+# last one archived for them, so ~one PDGA monthly update adds a few thousand
+# rows and a quiet day adds none. Cross-run state, read back every run to know
+# what changed, and unrecoverable once overwritten — so it is TRACKED.
+ARCHIVE_FILE = config.DATA_DIR / "ratings_archive.csv"
+ARCHIVE_FIELDS = ["date", "division", "pdga_number", "rating"]
+# Who enters the archive: anyone at or above the floor (generous — the touring
+# fields sit 50-100 points higher — so the fit is not selected on the standings
+# table), and from then on every change for them, BELOW the floor included, so
+# a decline is never truncated out of the record. Keeps the file to ~11k rows
+# at seed instead of ~19k.
+ARCHIVE_FLOOR = {"MPO": 930, "FPO": 850}
 
 
 def _extract(rec: dict) -> tuple[int, int] | None:
@@ -111,3 +128,41 @@ def signature_component() -> str:
     data = refresh_if_stale()
     payload = json.dumps({k: data[k] for k in ("MPO", "FPO") if k in data}, sort_keys=True)
     return hashlib.md5(payload.encode()).hexdigest()
+
+
+def _last_archived() -> dict[tuple[str, int], int]:
+    last: dict[tuple[str, int], int] = {}
+    if ARCHIVE_FILE.exists():
+        with open(ARCHIVE_FILE, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                last[(r["division"], int(r["pdga_number"]))] = int(r["rating"])
+    return last
+
+
+def archive(today: str | None = None) -> str:
+    """Append today's rating CHANGES to the dated archive; returns a log line.
+
+    Additive capture: the caller treats any failure as non-fatal.
+    """
+    data = refresh_if_stale()
+    today = today or dt.date.today().isoformat()
+    last = _last_archived()
+    rows = []
+    for division in ("MPO", "FPO"):
+        floor = ARCHIVE_FLOOR[division]
+        for pdga_s, rating in sorted((data.get(division) or {}).items(), key=lambda kv: int(kv[0])):
+            pdga, rating = int(pdga_s), int(rating)
+            prev = last.get((division, pdga))
+            if prev == rating or (prev is None and rating < floor):
+                continue
+            rows.append({"date": today, "division": division, "pdga_number": pdga, "rating": rating})
+    if not rows:
+        return "ratings archive: no changes"
+    new_file = not ARCHIVE_FILE.exists()
+    ARCHIVE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(ARCHIVE_FILE, "a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=ARCHIVE_FIELDS, lineterminator="\n")
+        if new_file:
+            w.writeheader()
+        w.writerows(rows)
+    return f"ratings archive: {len(rows)} rating changes appended ({today})"

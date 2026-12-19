@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -14,7 +15,8 @@ from typing import Any
 from . import config
 
 BASE = "https://api.pdga.com"
-UA = "dgpt-forecast/1.0 (github.com/dgoodenough/discgolf)"
+UA = config.USER_AGENT
+PAGE = 200   # the API's maximum page size
 SESSION_CACHE = config.CACHE_DIR / "pdga_session.json"
 
 
@@ -71,37 +73,31 @@ class PDGAClient:
                 raise
         raise RuntimeError("unreachable")
 
-    def events(self, *, tier: str, start_date: str, end_date: str, **extra: Any) -> list[dict]:
-        """All events for a tier within a date range (paginates past 200)."""
+    def _paged(self, path: str, key: str, *, pause: float = 0.0, **params: Any) -> list[dict]:
+        """Every record of a listing, PAGE at a time until a short page.
+
+        `pause` sleeps after each page, for long sweeps (tourscan/amplan).
+        """
         out: list[dict] = []
         offset = 0
         while True:
-            data = self._get(
-                "event", tier=tier, start_date=start_date, end_date=end_date,
-                limit=200, offset=offset, **extra,
-            )
-            batch = data.get("events") or []
+            batch = self._get(path, **params, limit=PAGE, offset=offset).get(key) or []
             out.extend(batch)
-            if len(batch) < 200:
+            if pause:
+                time.sleep(pause)
+            if len(batch) < PAGE:
                 return out
-            offset += 200
+            offset += PAGE
 
-    def player(self, pdga_number: int) -> dict | None:
-        data = self._get("players", pdga_number=pdga_number)
-        players = data.get("players") or []
-        return players[0] if players else None
+    def events(self, *, start_date: str, end_date: str, tier: str | None = None,
+               pause: float = 0.0, **extra: Any) -> list[dict]:
+        """All events (of one tier, or every tier) within a date range."""
+        if tier is not None:
+            extra = {"tier": tier, **extra}
+        return self._paged("event", "events", pause=pause,
+                           **extra, start_date=start_date, end_date=end_date)
 
     def player_statistics(self, *, year: int, division_code: str) -> list[dict]:
         """Season stats (incl. current rating) for every player in a division."""
-        out: list[dict] = []
-        offset = 0
-        while True:
-            data = self._get(
-                "player-statistics", year=year, division_code=division_code,
-                limit=200, offset=offset,
-            )
-            batch = data.get("players") or []
-            out.extend(batch)
-            if len(batch) < 200:
-                return out
-            offset += 200
+        return self._paged("player-statistics", "players",
+                           year=year, division_code=division_code)

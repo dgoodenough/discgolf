@@ -7,6 +7,22 @@ actual outcomes, which are derivable from the final standings.
 Cadence: at most one snapshot per calendar day, and only when the predictions
 differ from the last snapshot — the sim is deterministic given its inputs, so
 midweek days with no new results add nothing.
+
+Correctable (notes/HARDENING.md item 8). The day's first write still wins on an
+ordinary run, but:
+
+- `python -m dgpt.refresh --resnapshot` replaces today's block instead of
+  skipping, so correcting a bad day is a dispatch, not a hand-edit of this
+  file's output;
+- refresh passes the day's publish-gate violations (invariants' ingest checks
+  plus dgpt.banked) and a division with any skips the snapshot and says so
+  loudly: a missing day is far cheaper than a wrong one;
+- each row carries `checks`: "ok" (the gate ran clean), "unchecked" (the
+  checks themselves could not run) or blank (recorded before the gate
+  existed). `dgpt.evaluate` reads it, plus the hand-kept FLAGGED_CSV list of
+  known-bad days, to mark or exclude suspect snapshots.
+
+Last-write-wins per day is deliberately NOT done here; that is the owner's call.
 """
 from __future__ import annotations
 
@@ -21,14 +37,20 @@ FIELDS = [
     "snapshot_date", "taken_at", "events_completed", "division",
     "pdga_number", "name", "rating", "cur_rank", "cur_points",
     "p_champ", "p_cut", "p_gmc", "p_mvp", "p_mvp_qual", "p_first", "p_cup_win",
-    "mean_pts", "mean_rank", "registered", "signed",
+    "mean_pts", "mean_rank", "registered", "signed", "checks",
 ]
+# Hand-kept list of snapshot days known to be wrong that the gate could not
+# catch (it postdates them, or the bug was not one a check could see):
+# snapshot_date, division, reason. dgpt.evaluate marks / excludes them.
+FLAGGED_CSV = "flagged_snapshots.csv"
+CHECKS_OK, CHECKS_UNCHECKED = "ok", "unchecked"
 # columns whose change makes a snapshot "new" (exclude timestamps/names)
 _PRED_KEYS = ["pdga_number", "cur_points", "p_champ", "p_cut", "p_gmc",
               "p_mvp", "p_mvp_qual", "p_first", "mean_pts", "mean_rank"]
 
 
-def _rows(res, division: str, n_completed: int, date: str, taken: str) -> list[dict]:
+def _rows(res, division: str, n_completed: int, date: str, taken: str,
+          checks: str = CHECKS_OK) -> list[dict]:
     rows = []
     # remaining events each player is registered for (att prob pinned to 1),
     # so later snapshots can explain odds moves via registration changes
@@ -71,6 +93,7 @@ def _rows(res, division: str, n_completed: int, date: str, taken: str) -> list[d
             "mean_rank": round(float(res.mean_rank[i]), 1),
             "registered": registered,
             "signed": signed,
+            "checks": checks,
         })
     rows.sort(key=lambda r: r["pdga_number"])
     return rows
@@ -83,33 +106,54 @@ def _content_hash(rows: list[dict]) -> str:
     return h.hexdigest()
 
 
-def record(res, division: str) -> str:
-    """Append a snapshot for this division if today's predictions are new."""
+def record(res, division: str, *, violations: list[str] | None = (),
+           replace_today: bool = False) -> str:
+    """Append a snapshot for this division if today's predictions are new.
+
+    `violations` are this division's publish-gate keys: any at all skips the
+    snapshot (and the existing history is left untouched); None means the
+    checks could not run, which records the rows marked "unchecked".
+    `replace_today` drops today's block, if any, and writes this one in its
+    place regardless of whether it changed.
+    """
+    if violations:
+        msg = (f"{division}: SNAPSHOT SKIPPED — {len(violations)} publish-gate violation(s) "
+               f"({', '.join(sorted(violations)[:3])}{', ...' if len(violations) > 3 else ''}); "
+               "no day of record is better than a known-bad one")
+        print(f"::warning::{msg}")
+        return msg
+    checks = CHECKS_UNCHECKED if violations is None else CHECKS_OK
+
     SNAP_DIR.mkdir(exist_ok=True)
     path = SNAP_DIR / f"history_{division.lower()}.csv"
     today = dt.date.today().isoformat()
     n_completed = sum(1 for r in schedule.load() if r["completed"] and r[division.lower()])
-    rows = _rows(res, division, n_completed, today, dt.datetime.now().isoformat(timespec="seconds"))
+    rows = _rows(res, division, n_completed, today,
+                 dt.datetime.now().isoformat(timespec="seconds"), checks)
     cur_hash = _content_hash(rows)
 
+    existing: list[dict] = []
     if path.exists():
         with open(path, newline="", encoding="utf-8") as f:
             reader = csv.DictReader(f)
             old_fields = reader.fieldnames or []
             existing = list(reader)
         if old_fields != FIELDS:  # schema grew: rewrite history with new columns blank
-            with open(path, "w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=FIELDS)
-                w.writeheader()
-                for r in existing:
-                    w.writerow({k: r.get(k, "") for k in FIELDS})
-        if existing:
-            last_date = existing[-1]["snapshot_date"]
-            if last_date == today:
-                return f"{division}: snapshot already taken today"
-            last_block = [r for r in existing if r["snapshot_date"] == last_date]
-            if _content_hash(last_block) == cur_hash:
-                return f"{division}: predictions unchanged — skipped"
+            _write(path, existing)
+
+    if existing and existing[-1]["snapshot_date"] == today:
+        if not replace_today:
+            return f"{division}: snapshot already taken today"
+        kept = [r for r in existing if r["snapshot_date"] != today]
+        replaced = len(existing) - len(kept)
+        _write(path, kept + rows)
+        return (f"{division}: REPLACED today's snapshot ({today}, {replaced} rows -> "
+                f"{len(rows)} players, {n_completed} events in, checks={checks})")
+    if existing and not replace_today:
+        last_date = existing[-1]["snapshot_date"]
+        last_block = [r for r in existing if r["snapshot_date"] == last_date]
+        if _content_hash(last_block) == cur_hash:
+            return f"{division}: predictions unchanged — skipped"
 
     write_header = not path.exists()
     with open(path, "a", newline="", encoding="utf-8") as f:
@@ -117,4 +161,16 @@ def record(res, division: str) -> str:
         if write_header:
             w.writeheader()
         w.writerows(rows)
-    return f"{division}: recorded snapshot ({today}, {len(rows)} players, {n_completed} events in)"
+    return (f"{division}: recorded snapshot ({today}, {len(rows)} players, "
+            f"{n_completed} events in, checks={checks})")
+
+
+def _write(path, rows: list[dict]) -> None:
+    """Rewrite the whole history file (schema growth, or a replaced day)."""
+    tmp = path.with_suffix(".csv.tmp")
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: r.get(k, "") for k in FIELDS})
+    tmp.replace(path)

@@ -131,7 +131,30 @@ def registered_field(tournament_id: int, division: str) -> set[int] | None:
 PHASE_KEY_BY_TID = {config.TID_GMC: "gmc", config.TID_MVP: "mvp"}
 
 
-def _waves_all_open(tid: int, now: dt.datetime | None = None) -> bool:
+def _completed_tids() -> set[int]:
+    """Tournament ids the committed schedule marks banked ({} if unreadable).
+
+    Unreadable reads as "nothing completed", which holds a result-gated phase
+    shut: the conservative direction, since an open phase is what lets a
+    staged roster read as final.
+    """
+    try:
+        from . import schedule  # local: schedule imports the PDGA client
+        return {r["tournament_id"] for r in schedule.load() if r["completed"]}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _phase_open(ph: dict, now: dt.datetime, completed: set[int]) -> bool:
+    """A dated phase opens on its date; a result-gated one ("after_event")
+    opens only once that event is banked, whatever the calendar says."""
+    if "after_event" in ph:
+        return ph["after_event"] in completed
+    return dt.datetime.fromisoformat(ph["opens"].replace("Z", "+00:00")) <= now
+
+
+def _waves_all_open(tid: int, now: dt.datetime | None = None,
+                    completed: set[int] | None = None) -> bool:
     """Has every registration window for this event opened yet?
 
     A staged PDGA Live roster is normally the final field — but the DGPT
@@ -155,16 +178,18 @@ def _waves_all_open(tid: int, now: dt.datetime | None = None) -> bool:
     The MVP Open cannot close the same way, because its last spots are won at
     GMC rather than invited (config.REG_PHASES carries that as a phase of its
     own). Holding it open is not the general case leaking back in — it is the
-    one event whose field genuinely is not knowable yet.
+    one event whose field genuinely is not knowable yet. That phase is gated on
+    GMC's schedule row being `completed`, not on a date (`completed` overrides
+    the schedule read, for tests).
     """
     key = PHASE_KEY_BY_TID.get(tid)
     if key is None:
         return True
     now = now or dt.datetime.now(dt.timezone.utc)
-    return all(
-        dt.datetime.fromisoformat(ph["opens"].replace("Z", "+00:00")) <= now
-        for ph in config.REG_PHASES[key]
-    )
+    phases = config.REG_PHASES[key]
+    if completed is None and any("after_event" in ph for ph in phases):
+        completed = _completed_tids()
+    return all(_phase_open(ph, now, completed or set()) for ph in phases)
 
 
 class Signups(NamedTuple):

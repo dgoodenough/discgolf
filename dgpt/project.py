@@ -262,6 +262,13 @@ class _Drawer:
         self.rtg = ratings
         self.rng = rng
         self.rpps = simulate.RATING_PTS_PER_STROKE[division]
+        self.division = division
+        # Experimental levers, both None unless switched on (see
+        # simulate.SD_BY_RATING and season2027.RATING_DRIFT). While both are
+        # None every draw takes the original code path, untouched.
+        self.sd_on = simulate.SD_BY_RATING is not None
+        self.rtg_t: dict[int, np.ndarray] | None = None   # ei -> (c, n) drifted ratings
+        self.rtg_cup: np.ndarray | None = None             # (c, n) at the Cup
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
         self.outside = outside or {}
@@ -314,6 +321,8 @@ class _Drawer:
         that varies — the whole course at an open event, your compatriots at a
         national championship.
         """
+        if self.sd_on or self.rtg_t is not None:
+            return self._scores_experimental(ev, plays, c, n, out)
         rnds = ev.rounds
         sd = simulate.ROUND_SD * np.sqrt(rnds)
         if ev.cls == "et_nat" and self.groups:
@@ -339,6 +348,50 @@ class _Drawer:
         if out is not None:
             mu_o = -(rtg_o[None, :] - avg[:, None]) / self.rpps * rnds
             ext = np.where(plays_o, mu_o + self.rng.normal(0.0, sd, (c, rtg_o.size)), np.inf)
+        return scores, ext
+
+    def _scores_experimental(self, ev: season2027.Event, plays: np.ndarray, c: int, n: int,
+                             out: tuple[np.ndarray, np.ndarray] | None
+                             ) -> tuple[np.ndarray, np.ndarray | None]:
+        """_scores with per-sim ratings (drift) and/or per-player SD.
+
+        Same model and the same random draws in the same order as _scores;
+        only the ratings (a (c, n) path instead of one vector) and the SD (a
+        function of rating instead of one constant) differ. The outside field
+        keeps today's ratings: it is an unnamed pool whose average OU leaves
+        roughly where it is.
+        """
+        rnds = ev.rounds
+        ei = self.evs.index(ev)
+        R = self.rtg_t[ei] if self.rtg_t is not None else np.broadcast_to(self.rtg, (c, n))
+
+        def sd_of(r):
+            psd = simulate.player_sd(self.division, r)
+            return (simulate.ROUND_SD if psd is None else psd) * np.sqrt(rnds)
+
+        if ev.cls == "et_nat" and self.groups:
+            mu = np.zeros((c, n))
+            for ix in self.groups:
+                sub = R[:, ix]
+                mu[:, ix] = -(sub - sub.mean(axis=1, keepdims=True)) / self.rpps * rnds
+            scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * sd_of(R)
+            return np.where(plays, scores, np.inf), None
+
+        if out is None:
+            fsum, fcnt = (plays * R).sum(axis=1), plays.sum(axis=1)
+        else:
+            rtg_o, prob_o = out
+            plays_o = self.rng.random((c, rtg_o.size)) < prob_o
+            fsum = (plays * R).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
+            fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
+        avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
+        mu = -(R - avg[:, None]) / self.rpps * rnds
+        scores = np.where(plays, mu + self.rng.normal(0.0, 1.0, (c, n)) * sd_of(R), np.inf)
+        ext = None
+        if out is not None:
+            mu_o = -(rtg_o[None, :] - avg[:, None]) / self.rpps * rnds
+            ext = np.where(plays_o, mu_o + self.rng.normal(0.0, 1.0, (c, rtg_o.size)) * sd_of(rtg_o),
+                           np.inf)
         return scores, ext
 
     def _place_by_country(self, scores: np.ndarray, plays: np.ndarray, n: int) -> np.ndarray:
@@ -396,6 +449,39 @@ def _pool_of(spec: season2027.TourSpec, ev: season2027.Event) -> str | None:
     return None
 
 
+# ------------------------------------------------------------ rating drift
+
+def _drift_plan(division: str, evs: list[season2027.Event], all_evs: list[season2027.Event],
+                seed: int | None):
+    """(params, per-event years, Cup years, rng) when season2027.RATING_DRIFT
+    is on, else None. The drift draws come from their own generator, so the
+    season's own stream is the same draw for draw with the lever on or off."""
+    fit = season2027.RATING_DRIFT
+    if fit is None:
+        return None
+    asof = dt.date.fromisoformat(fit["asof"])
+
+    def years(e: season2027.Event) -> float:
+        return max((dt.date.fromisoformat(e.start_date) - asof).days / 365.25, 0.0)
+
+    ev_years = [years(e) for e in evs]
+    cups = [e for e in all_evs if e.cls == "championship"]
+    cup_years = years(cups[0]) if cups else max(ev_years, default=0.0)
+    rng = np.random.default_rng([2027 if seed is None else seed, 0xD21F7])
+    return fit[division], ev_years, cup_years, rng
+
+
+def _drift_chunk(drawer: "_Drawer", rtg: np.ndarray, c: int, params: dict,
+                 ev_years: list[float], cup_years: float, rng: np.random.Generator) -> None:
+    """Draw this chunk's rating paths and hand the drawer the ratings each
+    event (and the Cup) is played on."""
+    from . import ratingdrift
+    times = sorted(set(ev_years) | {cup_years})
+    paths = dict(zip(times, ratingdrift.sample_paths(rtg, times, params, c, rng)))
+    drawer.rtg_t = {ei: paths[t] for ei, t in enumerate(ev_years)}
+    drawer.rtg_cup = paths[cup_years]
+
+
 # ---------------------------------------------------------------- the run
 
 def run(spec: season2027.TourSpec, division: str, table: list[dict],
@@ -447,11 +533,15 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         (post.fill1, post.cut2 + post.perf2),
     ) if post else None
 
+    drift = _drift_plan(division, evs, all_evs, seed)
+
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
         rows_ix = np.arange(c)[:, None]
         first = done == 0
+        if drift is not None:
+            _drift_chunk(drawer, rtg, c, *drift)
         _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit)
         done += c
 
@@ -603,8 +693,18 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     rtg = drawer.rtg
     fcnt = champ.sum(axis=1)
     favg = np.where(fcnt > 0, (champ * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
-    mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * season2027.CUP_ROUNDS
-    total = mu + rng.normal(0.0, simulate.ROUND_SD * np.sqrt(season2027.CUP_ROUNDS), (c, n))
+    if drawer.sd_on or drawer.rtg_cup is not None:
+        # experimental levers (see _Drawer): ratings at the Cup's date and/or
+        # rating-dependent SD; same draw count and order as the line below
+        R = drawer.rtg_cup if drawer.rtg_cup is not None else np.broadcast_to(rtg, (c, n))
+        favg = np.where(fcnt > 0, (champ * R).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
+        mu = -(R - favg[:, None]) / drawer.rpps * season2027.CUP_ROUNDS
+        psd = simulate.player_sd(drawer.division, R)
+        sd = (simulate.ROUND_SD if psd is None else psd) * np.sqrt(season2027.CUP_ROUNDS)
+        total = mu + rng.normal(0.0, 1.0, (c, n)) * sd
+    else:
+        mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * season2027.CUP_ROUNDS
+        total = mu + rng.normal(0.0, simulate.ROUND_SD * np.sqrt(season2027.CUP_ROUNDS), (c, n))
     total = total + np.array(post.stroke_values, dtype=float)[seed]
     total = np.where(champ, total, np.inf)
     acc.cup_win += np.bincount(total.argmin(axis=1)[fcnt > 0], minlength=n)
@@ -712,6 +812,17 @@ def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
 
 # ------------------------------------------------------------------ export
 
+def _experimental_notes() -> list[str]:
+    """Notes for the experimental levers, only when switched on, so the page
+    says what the code did. Empty (the published bundle) by default."""
+    out = []
+    if season2027.RATING_DRIFT is not None:
+        out.append(season2027.DRIFT_NOTE)
+    if simulate.SD_BY_RATING is not None:
+        out.append("Round-to-round spread depends on rating: the higher a player's "
+                   "rating, the more consistent their scores, as fitted on 2026's rounds.")
+    return out
+
 def export(res: ProjResult) -> None:
     """Write the bundle the experimental tabs read."""
     spec = res.spec
@@ -769,7 +880,7 @@ def export(res: ProjResult) -> None:
         "max_hist_rank": res.hist_depth,
         "roster_size": len(res.names),
         "shown": len(keep),
-        "notes": list(spec.notes),
+        "notes": list(spec.notes) + _experimental_notes(),
         "pools": [{"name": p.name, "keep": p.keep, "label": p.label,
                    "classes": list(p.classes), "cats": list(p.cats)}
                   for p in spec.pools],

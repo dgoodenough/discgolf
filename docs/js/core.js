@@ -19,12 +19,59 @@ const state = { div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", 
                 // the drop-in what-if's sliders, per division: the two have
                 // different rating ranges, so one shared setting would land a
                 // 1030 MPO reader at the top of the FPO field
-                whatif: {} };
+                whatif: {},
+                // per division, set while the page shows a cached bundle and
+                // the fresh one is still on its way: { fresh, offline }
+                stale: {} };
 
-// player permalinks: #mpo-75412 opens that division with the player expanded
+/* ---------- app state in the URL ----------
+
+   The hash addresses the page: division, view, the table's sort, and the
+   open player row.
+
+     #mpo-75412                 MPO table, that player's row open (the original
+                                permalink, unchanged)
+     #fpo                       FPO table
+     #fpo/race                  FPO, Event odds tab
+     #mpo?sort=p_cut.asc        MPO table sorted by Auto Bid, ascending
+     #mpo-75412?sort=p_cut.asc  both
+
+   The default state (MPO, forecast, Cup descending, no row) is no hash at all.
+   A view name is carried as an opaque string here — this module does not know
+   what views exist — and `app.js` drops one it does not recognise. Same for a
+   sort key: the table falls back to its first column for one it lacks. */
+const DEFAULT_SORT = { key: "p_champ", dir: "desc" };
+
+function readHash(hash = location.hash) {
+  const m = hash.match(/^#(mpo|fpo)(?:-(\d+))?(?:\/([a-z]+))?(?:\?(.*))?$/);
+  if (!m) return null;
+  const q = new URLSearchParams(m[4] || "");
+  const s = (q.get("sort") || "").match(/^(\w+)\.(asc|desc)$/);
+  return { div: m[1], pdga: m[2] ? +m[2] : null, view: m[2] ? "forecast" : m[3] || "forecast",
+           sort: s ? { key: s[1], dir: s[2] } : { ...DEFAULT_SORT } };
+}
+
+function hashFor(pdga = null) {
+  const view = pdga ? "forecast" : state.view;
+  const sorted = view === "forecast"
+    && (state.sort.key !== DEFAULT_SORT.key || state.sort.dir !== DEFAULT_SORT.dir);
+  if (state.div === "mpo" && view === "forecast" && !pdga && !sorted) return "";
+  return `#${state.div}${pdga ? `-${pdga}` : ""}${view !== "forecast" ? `/${view}` : ""}`
+    + (sorted ? `?sort=${state.sort.key}.${state.sort.dir}` : "");
+}
+
+/* Mirror `state` into the URL. A tab or division change is a step a reader
+   expects Back to undo, so it pushes; a sort or a row opening refines the
+   page they are on, so it replaces rather than filling the history. */
+function writeHash({ pdga = null, push = false } = {}) {
+  const url = location.pathname + location.search + hashFor(pdga);
+  if (url === location.pathname + location.search + location.hash) return;
+  history[push ? "pushState" : "replaceState"](null, "", url);
+}
+
 {
-  const m = location.hash.match(/^#(mpo|fpo)-(\d+)$/);
-  if (m) { state.div = m[1]; state.permalink = +m[2]; }
+  const h = readHash();
+  if (h) { state.div = h.div; state.view = h.view; state.sort = h.sort; state.permalink = h.pdga; }
 }
 
 const $ = (sel) => document.querySelector(sel);
@@ -69,22 +116,188 @@ const fmtPctExact = (x) => (x * 100).toFixed(2) + "%";
 // page load; within a session state.data/state.movers cache them in memory.)
 const bust = (path) => `${path}?t=${Date.now()}`;
 
+/* ---------- the division bundle: split, cached, revalidated ----------
+
+   export.py writes each division three ways: `<div>.core.json`, what the
+   table paints from (~40% of the bytes); `<div>.detail.json`, the
+   per-simulation cutlines and per-player distributions, fetched by
+   `loadDetail` only when a reader opens a row, the "What's left" tab, or a
+   sparkline column; and `<div>.json`, the whole thing, which an older publish
+   carries alone. Every path below falls back to it.
+
+   The network fetch is always cache-busted (above). What `sw.js` adds is a
+   copy of the last good response of each file in Cache Storage. If the
+   network has not answered within GRACE_MS, the page paints from that copy,
+   `state.stale[div]` says so (app.js shows "showing 8:41 PM, reconnecting"),
+   and the fresh bundle replaces it the moment it lands — announced with a
+   `dgpt:bundle` event, since only the shell knows how to re-render. A fast
+   connection never sees the copy at all, so the banner does not flash on
+   every load. */
+const GRACE_MS = 600;
+const OFFLINE = "dgpt-offline";
+
+/* The service worker answers a failed data fetch from its cache and marks the
+   answer, so pages that know nothing of the cache (the planners, the 2027
+   tabs) still work offline. The loaders here want to know the difference, so
+   for them a marked answer counts as no answer. */
+async function fetchJson(path) {
+  const r = await fetch(bust(path));
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  if (r.headers.get("x-dgpt-offline")) throw new Error(OFFLINE);
+  return r.json();
+}
+
+async function readCached(paths) {
+  if (!("caches" in self)) return null;
+  for (const p of paths) {
+    try {
+      const hit = await caches.match(new URL(p, location.href).href, { ignoreSearch: true });
+      if (hit) return await hit.json();
+    } catch { /* an unreadable copy is no copy */ }
+  }
+  return null;
+}
+
+/* Network if it answers within the grace period; otherwise the cached copy
+   now and the network's answer as `fresh` later. With no copy, it waits for
+   the network however long it takes, which is what the page did before. */
+async function swr(net, cachePaths) {
+  const settled = net.then((v) => ({ v }), (e) => ({ e }));
+  const first = await Promise.race([settled, new Promise((r) => setTimeout(r, GRACE_MS))]);
+  if (first && !first.e) return { value: first.v, fresh: null };
+  const cached = await readCached(cachePaths);
+  if (cached) return { value: cached, fresh: net };
+  return { value: await net, fresh: null };
+}
+
+/* A core bundle moves each banked result's event name and class into one
+   `event_names` map; put them back, so nothing downstream knows the bundle
+   was split. A whole bundle passes through untouched. */
+function rehydrate(b) {
+  const names = b.event_names;
+  if (names) {
+    for (const p of b.players) {
+      for (const x of p.banked) {
+        const n = names[x.tid];
+        x.event = n ? n[0] : String(x.tid);
+        x.cls = n ? n[1] : "";
+      }
+    }
+  }
+  return b;
+}
+
+const hasDetail = (d) => Array.isArray(d.cutline);
+
+async function fetchBundle(div) {
+  try { return rehydrate(await fetchJson(`data/${div}.core.json`)); }
+  catch {
+    // a publish from before the split has no core file; offline, neither
+    // answers and the second error is the one worth reporting
+    return rehydrate(await fetchJson(`data/${div}.json`));
+  }
+}
+
+function revalidate(div, fresh) {
+  state.stale[div] = { fresh, offline: false };
+  fresh.then((b) => {
+    if (state.stale[div]?.fresh !== fresh) return;
+    delete state.stale[div];
+    state.data[div] = b;
+    dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div } }));
+  }, () => {
+    if (state.stale[div]?.fresh !== fresh) return;
+    state.stale[div].offline = true;
+    dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div, offline: true } }));
+  });
+}
+
+// back online: try again for every division still showing a cached copy
+addEventListener("online", () => {
+  for (const div of Object.keys(state.stale)) {
+    state.movers = state.race = undefined;
+    revalidate(div, fetchBundle(div));
+  }
+});
+
 async function loadDiv(div) {
+  const jobs = [];
   if (!state.data[div]) {
-    const resp = await fetch(bust(`data/${div}.json`));
-    state.data[div] = await resp.json();
+    jobs.push(swr(fetchBundle(div), [`data/${div}.core.json`, `data/${div}.json`]).then((r) => {
+      state.data[div] = rehydrate(r.value);   // a cached copy is raw JSON
+      if (r.fresh) revalidate(div, r.fresh);
+    }));
   }
-  if (state.movers === undefined) {
-    try { state.movers = await (await fetch(bust("data/movers.json"))).json(); }
-    catch { state.movers = null; }
+  // absent until the pipeline has recorded a live event; the tab has its own
+  // empty state rather than the page failing to render without it
+  for (const [key, path] of [["movers", "data/movers.json"], ["race", "data/liveodds.json"]]) {
+    if (state[key] !== undefined) continue;
+    jobs.push(swr(fetchJson(path), [path]).then((r) => {
+      state[key] = r.value;
+      if (r.fresh) r.fresh.then((v) => { state[key] = v; }, () => {});
+    }, () => { state[key] = null; }));
   }
-  if (state.race === undefined) {
-    // absent until the pipeline has recorded a live event; the tab has its own
-    // empty state rather than the page failing to render without it
-    try { state.race = await (await fetch(bust("data/liveodds.json"))).json(); }
-    catch { state.race = null; }
-  }
+  await Promise.all(jobs);
   return state.data[div];
+}
+
+/* The detail half, merged into the bundle the caller already holds, once per
+   bundle. Resolves with that same object, now carrying `cutline`,
+   `cutline2` and every player's `hist` / `strokes`.
+
+   The two halves are fetched minutes apart and a refresh can land in
+   between, so the detail is checked against the core's `generated` stamp.
+   On a mismatch (or a missing detail file) the whole `<div>.json` is the
+   self-consistent source: its distributions are merged in so the caller can
+   go on, and if it is newer than what is on screen it becomes the bundle and
+   the page is told to re-render. */
+const detailJobs = new WeakMap();
+
+function mergeDetail(d, det) {
+  d.cutline = det.cutline;
+  d.cutline2 = det.cutline2;
+  for (const p of d.players) {
+    p.hist = (det.hist && det.hist[p.pdga]) || p.hist || [];
+    p.strokes = (det.strokes && det.strokes[p.pdga]) || p.strokes || [];
+  }
+}
+
+const detailOf = (full) => ({
+  cutline: full.cutline, cutline2: full.cutline2,
+  hist: Object.fromEntries(full.players.map((p) => [p.pdga, p.hist])),
+  strokes: Object.fromEntries(full.players.map((p) => [p.pdga, p.strokes])),
+});
+
+function loadDetail(d) {
+  if (hasDetail(d)) return Promise.resolve(d);
+  if (detailJobs.has(d)) return detailJobs.get(d);
+  const div = d.meta.division.toLowerCase();
+  const stamp = d.meta.generated;
+  const job = (async () => {
+    const detPath = `data/${d.detail || `${div}.detail.json`}`;
+    let det = null;
+    try { det = await fetchJson(detPath); }
+    catch { det = await readCached([detPath]); }
+    if (det && det.generated === stamp) { mergeDetail(d, det); return d; }
+    let full = null;
+    try { full = rehydrate(await fetchJson(`data/${div}.json`)); }
+    catch { const c = await readCached([`data/${div}.json`]); full = c && rehydrate(c); }
+    if (!full || !hasDetail(full)) {
+      // nothing self-consistent to be had: a detail from another refresh is
+      // still the right shape and minutes apart, so it beats nothing
+      if (det) { mergeDetail(d, det); return d; }
+      throw new Error(`no detail for ${div}`);
+    }
+    mergeDetail(d, detailOf(full));
+    if (full.meta.generated !== stamp && state.data[div] === d) {
+      state.data[div] = full;
+      dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div } }));
+    }
+    return d;
+  })();
+  detailJobs.set(d, job);
+  job.catch(() => detailJobs.delete(d));   // let a later tap retry
+  return job;
 }
 
 const fmtDShort = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
@@ -129,4 +342,4 @@ const hrs = (min) => (min / 60).toFixed(min < 600 ? 1 : 0) + " h";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-export { $, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hm, hrs, loadDiv, ordinal, plural, state, updatedAt };
+export { $, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hasDetail, hm, hrs, loadDetail, loadDiv, ordinal, plural, readHash, state, updatedAt, writeHash };

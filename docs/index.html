@@ -14,6 +14,15 @@
 <meta name="twitter:title" content="DGPT Standings Forecast">
 <meta name="twitter:description" content="Who makes the Powerball Cup? Live qualification odds for every DGPT player.">
 <meta name="twitter:image" content="https://dgoodenough.github.io/discgolf/card.png">
+<meta name="color-scheme" content="dark light">
+<!-- Theme before first paint (js/theme.js owns the toggle): the stored choice,
+     else the system setting. Inline and synchronous so a light-mode reader
+     never sees the dark page flash first. -->
+<script>
+try { var t = localStorage.getItem("theme");
+  if (t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches)
+    document.documentElement.classList.add("ledger-light"); } catch (e) {}
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 
@@ -28,12 +37,14 @@
 <link rel="modulepreload" href="js/movers.js">
 <link rel="modulepreload" href="js/forecast.js">
 <link rel="modulepreload" href="js/possible.js">
+<link rel="modulepreload" href="js/swings.js">
 <link rel="modulepreload" href="js/race.js">
 <link rel="modulepreload" href="js/projection.js">
 <link rel="modulepreload" href="js/whatif.js">
 <link rel="modulepreload" href="js/tourplan-search.js">
 <link rel="modulepreload" href="js/tourplan.js">
 <link rel="modulepreload" href="js/amplan.js">
+<link rel="modulepreload" href="js/scorecard.js">
 <script data-goatcounter="https://dgoodenough.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
 </head>
@@ -44,10 +55,14 @@
       <p class="kicker" id="kicker">2026 DGPT Season Forecast</p>
       <h1 id="headline">Who makes the Powerball Cup?</h1>
       <p id="stakes-line" class="stakes"></p>
-      <p class="sub"><span id="sub-lede">Qualification odds from a 100k-run Monte Carlo</span> ·
+      <p class="sub"><span id="sub-lede">Cup odds from 100,000 simulated seasons</span> ·
         <span id="meta-line"></span> ·
         <a id="how-link" href="how-it-works.html">how the points system works</a></p>
+      <p class="names-line">The <b>Disc Golf Pro Tour</b> (DGPT) runs two divisions,
+        <b>MPO</b> (Mixed Pro Open) and <b>FPO</b> (Female Pro Open), on results and ratings
+        from the <b>PDGA</b>, the Professional Disc Golf Association.</p>
       <p id="live-note" hidden></p>
+      <p id="conn-note" role="status" hidden></p>
     </div>
     <div class="controls">
       <div class="seg" id="view-seg">
@@ -59,10 +74,15 @@
         <button data-view="euro">EuroTour</button>
         <button data-view="tour">Tour planner</button>
         <button data-view="am">Am planner</button>
+        <button data-view="scorecard">Scorecard</button>
       </div>
       <div class="seg" id="division-seg">
         <button data-div="mpo" class="active">MPO</button>
         <button data-div="fpo">FPO</button>
+      </div>
+      <div class="seg" id="theme-seg" role="group" aria-label="Colour theme">
+        <button data-theme="dark">Dark</button>
+        <button data-theme="light">Light</button>
       </div>
     </div>
   </header>
@@ -76,18 +96,20 @@
     <section id="view-euro" hidden></section>
     <section id="view-tour" hidden></section>
     <section id="view-am" hidden></section>
+    <section id="view-scorecard" hidden></section>
   </main>
 
   <footer>
     <p id="pdga-attribution">Event and player data © 2026 <a href="https://www.pdga.com">PDGA</a> ·
       PDGA Authorized Developer</p>
-    <p>Points engine validated exactly against official StatMando standings ·
+    <p>Standings match StatMando exactly ·
       <a href="how-it-works.html">how it works & changelog</a> ·
       <a href="data/movers.xml">movers feed (RSS)</a> ·
       <a href="https://github.com/dgoodenough/discgolf">source & methodology</a></p>
   </footer>
 </div>
 <div id="spark-tip" hidden></div>
+<script type="module" src="js/theme.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

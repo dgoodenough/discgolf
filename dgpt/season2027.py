@@ -317,6 +317,32 @@ STANDINGS_CUT = {"MPO": 28, "FPO": 18}   # direct Cup qualification
 FIELD_SIZE = {"MPO": 32, "FPO": 20}      # Cup field, incl. the performance path
 CUP_ROUNDS = 4                           # Nov 4-7, four days
 
+# EXPERIMENTAL, OFF: rating drift between now and each 2027 event
+# (notes/MODEL_IDEAS.md item 2). None is the published projection — every
+# player plays all of 2027 on today's rating. Set it to DRIFT_FIT_2026 and each
+# simulated season walks every player's rating along an Ornstein-Uhlenbeck
+# path through the event dates (dgpt.ratingdrift.sample_paths): pulled toward
+# `mu` at rate `k` per year, with a spread sigma(rating) per sqrt(year) that
+# narrows as rating rises. Fitted by `python -m dgpt.ratingdrift` on the four
+# monthly PDGA updates Jul-Nov 2026 (git history of data/current_ratings.json),
+# on the 2026 standings table — the same selection the 2027 roster is. FPO
+# shows no identifiable reversion (k fits at 0.01-0.05/yr with a meaningless
+# mu), so it gets spread only. `asof` is the ratings' publication date.
+DRIFT_FIT_2026 = {
+    "asof": "2026-11-10",
+    "MPO": {"k": 0.1593, "mu": 1017.0, "sigma_a": 9.915, "sigma_b": -0.09035,
+            "center": 996.0, "sigma_lo": 5.675, "sigma_hi": 14.787},
+    "FPO": {"k": 0.0, "mu": None, "sigma_a": 12.516, "sigma_b": -0.02836,
+            "center": 909.0, "sigma_lo": 10.284, "sigma_hi": 14.993},
+}
+RATING_DRIFT: dict | None = None
+DRIFT_NOTE = (
+    "Ratings drift: each simulated season moves every player's rating along a "
+    "mean-reverting random path from today to each event date, fitted on the "
+    "2026 monthly ratings updates — so a player at the top is expected to slip "
+    "a little by the autumn, and nobody's 2027 rating is known exactly."
+)
+
 # Which 2026 participation-rate group a 2027 event borrows. The groups are
 # fields._event_group's: US stops, the European swing, and the JomezPro
 # Series. Everything on the European side of the calendar — DGPT or EuroTour —

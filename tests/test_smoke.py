@@ -12,8 +12,8 @@ import json
 import numpy as np
 import pytest
 
-from dgpt import (config, export, invariants, liveodds, movers, points, schedule, simulate,
-                  snapshot, standings)
+from dgpt import (config, export, invariants, liveodds, movers, points, schedule, scorecard, simulate,
+                  snapshot, standings, swings)
 from tests.conftest import event_payload, round_payload, row
 
 N_SIMS = 400
@@ -242,6 +242,12 @@ def test_full_refresh_sequence(tiny_world):
     liveodds.record(res, "MPO")
     movers.write_movers()
     liveodds.write_json()
+    # the two read-side panels refresh.main adds after the live odds
+    assert swings.write().startswith("hole swings:")
+    assert not scorecard.write_json().startswith("scorecard: skipped")
+    for win in json.loads(movers.OUT.read_text(encoding="utf-8"))["mpo"].values():
+        for m in (win or {}).get("movers", []):
+            assert m["driver"] in movers.DRIVERS
     invariants.run_checks()
 
 

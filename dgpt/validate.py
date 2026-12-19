@@ -6,6 +6,10 @@ mid-update. Run after the weekly refresh:
 
     python -m dgpt.validate
 
+It first runs dgpt.banked, the structural cross-check that needs no fetch
+(every banked event's points recomputed from the cached results and diffed
+against the standings delta it produced); a disagreement there fails too.
+
 Exit 1 if any matched player's total differs — CI marks the run failed and
 GitHub notifies the owner, without blocking the data commit (which happens
 first). Name-only mismatches (spelling variants between PDGA Live and
@@ -93,6 +97,17 @@ def check(division: str) -> tuple[list[str], list[str], bool]:
 def main() -> None:
     all_errors: list[str] = []
     skipped: list[str] = []
+    # The structural cross-check first (dgpt.banked): every banked event's
+    # points recomputed from the cached results and diffed against the standings
+    # delta it produced. No external fetch, so it still says something when
+    # StatMando is mid-update — a skipped StatMando division below is then lost
+    # redundancy, not a blind spot.
+    from . import banked
+    print("Banked points (recomputed from cached final results):")
+    banked_errors = banked.run_checks()
+    for k in banked_errors[:20]:
+        print(f"  ERROR: {k}")
+    all_errors += [f"banked-points cross-check: {k}" for k in banked_errors]
     for division in ("MPO", "FPO"):
         errors, warnings, skip = check(division)
         matched_msg = ("SKIPPED (reference not published)" if skip
@@ -106,7 +121,8 @@ def main() -> None:
         if skip:
             skipped.append(division)
     if all_errors:
-        print(f"\nvalidation FAILED: {len(all_errors)} diffs vs StatMando — engine drift or their site mid-update")
+        print(f"\nvalidation FAILED: {len(all_errors)} diffs ({len(banked_errors)} from the banked-points "
+              "cross-check, the rest vs StatMando) — engine drift or their site mid-update")
         sys.exit(1)
     if skipped:
         print(f"\nvalidation passed with skips: {', '.join(skipped)} unavailable on StatMando "

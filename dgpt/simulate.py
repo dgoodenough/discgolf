@@ -38,6 +38,35 @@ from . import asis, config, fields, live_api, points, ratings, schedule, sideodd
 # matters because the sim draws event totals in one shot).
 RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
 ROUND_SD = 4.2
+
+# EXPERIMENTAL, OFF: rating-dependent noise (notes/MODEL_IDEAS.md item 1).
+# None is the published model — one ROUND_SD for everyone, and every draw
+# site below takes its original, unchanged branch. Set it to
+# SD_SHAPE_2026 to make a player's event-level SD
+#     ROUND_SD * clip(a + b * (rating - center), lo, hi)
+# i.e. the same calibrated level, reshaped so the better player is the more
+# consistent one. The shape is the full-2026 event-level linear fit
+# (`python -m dgpt.calibrate --sd-study`) divided by that fit's pooled SD, so
+# the flag changes the spread's *shape*, not its level; lo/hi clip at the fit's
+# 1st/99th-percentile ratings so nobody is extrapolated past the data.
+# Covered: singles events (pre-event and live), the Cup (season draw and
+# live, via sideodds), side events, and project.py's
+# draws. Not yet: doubles teams, the Worlds play-in, and the
+# pre-event display stats (_live_projections) — they keep ROUND_SD.
+SD_SHAPE_2026 = {
+    "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
+    "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
+}
+SD_BY_RATING: dict | None = None
+
+
+def player_sd(division: str, ratings) -> np.ndarray | None:
+    """Per-player event-level SD per sqrt(round), or None when the flag is off."""
+    if SD_BY_RATING is None:
+        return None
+    m = SD_BY_RATING[division]
+    rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
+    return ROUND_SD * rel
 ROUNDS = {"major": 4}         # default 3 regular rounds otherwise
 DEFAULT_SIMS = 10_000
 
@@ -458,6 +487,7 @@ class _Drawer:
         self.live = live
         self.rng = rng
         self.rpps = RATING_PTS_PER_STROKE[division]
+        self.sd_vec = player_sd(division, roster.player_ratings)  # None: flag off
         self.events_meta = events_meta
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
@@ -567,7 +597,10 @@ class _Drawer:
             plays = np.broadcast_to(in_field, (c, n))
             mu = (cur[None, :] - (rtg[None, :] - favg) / self.rpps * rem[None, :]
                   + self.live.tie[ev_i][None, :])
-            sd = ROUND_SD * np.sqrt(rem)
+            if self.sd_vec is None:
+                sd = ROUND_SD * np.sqrt(rem)
+            else:
+                sd = self.sd_vec * np.sqrt(rem)
             scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * sd[None, :]
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
@@ -576,7 +609,10 @@ class _Drawer:
             fcnt = plays.sum(axis=1)
             avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
             mu = -(rtg[None, :] - avg[:, None]) / self.rpps * n_rounds
-            scores = mu + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, n))
+            if self.sd_vec is None:
+                scores = mu + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, n))
+            else:
+                scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * (self.sd_vec * np.sqrt(n_rounds))[None, :]
             scores[~plays] = np.inf
         if first_chunk:
             played = np.where(plays, scores, np.nan)
@@ -1120,7 +1156,12 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
         cup_mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * config.CUP_ROUNDS
-        cup_total = cup_mu + cup_rng.normal(0.0, cup_sd, (c, n)) + stroke_vals[seed_bucket]
+        if drawer.sd_vec is None:
+            cup_total = cup_mu + cup_rng.normal(0.0, cup_sd, (c, n)) + stroke_vals[seed_bucket]
+        else:
+            cup_total = (cup_mu + cup_rng.normal(0.0, 1.0, (c, n))
+                         * (drawer.sd_vec * np.sqrt(config.CUP_ROUNDS))[None, :]
+                         + stroke_vals[seed_bucket])
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
