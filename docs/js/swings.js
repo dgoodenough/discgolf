@@ -10,21 +10,22 @@
    Fetched on its own, after the race has drawn: the panel is extra, and a
    missing or stale file must never hold the chart up. Absent file = no panel. */
 
-import { bust, fmtPct } from "./core.js";
+import { fmtPct, src, storeKey } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { eventLink, playerLink, shortName } from "./cells.js";
 
-let cache;        // undefined = not fetched, null = unavailable
+const cache = {};   // per season (storeKey): undefined = not fetched, null = unavailable
 let scope = "event";
 
 async function loadSwings() {
-  if (cache === undefined) {
+  const key = storeKey();
+  if (cache[key] === undefined) {
     try {
-      const r = await fetch(bust("data/swings.json"));
-      cache = r.ok ? await r.json() : null;
-    } catch { cache = null; }
+      const r = await fetch(src("data/swings.json"));
+      cache[key] = r.ok ? await r.json() : null;
+    } catch { cache[key] = null; }
   }
-  return cache;
+  return cache[key];
 }
 
 /* From -> to on a fixed 0-100% track, so the size of a swing reads at a glance

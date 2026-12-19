@@ -28,6 +28,16 @@
    A 4xx passes straight through: an older publish has no `<div>.core.json`,
    and the page must see that 404 to fall back to the whole bundle.
 
+   ARCHIVE (archive/**: a finished season's frozen bundles and rules page,
+   js/seasons.js) is the one CACHE-FIRST path, in a cache of its own. Those
+   files never change once a season is archived, so the network adds nothing
+   but latency, and a reader who opened 2026 once can reopen it with no signal.
+   The page asks for them as `?v=<rev>` and they are stored under the whole
+   URL, query included: correcting a frozen file means bumping that season's
+   `rev` in js/seasons.js, which is a URL this cache has never seen. Keys are
+   paths under `archive/<year>/`, so no season's file can answer for another's,
+   and none can answer for the live `data/` files either.
+
    Updating: the worker is registered with updateViaCache "none", so a change
    to this file is picked up on the next navigation; skipWaiting + claim put
    it in charge at once, and activate drops every cache not named below. Bump
@@ -38,6 +48,9 @@
 const VERSION = "v1";
 const CODE = `dgpt-code-${VERSION}`;
 const DATA = `dgpt-data-${VERSION}`;
+// its own version: adding it changed no rule for the other two, so their
+// copies (a reader's offline bundle) survive this release
+const ARCHIVE = "dgpt-archive-v1";
 const SCOPE = new URL(self.registration.scope).pathname;   // "/discgolf/" on Pages
 
 /* Pre-cache the shell on install, so a first visit already survives a reload
@@ -65,7 +78,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    const keep = new Set([CODE, DATA]);
+    const keep = new Set([CODE, DATA, ARCHIVE]);
     for (const name of await caches.keys()) {
       if (name.startsWith("dgpt-") && !keep.has(name)) await caches.delete(name);
     }
@@ -79,6 +92,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   // the analytics script and every other origin are none of our business
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
+  if (url.pathname.startsWith(`${SCOPE}archive/`)) { event.respondWith(archived(event, req)); return; }
   const isData = url.pathname.startsWith(`${SCOPE}data/`) && url.pathname.endsWith(".json");
   event.respondWith(isData ? data(event, req, url) : code(event, req, url));
 });
@@ -99,6 +113,19 @@ async function code(event, req, url) {
     if (hit) return hit;
     throw err;
   }
+}
+
+async function archived(event, req) {
+  // a navigation to the frozen rules page may carry a #fragment; the cache
+  // key is the URL without it (the Request already drops it)
+  const hit = await caches.match(req.url, { cacheName: ARCHIVE });
+  if (hit) return hit;
+  const resp = await fetch(req);
+  if (resp.ok && resp.type === "basic") {
+    const copy = resp.clone();
+    event.waitUntil(caches.open(ARCHIVE).then((c) => c.put(req.url, copy)));
+  }
+  return resp;
 }
 
 async function data(event, req, url) {

@@ -8,7 +8,7 @@
    lazily, chunked one player per tick, and cached per division — and why it is
    not drawn at all when one event is left and it has nothing to compare. */
 
-import { $, fmtPct, fmtPts, ordinal, state } from "./core.js";
+import { $, fmtPct, fmtPts, ordinal, playoffNames, state } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, liveTidSet, nameCell, playerLink, playoffNote, POOL_BY_CLS, probClass, shortName } from "./cells.js";
 import { samplePoints } from "./sim.js";
@@ -603,6 +603,7 @@ function wireH2h(root, d) {
    player who has already won it is most of their 100%. */
 function doorsHtml(d) {
   const m = d.meta;
+  const pn = playoffNames(m);
   const rows = d.players
     .filter((p) => p.p_champ >= 0.02 && p.p_cut < 0.995)
     .sort((a, b) => b.p_champ - a.p_champ || a.rank - b.rank)
@@ -616,7 +617,7 @@ function doorsHtml(d) {
       ? ` <span class="side-door" ${tipAttrs(`More likely to reach the Cup from outside the standings cut than inside it`)}>side door</span>` : "";
     return `<tr><td class="num dim">${p.rank}</td><td>${nameCell(p)}${side}</td>
       <td class="num">${fmtPts(p.points)}</td>
-      <td><div class="doorbar" ${tipAttrs(`auto ${fmtPct(p.p_cut)} · MVP ${fmtPct(p.p_mvp_qual)} · invite ${fmtPct(inv)}`)}>${
+      <td><div class="doorbar" ${tipAttrs(`auto ${fmtPct(p.p_cut)} · ${pn.p2} ${fmtPct(p.p_mvp_qual)} · invite ${fmtPct(inv)}`)}>${
         seg(p.p_cut, "dr-auto")}${seg(p.p_mvp_qual, "dr-mvp")}${seg(inv, "dr-inv")}</div></td>
       <td class="num ${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</td>
       <td class="num">${fmtPct(p.p_mvp_qual)}</td>
@@ -626,7 +627,7 @@ function doorsHtml(d) {
   return `<div class="pv-scroll pv-tall"><table class="table-ledger detail-tbl pv-tbl"><thead><tr>
     <th class="num">#</th><th>Player</th><th class="num">Points</th><th>Route</th>
     <th class="num" ${tipAttrs(`P(top ${m.cut}: automatic bid)`)}>Auto</th>
-    <th class="num" ${tipAttrs(`P(MVP Bid: a top-${m.field_size - m.cut} MVP Open finish from outside the cut)`)}>MVP</th>
+    <th class="num" ${tipAttrs(`P(${pn.bid}: a top-${m.field_size - m.cut} ${pn.p2Ref.replace(/^the /, "")} finish from outside the cut)`)}>${pn.p2}</th>
     <th class="num" ${tipAttrs(`Part of their Cup odds that comes from a winner's invite`)}>Invite</th>
     <th class="num">Cup</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -785,8 +786,11 @@ function computeLeverage(d, div) {
 
 function renderPossible(d) {
   const m = d.meta, el = $("#view-possible");
+  const pn = playoffNames(m);
   if (!d.events.length) {
-    el.innerHTML = `<p class="hint">The season is over: every event has been played.</p>`;
+    el.innerHTML = `<p class="hint">The ${m.season || ""} season is over: every event has been played, so
+      nothing is left to decide. The final standings are on <b>Forecast</b>, and each event's
+      odds as they were recorded on <b>Event odds</b>.</p>`;
     return;
   }
   const evs = d.events.map((e) => shortName(e.name));
@@ -874,12 +878,12 @@ function renderPossible(d) {
        points.`)}
 
     ${panel("doors", "The ways in", "three routes, one number",
-      `Cup odds add up three routes: automatic bid, MVP Bid (top ${m.field_size - m.cut} at the
-       MVP Open from outside the cut) and winner's invite. Players already safely inside the
+      `Cup odds add up three routes: automatic bid, ${pn.bid} (top ${m.field_size - m.cut} at
+       ${pn.p2Ref} from outside the cut) and winner's invite. Players already safely inside the
        cut are left out.`,
       doorsHtml(d),
       `${sideDoor ? `<b>${sideDoor}</b> player${sideDoor === 1 ? " is" : "s are"} likelier to reach the
-       Cup through the MVP Open than through the standings: for them the season is one
+       Cup through ${pn.p2Ref} than through the standings: for them the season is one
        weekend. ` : ""}${playoffNote(m)}`)}
 
     ${!showLev ? "" : panel("leverage", "Where the season actually gets decided", "auto-bid swing per event",

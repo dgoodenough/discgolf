@@ -1,16 +1,20 @@
 /* DGPT Standings Forecast — the shell.
 
-   Eight tabs over five rendering paths: three views of the live 2026 bundle,
+   Nine tabs over six rendering paths: three views of the season bundle,
    two tables off the projection bundles, the what-if, which reads the 2027
    bundle but renders one invented player rather than the field, and the tour
    planner and its amateur sibling, which read their own bundles. Exactly one
    section is visible at a time. This module owns the page header, the
-   freshness flag and the tab wiring; the views themselves live in js/.
+   freshness flag, the season dropdown and the tab wiring; the views
+   themselves live in js/. The season on screen is the live one or an archived
+   one (js/seasons.js); an archived season shows only the views of a finished
+   season, read from its frozen bundles. 
 
    Loaded as `<script type="module">`, so the imports below are the whole
    dependency graph and nothing here is global. */
 
-import { $, agoText, hasDetail, loadDetail, loadDiv, readHash, state, updatedAt, writeHash } from "./js/core.js";
+import { $, agoText, hasDetail, loadDetail, loadDiv, readHash, setSeason, state, updatedAt, writeHash } from "./js/core.js";
+import { ARCHIVE, LIVE, archived } from "./js/seasons.js";
 import { tipAttrs } from "./js/tooltip.js";
 import { fillSparks, liveEvents, shortName } from "./js/cells.js";
 import { renderForecast, toggleDetail } from "./js/forecast.js";
@@ -33,8 +37,41 @@ const VIEW_SECTIONS = [
   ["scorecard", "#view-scorecard"],
 ];
 const VIEWS = new Set(VIEW_SECTIONS.map(([key]) => key));
-// a hash naming a view this release does not have lands on the table
-if (!VIEWS.has(state.view)) state.view = "forecast";
+
+/* ---------- the season ----------
+
+   One live season and the archived ones js/seasons.js lists. An archived
+   season is a finished one, read from its frozen bundles: only the tabs its
+   entry names apply (the projections, the what-if and the planners are about
+   seasons to come, and belong to the live site). A year the manifest does not
+   archive — the live year itself included — means live. */
+const howHref = (entry) => (entry ? `${entry.how}?v=${entry.rev}` : "how-it-works.html");
+const viewsFor = (entry) => (entry ? new Set(entry.views) : VIEWS);
+
+function applySeason(year) {
+  const entry = archived(year);
+  setSeason(entry);
+  // a hash naming a view this release (or this season) does not have lands on the table
+  if (!viewsFor(entry).has(state.view)) state.view = "forecast";
+  return entry;
+}
+let season = applySeason(state.season);
+
+/* The dropdown. A native <select>: it is the one control here with more
+   options than fit a segmented row once a few seasons are archived, and the
+   platform's picker is the right one on a phone. */
+function buildSeasonSel() {
+  const sel = $("#season-sel");
+  sel.innerHTML = `<option value="live">${LIVE} · live</option>` +
+    ARCHIVE.map((s) => `<option value="${s.season}">${s.label}</option>`).join("");
+  sel.addEventListener("change", () => {
+    season = applySeason(sel.value === "live" ? null : +sel.value);
+    viewChosen = true;
+    writeHash({ push: true });
+    syncControls();
+    render();
+  });
+}
 
 /* The connection banner: shown while the page is painted from the cached copy
    of a bundle (core.js `swr`), and gone the moment the fresh one replaces it.
@@ -43,7 +80,7 @@ if (!VIEWS.has(state.view)) state.view = "forecast";
 function connNote(d) {
   const el = $("#conn-note");
   const st = state.stale[state.div];
-  if (!st || !d) { el.hidden = true; return; }
+  if (!st || !d || season) { el.hidden = true; return; }
   const at = updatedAt(d.meta);
   const today = at.toDateString() === new Date().toDateString();
   const when = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
@@ -94,15 +131,38 @@ let renderSeq = 0;
    state in the URL, or any tab the reader has clicked already decided, and
    only the first full render may make the call. */
 // a view in the URL hash (#fpo/race) is an explicit choice; so is a permalink
-let viewChosen = !!state.permalink || /^#(mpo|fpo)(-\d+)?\/[a-z]+/.test(location.hash);
+// (an archived season is a finished one: nothing is live, nothing to jump to)
+let viewChosen = !!state.permalink || !!season || /(?:^#|\/)(mpo|fpo)(-\d+)?\/[a-z]+/.test(location.hash);
 
 function syncViewSeg() {
   document.querySelectorAll("#view-seg button").forEach((x) =>
     x.classList.toggle("active", x.dataset.view === state.view));
 }
 
+/* What every view's header says about the season on screen: the archive
+   banner, and the rules page link pointed at that season's frozen copy. Run
+   after a view has written its own header, which may have reset the link. */
+function seasonChrome() {
+  const note = $("#archive-note");
+  note.hidden = !season;
+  if (season) {
+    note.innerHTML = `<b>${season.season} archive.</b> The season is over and these are its
+      final numbers, frozen when it ended. <a href="#">Back to the live ${LIVE} forecast</a>`;
+    note.querySelector("a").addEventListener("click", (ev) => {
+      ev.preventDefault();
+      $("#season-sel").value = "live";
+      $("#season-sel").dispatchEvent(new Event("change"));
+    });
+    document.querySelectorAll("#how-link, #how-link-foot").forEach((a) => { a.href = howHref(season); });
+  } else {
+    const foot = $("#how-link-foot");
+    if (foot) foot.href = "how-it-works.html";
+  }
+}
+
 async function render() {
   const seq = ++renderSeq;
+  seasonChrome();
   // the amateur planner has no divisions; every other view is per division
   $("#division-seg").hidden = state.view === "am" && !state.permalink;
   $("#conn-note").hidden = true;   // the three season views put it back
@@ -144,6 +204,7 @@ async function render() {
   if (state.view === "scorecard" && !state.permalink) {
     for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== "scorecard";
     await renderScorecard(state.div);
+    if (seq === renderSeq) seasonChrome();
     return;
   }
   let d;
@@ -167,7 +228,12 @@ async function render() {
       writeHash();
     }
   }
-  {
+  if (season) {
+    // a finished season: no freshness to judge, only when it was frozen
+    const at = updatedAt(d.meta);
+    $("#meta-line").innerHTML = `archived ${at.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })} · ` +
+      `top ${d.meta.cut} of ${d.meta.field_size} qualified on points`;
+  } else {
     const f = freshness(d);
     const abs = f.at.toISOString().replace("T", " ").replace(":00.000Z", "Z");
     const local = f.at.toLocaleString();
@@ -190,20 +256,25 @@ async function render() {
     const alive = d.players.filter((p) => p.p_champ > 0.02 && p.p_champ < 0.99).length;
     const DIV = state.div.toUpperCase();
     $("#stakes-line").innerHTML = alive === 0
-      ? `The ${DIV} field is set — all ${spots} spots decided.`
+      ? `The ${DIV} field ${season ? "was" : "is"} set — all ${spots} spots decided.`
       : `<b class="lk">${locked}</b> of ${spots} ${DIV} spots effectively locked · ` +
         `<b class="al">${alive}</b> still in contention for the rest`;
   }
   $("#pdga-attribution").innerHTML =
     `Event and player data © ${d.meta.season} <a href="https://www.pdga.com">PDGA</a> · ` +
     `PDGA Authorized Developer`;
-  // the projection tabs overwrite these; put them back on the way out
-  $("#how-link").href = "how-it-works.html";
-  $("#kicker").textContent = `${d.meta.season} DGPT Season Forecast`;
-  $("#headline").textContent = "Who makes the Powerball Cup?";
-  $("#sub-lede").textContent =
-    `Cup odds from ${d.meta.n_sims.toLocaleString()} simulated seasons`;
-  const live = liveEvents(d);
+  // the projection tabs overwrite these; put them back on the way out. The
+  // year is the bundle's own (meta.season), never the page's: the live site
+  // rolls to a new season by publishing a new bundle, with no copy change
+  $("#how-link").href = howHref(season);
+  const yr = d.meta.season || (season ? season.season : LIVE);
+  $("#kicker").textContent = season ? `${yr} DGPT Season · Final` : `${yr} DGPT Season Forecast`;
+  $("#headline").textContent = season ? `Who made the ${yr} Powerball Cup?` : "Who makes the Powerball Cup?";
+  $("#sub-lede").textContent = season
+    ? `Final standings, and the odds as they closed in ${d.meta.n_sims.toLocaleString()} simulated seasons`
+    : `Cup odds from ${d.meta.n_sims.toLocaleString()} simulated seasons`;
+  document.title = season ? `${yr} DGPT Standings (final) — DGPT Standings Forecast` : "DGPT Standings Forecast";
+  const live = season ? [] : liveEvents(d);
   const note = $("#live-note");
   if (live.length) {
     note.innerHTML = `<span class="live-dot"></span> LIVE now: ${live.map((e) => shortName(e.name)).join(", ")} — results update as they come in`;
@@ -248,6 +319,10 @@ async function render() {
 /* The segmented controls mirror `state`, which the URL can set (a deep link,
    or Back), so they are synced from it rather than from the last click. */
 function syncControls() {
+  $("#season-sel").value = season ? String(season.season) : "live";
+  const allowed = viewsFor(season);
+  document.querySelectorAll("#view-seg button")
+    .forEach((x) => { x.hidden = !allowed.has(x.dataset.view); });
   document.querySelectorAll("#division-seg button")
     .forEach((x) => x.classList.toggle("active", x.dataset.div === state.div));
   document.querySelectorAll("#view-seg button")
@@ -277,9 +352,10 @@ document.querySelectorAll("#view-seg button").forEach((b) => {
 
 // Back / Forward, or a hash edited by hand: the URL is the state
 addEventListener("popstate", () => {
-  const h = readHash() || { div: "mpo", view: "forecast", sort: { key: "p_champ", dir: "desc" }, pdga: null };
+  const h = readHash() || { season: null, div: "mpo", view: "forecast", sort: { key: "p_champ", dir: "desc" }, pdga: null };
   state.div = h.div;
-  state.view = VIEWS.has(h.view) ? h.view : "forecast";
+  state.view = h.view;
+  season = applySeason(h.season);   // drops a view this season does not have
   state.sort = h.sort;
   state.permalink = h.pdga;
   syncControls();
@@ -320,5 +396,12 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+buildSeasonSel();
+// a live-year hash (#2027/fpo) or an unknown year reads as live, and a view
+// the season lacks reads as the table: say so in the URL
+{
+  const h0 = readHash();
+  if (h0 && (h0.season !== state.season || (!h0.pdga && h0.view !== state.view))) writeHash({ pdga: state.permalink });
+}
 syncControls();
 render();

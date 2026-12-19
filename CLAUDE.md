@@ -26,6 +26,9 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **Never commit `docs/data/`.** It is gitignored and published to the `site`
   branch by `.github/publish-site.sh`. Committing the bundle to `main` is the
   mistake `notes/HARDENING.md` item 6 exists to prevent.
+  `docs/archive/<year>/` is the exception by design: a finished season's
+  final bundles, frozen once and tracked on main (`docs/CLAUDE.md`,
+  "Archived seasons").
   `data/live_signature.txt`, `data/current_ratings.json`, `data/live_odds.csv`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/hole_swings.csv`,
   `predictions/*.csv` and `predictions/outcomes.json` are cross-run state and

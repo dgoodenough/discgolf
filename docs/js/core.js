@@ -6,7 +6,7 @@
    earns its place here once a second module needs it; one with a single caller
    stays next to that caller. */
 
-const state = { div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", dir: "desc" },
+const state = { season: null, div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", dir: "desc" },
                 colsMode: "auto", permalink: null, moverWin: "week", moversOpen: false,
                 cloudMode: "chart", lev: {}, raceAxis: "time", raceWin: null,
                 // the head-to-head pair, per division: a PDGA number picked in
@@ -23,11 +23,14 @@ const state = { div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", 
                 // per division, set while the page shows a cached bundle and
                 // the fresh one is still on its way: { fresh, offline }
                 stale: {} };
+// `season` is null for the live season and the year of an archived one
+// (js/seasons.js); `data`, `stale`, `movers` and `race` belong to whichever
+// season is on screen and are swapped by `setSeason`.
 
 /* ---------- app state in the URL ----------
 
-   The hash addresses the page: division, view, the table's sort, and the
-   open player row.
+   The hash addresses the page: season, division, view, the table's sort, and
+   the open player row.
 
      #mpo-75412                 MPO table, that player's row open (the original
                                 permalink, unchanged)
@@ -35,19 +38,29 @@ const state = { div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", 
      #fpo/race                  FPO, Event odds tab
      #mpo?sort=p_cut.asc        MPO table sorted by Auto Bid, ascending
      #mpo-75412?sort=p_cut.asc  both
+     #2026                      the archived 2026 season, MPO table
+     #2026/fpo/race             the same grammar after a four-digit year
+     #2026/mpo-75412            a 2026 permalink
 
-   The default state (MPO, forecast, Cup descending, no row) is no hash at all.
-   A view name is carried as an opaque string here — this module does not know
-   what views exist — and `app.js` drops one it does not recognise. Same for a
-   sort key: the table falls back to its first column for one it lacks. */
+   No year means the live season, so every link made before the archive
+   existed keeps meaning what it meant — the live forecast, whatever year that
+   now is. A year is carried as a number; `app.js` checks it against
+   js/seasons.js and treats an unknown one (or the live year itself) as live.
+
+   The default state (live, MPO, forecast, Cup descending, no row) is no hash
+   at all. A view name is carried as an opaque string here — this module does
+   not know what views exist — and `app.js` drops one it does not recognise.
+   Same for a sort key: the table falls back to its first column for one it
+   lacks. */
 const DEFAULT_SORT = { key: "p_champ", dir: "desc" };
 
 function readHash(hash = location.hash) {
-  const m = hash.match(/^#(mpo|fpo)(?:-(\d+))?(?:\/([a-z]+))?(?:\?(.*))?$/);
-  if (!m) return null;
-  const q = new URLSearchParams(m[4] || "");
+  const m = hash.match(/^#(?:(\d{4})(?=\/|\?|$)\/?)?(?:(mpo|fpo)(?:-(\d+))?(?:\/([a-z]+))?)?(?:\?(.*))?$/);
+  if (!m || (!m[1] && !m[2])) return null;
+  const q = new URLSearchParams(m[5] || "");
   const s = (q.get("sort") || "").match(/^(\w+)\.(asc|desc)$/);
-  return { div: m[1], pdga: m[2] ? +m[2] : null, view: m[2] ? "forecast" : m[3] || "forecast",
+  return { season: m[1] ? +m[1] : null, div: m[2] || "mpo", pdga: m[3] ? +m[3] : null,
+           view: m[3] ? "forecast" : m[4] || "forecast",
            sort: s ? { key: s[1], dir: s[2] } : { ...DEFAULT_SORT } };
 }
 
@@ -55,14 +68,18 @@ function hashFor(pdga = null) {
   const view = pdga ? "forecast" : state.view;
   const sorted = view === "forecast"
     && (state.sort.key !== DEFAULT_SORT.key || state.sort.dir !== DEFAULT_SORT.dir);
-  if (state.div === "mpo" && view === "forecast" && !pdga && !sorted) return "";
-  return `#${state.div}${pdga ? `-${pdga}` : ""}${view !== "forecast" ? `/${view}` : ""}`
-    + (sorted ? `?sort=${state.sort.key}.${state.sort.dir}` : "");
+  const yr = state.season ? `${state.season}` : "";
+  const rest = state.div === "mpo" && view === "forecast" && !pdga ? ""
+    : `${state.div}${pdga ? `-${pdga}` : ""}${view !== "forecast" ? `/${view}` : ""}`;
+  const q = sorted ? `?sort=${state.sort.key}.${state.sort.dir}` : "";
+  if (!yr && !rest && !q) return "";
+  // live with a sort only still needs a division, or the hash would not parse
+  return `#${yr}${yr && rest ? "/" : ""}${!yr && !rest ? state.div : rest}${q}`;
 }
 
-/* Mirror `state` into the URL. A tab or division change is a step a reader
-   expects Back to undo, so it pushes; a sort or a row opening refines the
-   page they are on, so it replaces rather than filling the history. */
+/* Mirror `state` into the URL. A tab, division or season change is a step a
+   reader expects Back to undo, so it pushes; a sort or a row opening refines
+   the page they are on, so it replaces rather than filling the history. */
 function writeHash({ pdga = null, push = false } = {}) {
   const url = location.pathname + location.search + hashFor(pdga);
   if (url === location.pathname + location.search + location.hash) return;
@@ -71,9 +88,53 @@ function writeHash({ pdga = null, push = false } = {}) {
 
 {
   const h = readHash();
-  if (h) { state.div = h.div; state.view = h.view; state.sort = h.sort; state.permalink = h.pdga; }
+  if (h) {
+    state.season = h.season; state.div = h.div; state.view = h.view;
+    state.sort = h.sort; state.permalink = h.pdga;
+  }
 }
 
+/* ---------- seasons ----------
+
+   The live season reads `data/<file>`, cache-busted (below). An archived one
+   reads `<base>data/<file>?v=<rev>` from the entry js/seasons.js gives it:
+   the same file names, frozen, never busted — they never change, so the
+   browser and the service worker may keep them as long as they like, and
+   `rev` is the escape hatch if one is ever corrected.
+
+   Each season keeps its own bundles in memory, so switching back and forth
+   costs nothing after the first load and a bundle of one season can never be
+   drawn under the other's header. `setSeason` swaps the store; this module
+   is told the entry rather than importing the manifest, so it still imports
+   nothing. */
+let archive = null;               // the js/seasons.js entry on screen, or null
+const stores = {};
+
+function storeKey() { return archive ? String(archive.season) : "live"; }
+
+function setSeason(entry) {
+  const cur = stores[storeKey()];
+  if (cur) { cur.movers = state.movers; cur.race = state.race; }
+  archive = entry || null;
+  state.season = archive ? archive.season : null;
+  const key = storeKey();
+  const next = stores[key] || (stores[key] = { data: {}, stale: {}, movers: undefined, race: undefined });
+  state.data = next.data;
+  state.stale = next.stale;
+  state.movers = next.movers;
+  state.race = next.race;
+}
+{
+  // start on the live store; the year the hash asked for (read above) stays
+  // in state.season until app.js checks it against the manifest
+  const asked = state.season;
+  setSeason(null);
+  state.season = asked;
+}
+
+/* Where a site-relative data path ("data/mpo.json") is fetched from in the
+   season on screen. Every bundle read goes through this. */
+const src = (path) => (archive ? `${archive.base}${path}?v=${archive.rev}` : bust(path));
 const $ = (sel) => document.querySelector(sel);
 // ISO-3166 alpha-2 -> regional-indicator flag emoji (renders as boxed letters
 // on Windows, which have no flag glyphs — an acceptable country-code fallback)
@@ -141,7 +202,7 @@ const OFFLINE = "dgpt-offline";
    tabs) still work offline. The loaders here want to know the difference, so
    for them a marked answer counts as no answer. */
 async function fetchJson(path) {
-  const r = await fetch(bust(path));
+  const r = await fetch(src(path));
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
   if (r.headers.get("x-dgpt-offline")) throw new Error(OFFLINE);
   return r.json();
@@ -151,7 +212,8 @@ async function readCached(paths) {
   if (!("caches" in self)) return null;
   for (const p of paths) {
     try {
-      const hit = await caches.match(new URL(p, location.href).href, { ignoreSearch: true });
+      const at = archive ? `${archive.base}${p}` : p;
+      const hit = await caches.match(new URL(at, location.href).href, { ignoreSearch: true });
       if (hit) return await hit.json();
     } catch { /* an unreadable copy is no copy */ }
   }
@@ -190,6 +252,8 @@ function rehydrate(b) {
 const hasDetail = (d) => Array.isArray(d.cutline);
 
 async function fetchBundle(div) {
+  // an archive frozen as whole bundles has no core to try
+  if (archive && archive.split === false) return rehydrate(await fetchJson(`data/${div}.json`));
   try { return rehydrate(await fetchJson(`data/${div}.core.json`)); }
   catch {
     // a publish from before the split has no core file; offline, neither
@@ -199,16 +263,19 @@ async function fetchBundle(div) {
 }
 
 function revalidate(div, fresh) {
-  state.stale[div] = { fresh, offline: false };
+  // the season's own store, captured now: the reader may have switched
+  // seasons by the time the network answers
+  const { data, stale } = state;
+  stale[div] = { fresh, offline: false };
   fresh.then((b) => {
-    if (state.stale[div]?.fresh !== fresh) return;
-    delete state.stale[div];
-    state.data[div] = b;
-    dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div } }));
+    if (stale[div]?.fresh !== fresh) return;
+    delete stale[div];
+    data[div] = b;
+    if (data === state.data) dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div } }));
   }, () => {
-    if (state.stale[div]?.fresh !== fresh) return;
-    state.stale[div].offline = true;
-    dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div, offline: true } }));
+    if (stale[div]?.fresh !== fresh) return;
+    stale[div].offline = true;
+    if (data === state.data) dispatchEvent(new CustomEvent("dgpt:bundle", { detail: { div, offline: true } }));
   });
 }
 
@@ -222,23 +289,29 @@ addEventListener("online", () => {
 
 async function loadDiv(div) {
   const jobs = [];
-  if (!state.data[div]) {
+  const data = state.data;   // this season's store, whatever is on screen later
+  if (!data[div]) {
     jobs.push(swr(fetchBundle(div), [`data/${div}.core.json`, `data/${div}.json`]).then((r) => {
-      state.data[div] = rehydrate(r.value);   // a cached copy is raw JSON
-      if (r.fresh) revalidate(div, r.fresh);
+      data[div] = rehydrate(r.value);   // a cached copy is raw JSON
+      if (r.fresh && data === state.data) revalidate(div, r.fresh);
     }));
   }
   // absent until the pipeline has recorded a live event; the tab has its own
   // empty state rather than the page failing to render without it
+  const season = state.season;
+  const put = (key, v) => {
+    if (state.season === season) state[key] = v;
+    else stores[season ? String(season) : "live"][key] = v;
+  };
   for (const [key, path] of [["movers", "data/movers.json"], ["race", "data/liveodds.json"]]) {
     if (state[key] !== undefined) continue;
     jobs.push(swr(fetchJson(path), [path]).then((r) => {
-      state[key] = r.value;
-      if (r.fresh) r.fresh.then((v) => { state[key] = v; }, () => {});
-    }, () => { state[key] = null; }));
+      put(key, r.value);
+      if (r.fresh) r.fresh.then((v) => put(key, v), () => {});
+    }, () => put(key, null)));
   }
   await Promise.all(jobs);
-  return state.data[div];
+  return data[div];
 }
 
 /* The detail half, merged into the bundle the caller already holds, once per
@@ -300,6 +373,32 @@ function loadDetail(d) {
   return job;
 }
 
+/* What the two playoff events are called, for column labels and copy.
+
+   2026's playoffs were the Green Mountain Championship and the MVP Open, and
+   the bundle's `gmc_*` / `mvp_*` fields are named after them. From 2027 the
+   playoffs are other events (Ivy Hill, then Kansas City), so a bundle that
+   carries `meta.playoffs` — `[{ role: "playoff1" | "playoff2", short, name }]`,
+   in order — names them itself; one without it is a 2026 bundle and keeps the
+   2026 names. `p1`/`p2` are short labels (column headers), `p1Name`/`p2Name`
+   read in a sentence, `bid` is the Cup route the second playoff opens. */
+function playoffNames(meta) {
+  const pl = Array.isArray(meta && meta.playoffs) ? meta.playoffs : [];
+  const pick = (role, i) => pl.find((p) => p && p.role === role) || pl[i] || null;
+  const a = pick("playoff1", 0), b = pick("playoff2", 1);
+  const p1 = (a && a.short) || "GMC", p2 = (b && b.short) || "MVP";
+  return {
+    p1, p2,
+    p1Name: a ? a.name || a.short : "the Green Mountain Championship",
+    p2Name: b ? b.name || b.short : "the MVP Open",
+    // the 2026 prose said "GMC" and "the MVP Open"; a new bundle says what it says
+    p1Ref: a ? a.short || a.name : "GMC",
+    p2Ref: b ? b.short || b.name : "the MVP Open",
+    bid: `${p2} Bid`,
+    named: !!(a || b),
+  };
+}
+
 const fmtDShort = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
 
 /* How a Cup starting score reads: negatives as strokes under, 0 as even. */
@@ -342,4 +441,4 @@ const hrs = (min) => (min / 60).toFixed(min < 600 ? 1 : 0) + " h";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-export { $, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hasDetail, hm, hrs, loadDetail, loadDiv, ordinal, plural, readHash, state, updatedAt, writeHash };
+export { $, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hasDetail, hm, hrs, loadDetail, loadDiv, ordinal, playoffNames, plural, readHash, setSeason, src, state, storeKey, updatedAt, writeHash };

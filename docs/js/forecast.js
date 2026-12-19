@@ -4,7 +4,7 @@
    The site's main view. `toggleDetail` is exported as well as `renderForecast`
    because a player permalink (#mpo-75412) has to open a row from the shell. */
 
-import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, loadDetail, ordinal, state, writeHash } from "./core.js";
+import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, loadDetail, ordinal, playoffNames, state, writeHash } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, countedTids, eventLink, fieldCell, liveThru, liveTidSet, nameCell, placeTag, playoffNote, probClass, shortName, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
 import { eventProj, replay } from "./sim.js";
@@ -37,14 +37,25 @@ const COL_GLOSS = {
   mean_rank: "Average final standings position across all simulated seasons.",
 };
 
-const ACRONYMS = [
-  ["MPO / FPO", "The two divisions, Mixed Pro Open and Female Pro Open, each with its own standings, cut and Cup field."],
-  ["DGPT", "Disc Golf Pro Tour, whose standings this site forecasts."],
-  ["GMC", "The Green Mountain Championship, the first playoff event."],
-  ["MVP Open", "The MVP Open x OTB, the second playoff event. MVP is a disc maker, not an award: an \u201cMVP Bid\u201d is a Cup spot won by finishing high there."],
-  ["The Cup", "The Powerball Cup, the season-ending championship. It awards no points."],
-  ["PDGA", "Professional Disc Golf Association, the source of every result, rating and registration here."],
-];
+/* The playoff entries name the season's own playoffs (core.js
+   `playoffNames`): 2026's were GMC and the MVP Open, whose names the 2026
+   columns carry; a bundle with `meta.playoffs` names its own. */
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+function acronyms(meta) {
+  const pn = playoffNames(meta);
+  const playoffs = pn.named
+    ? [[pn.p1, `${cap(pn.p1Name)}, the first playoff event.`],
+       [pn.p2, `${cap(pn.p2Name)}, the second playoff event. A \u201c${pn.bid}\u201d is a Cup spot won by finishing high there from outside the cut.`]]
+    : [["GMC", "The Green Mountain Championship, the first playoff event."],
+       ["MVP Open", "The MVP Open x OTB, the second playoff event. MVP is a disc maker, not an award: an \u201cMVP Bid\u201d is a Cup spot won by finishing high there."]];
+  return [
+    ["MPO / FPO", "The two divisions, Mixed Pro Open and Female Pro Open, each with its own standings, cut and Cup field."],
+    ["DGPT", "Disc Golf Pro Tour, whose standings this site forecasts."],
+    ...playoffs,
+    ["The Cup", "The Powerball Cup, the season-ending championship. It awards no points."],
+    ["PDGA", "Professional Disc Golf Association, the source of every result, rating and registration here."],
+  ];
+}
 
 /* One definition list, from the columns actually on screen plus the acronyms
    they lean on. `<details>` rather than a scripted panel: it is keyboard- and
@@ -54,7 +65,7 @@ function colGuideHtml(cols, meta) {
     const def = c.title || COL_GLOSS[c.key];
     return def ? `<div><dt>${c.label}</dt><dd>${def}</dd></div>` : "";
   }).join("");
-  const acr = ACRONYMS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  const acr = acronyms(meta).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   return `<details class="colguide">
     <summary>What do these columns mean?</summary>
     <div class="cg-body">
@@ -92,10 +103,13 @@ function asIsBasis(meta) {
   }).join("; ");
 }
 
-const AS_IS_CUP = {
-  auto: ["", "automatic bid"],
-  mvp: ["MVP", "MVP Bid"],
-  invite: ["inv", "winner's invite, bottom seed"],
+const asIsCup = (meta) => {
+  const pn = playoffNames(meta);
+  return {
+    auto: ["", "automatic bid"],
+    mvp: [pn.p2, pn.bid],
+    invite: ["inv", "winner's invite, bottom seed"],
+  };
 };
 
 /* Rank, coloured by what it means for the Cup when the table is final (green
@@ -109,7 +123,7 @@ function asIsCell(p, meta) {
   const arrow = !mv ? "" : `<span class="${mv > 0 ? "pos" : "neg"} asis-mv">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</span>`;
   let cls = "", tag = "", why = "";
   if (meta.as_is.decides_cup) {
-    const entry = AS_IS_CUP[a.cup];
+    const entry = asIsCup(meta)[a.cup];
     if (entry) {
       cls = "pos";
       tag = entry[0] ? `<span class="pos asis-cup">${entry[0]}</span>` : "";
@@ -129,11 +143,29 @@ function asIsCell(p, meta) {
 // hidden for width: below 940px the table scrolls sideways in its own box with
 // Player pinned (UX_IDEAS rec 3), so a phone sees every column a desktop does.
 // `adv` columns only exist in the Advanced view.
+/* A playoff's per-player numbers. 2026 bundles carry them flat, named after
+   2026's playoffs (`p_gmc`, `p_mvp_cut`, …); a bundle that names its playoffs
+   by role may carry them as `players[].playoffs[role]` ({ p_field, p_cut,
+   reg }) instead. The flat field wins where both exist. */
+const PO_ROLE = { gmc: "playoff1", mvp: "playoff2" };
+const poVal = (p, which, flat, nested) =>
+  p[flat] ?? (p.playoffs && p.playoffs[PO_ROLE[which]] ? p.playoffs[PO_ROLE[which]][nested] : undefined) ?? 0;
+// the playoff columns are kept for a bundle that has playoffs to show: a
+// 2026 one (gmc_tid) or one that names them (meta.playoffs)
+const hasPlayoffs = (meta) => meta.gmc_tid != null || Array.isArray(meta.playoffs);
+
 function forecastCols(meta, adv = false) {
-  const perf = meta.field_size - meta.cut; // MVP-performance championship spots
+  const perf = meta.field_size - meta.cut; // second-playoff performance spots into the Cup
+  const pn = playoffNames(meta);
+  const po = hasPlayoffs(meta);
+  const playoffCut = (which) => (pn.named && Array.isArray(meta.playoffs)
+    ? (meta.playoffs.find((x) => x.role === PO_ROLE[which]) || {}).cut : undefined)
+    ?? meta[`${which}_cut`];
   const advCols = !adv ? [] : [
-    { key: "p_gmc_cut", label: "GMC pts cut", title: `P(top ${meta.gmc_cut} on points before GMC, before the field expands to fill)`, num: true, get: (p) => p.p_gmc_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_gmc_cut ?? 0)}</span>`, dir0: "desc" },
-    { key: "p_mvp_cut", label: "MVP pts cut", title: `P(top ${meta.mvp_cut} on points before the MVP Open: in without needing a GMC finish)`, num: true, get: (p) => p.p_mvp_cut ?? 0, cell: (p) => `<span class="dim">${fmtPct(p.p_mvp_cut ?? 0)}</span>`, dir0: "desc" },
+    ...(po ? [
+      { key: "p_gmc_cut", label: `${pn.p1} pts cut`, title: `P(top ${playoffCut("gmc")} on points before ${pn.p1Ref}, before the field expands to fill)`, num: true, get: (p) => poVal(p, "gmc", "p_gmc_cut", "p_cut"), cell: (p) => `<span class="dim">${fmtPct(poVal(p, "gmc", "p_gmc_cut", "p_cut"))}</span>`, dir0: "desc" },
+      { key: "p_mvp_cut", label: `${pn.p2} pts cut`, title: `P(top ${playoffCut("mvp")} on points before ${pn.p2Ref}: in without needing ${/^[aeiou]/i.test(pn.p1Ref) ? "an" : "a"} ${pn.p1Ref} finish)`, num: true, get: (p) => poVal(p, "mvp", "p_mvp_cut", "p_cut"), cell: (p) => `<span class="dim">${fmtPct(poVal(p, "mvp", "p_mvp_cut", "p_cut"))}</span>`, dir0: "desc" },
+    ] : []),
     { key: "exp_starts", label: "Proj. starts", title: "Projected events still to play (sum of attendance odds, playoff qualification included)", num: true, get: (p) => p.exp_starts ?? 0, cell: (p) => `<span class="dim">${(p.exp_starts ?? 0).toFixed(1)}</span>`, dir0: "desc" },
     { key: "proj_dropped", label: "Proj. dropped", title: "Expected points from banked finishes that the counting caps end up dropping", num: true, get: (p) => p.proj_dropped ?? 0, cell: (p) => `<span class="dim">${fmtPts(p.proj_dropped ?? 0)}</span>`, dir0: "desc" },
   ];
@@ -162,14 +194,16 @@ function forecastCols(meta, adv = false) {
     ...(meta.as_is ? [{ key: "as_is", label: "If over now", num: true,
       title: `Where they'd finish the standings if play stopped now and the event went final — not a forecast. ${asIsBasis(meta)}. ▲▼ = move from the current standings${meta.as_is.decides_cup ? ". Green = in the Cup field, red = out; MVP = MVP Bid, inv = winner's invite" : ""}`,
       get: (p) => p.as_is ? p.as_is.rank : 1e9, cell: (p) => asIsCell(p, meta), dir0: "asc" }] : []),
-    { key: "p_champ", label: "Cup", title: "P(in the Powerball Cup field) by any route: automatic bid, MVP Bid, or a winner's invite for a DGPT Elite Series or Major win (100% once won)", num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
+    { key: "p_champ", label: "Cup", title: `P(in the Powerball Cup field) by any route: automatic bid, ${pn.bid}, or a winner's invite for a DGPT Elite Series or Major win (100% once won)`, num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
     ...(hasCupWin ? [{ key: "p_cup_win", label: "Win Cup", title: `P(wins the Powerball Cup): four rounds played from each seed's starting strokes, in every season they qualify. Unlike Cup, a race: the field's odds sum to 100%`, num: true, get: (p) => p.p_cup_win ?? 0, cell: (p) => `<b class="${probClass(p.p_cup_win ?? 0)}">${fmtPct(p.p_cup_win ?? 0)}</b>`, dir0: "desc" }] : []),
     { key: "mean_pts", label: "Proj. pts", num: true, get: (p) => p.mean_pts, cell: (p) => `<span class="dim">${fmtPts(p.mean_pts)}</span>`, dir0: "desc" },
     ...distCols,
     { key: "p_cut", label: "Auto Bid", title: `P(top ${meta.cut} in the standings: automatic bid)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
-    { key: "p_mvp_qual", label: "MVP Bid", title: `P(Cup spot from a top-${perf} MVP Open finish, from outside the cut)`, num: true, get: (p) => p.p_mvp_qual, cell: (p) => `<span class="${probClass(p.p_mvp_qual)}">${fmtPct(p.p_mvp_qual)}</span>`, dir0: "desc" },
-    { key: "p_gmc", label: "GMC", title: `P(in the Green Mountain Championship field: signed up, or reached by a later wave — top ${meta.gmc_cut} on points, ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => p.p_gmc, cell: (p) => fieldCell(p.p_gmc, p.reg_gmc, "Green Mountain Championship"), dir0: "desc" },
-    { key: "p_mvp", label: "MVP", title: `P(in the MVP Open field: signed up, or reached by a later wave — top ${meta.mvp_cut} on points, plus the top ${meta.mvp_perf || 8} GMC finishers from outside that line)`, num: true, get: (p) => p.p_mvp, cell: (p) => fieldCell(p.p_mvp, p.reg_mvp, "MVP Open"), dir0: "desc" },
+    ...(po ? [
+      { key: "p_mvp_qual", label: pn.bid, title: `P(Cup spot from a top-${perf} ${pn.p2Ref.replace(/^the /, "")} finish, from outside the cut)`, num: true, get: (p) => p.p_mvp_qual ?? 0, cell: (p) => `<span class="${probClass(p.p_mvp_qual ?? 0)}">${fmtPct(p.p_mvp_qual ?? 0)}</span>`, dir0: "desc" },
+      { key: "p_gmc", label: pn.p1, title: `P(in the ${pn.p1Name.replace(/^the /, "")} field: signed up, or reached ${pn.named ? "on points" : "by a later wave"} — top ${playoffCut("gmc")} on points, ${meta.gmc_fill || 120} if it doesn't fill)`, num: true, get: (p) => poVal(p, "gmc", "p_gmc", "p_field"), cell: (p) => fieldCell(poVal(p, "gmc", "p_gmc", "p_field"), p.reg_gmc ?? p.playoffs?.playoff1?.reg, pn.p1Name.replace(/^the /, "")), dir0: "desc" },
+      { key: "p_mvp", label: pn.p2, title: `P(in the ${pn.p2Name.replace(/^the /, "")} field: signed up, or reached ${pn.named ? "on points" : "by a later wave"} — top ${playoffCut("mvp")} on points, plus the top ${meta.mvp_perf || 8} ${pn.p1Ref} finishers from outside that line)`, num: true, get: (p) => poVal(p, "mvp", "p_mvp", "p_field"), cell: (p) => fieldCell(poVal(p, "mvp", "p_mvp", "p_field"), p.reg_mvp ?? p.playoffs?.playoff2?.reg, pn.p2Name.replace(/^the /, "")), dir0: "desc" },
+    ] : []),
     { key: "rating", label: "Rating", num: true, get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
     { key: "starts", label: "Starts", num: true, get: (p) => p.banked.length, cell: (p) => `<span class="dim">${p.banked.length}</span>`, dir0: "desc" },
     { key: "mean_rank", label: "Proj. rank", num: true, get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
@@ -310,6 +344,7 @@ function openNames(el) {
 
 function renderForecast(d) {
   const meta = d.meta;
+  const pn = playoffNames(meta);
   // "all" was a third column mode, from before the table stopped hiding
   // columns for width; anything that still carries it reads as Standard
   if (state.colsMode === "all") state.colsMode = "auto";
@@ -376,9 +411,9 @@ function renderForecast(d) {
     </div>
     <p class="fc-scope">${scope}</p>
     <p class="dim" style="font-size:.75rem;margin-top:6px">Click a column to sort · click a row for events and the what-if · tap or hover a sparkline for exact odds · on a narrow screen the table swipes sideways and Player stays put.
-    <b>Cup</b> = Auto Bid + MVP Bid + winner's invites, so it already counts the chance of winning a remaining event. 🥇 = won a points event this season (a Disc Golf Pro Tour (DGPT) Elite Series or Major win is a guaranteed Cup spot).
-    GMC and the MVP Open are the two playoff events — every name the columns use is spelled out in the <button class="linkbtn" id="fc-names">column guide</button>.
-    <br>${playoffNote(meta)}</p>`;
+    <b>Cup</b> = Auto Bid + ${pn.bid} + winner's invites, so it already counts the chance of winning a remaining event. 🥇 = won a points event this season (a Disc Golf Pro Tour (DGPT) Elite Series or Major win is a guaranteed Cup spot).
+    ${pn.named ? `${cap(pn.p1Name)} and ${pn.p2Name}` : "GMC and the MVP Open"} are the two playoff events — every name the columns use is spelled out in the <button class="linkbtn" id="fc-names">column guide</button>.
+    ${d.events && d.events.length ? `<br>${playoffNote(meta)}` : ""}</p>`;
 
   // switching the movers window re-renders, so remember the panel was open
   el.querySelectorAll(".movers-seg button").forEach((b) =>
@@ -511,7 +546,7 @@ function wireWhatif(detail, p, d) {
 
 
 const DOUBLES_NOTE = "No partner listed yet: projected with a field-average partner. Teams update from registration.";
-const PLAYOFF_NOTE = "Not signed up. Later registration waves haven't opened, so this field is modelled from the qualification rules.";
+const PLAYOFF_NOTE = "Not signed up yet, so this field is modelled from the qualification rules.";
 const SIGNED_NOTE = "On the signup list: in this field in every simulation, whatever the standings do.";
 const PLAYIN_NOTE = "Not directly qualified: reaches Worlds only through the one-round play-in.";
 
@@ -554,9 +589,13 @@ function detailHtml(p, d) {
         : ` <span class="note-flag" ${tipAttrs(`${DOUBLES_NOTE}`)}>⚑ ${p.dbl ? "partner TBD" : "teams TBD"}</span>`;
     }
     if (e.cls === "playoff") {
+      // 2026 bundles name the playoffs by tid (gmc_tid / mvp_tid); a bundle
+      // with meta.playoffs carries each one's tid, signups and field_set by role
+      const role = Array.isArray(meta.playoffs) ? meta.playoffs.find((x) => x.tid === e.tid) : null;
       const isGmc = e.tid === meta.gmc_tid;
-      const signed = isGmc ? p.reg_gmc : e.tid === meta.mvp_tid ? p.reg_mvp : 0;
-      const done = isGmc ? meta.gmc_field_set : meta.mvp_field_set;
+      const signed = role ? p.playoffs?.[role.role]?.reg || 0
+        : isGmc ? p.reg_gmc : e.tid === meta.mvp_tid ? p.reg_mvp : 0;
+      const done = role ? !!role.field_set : isGmc ? meta.gmc_field_set : meta.mvp_field_set;
       note += signed ? ` <span class="chip" ${tipAttrs(`${SIGNED_NOTE}`)}>signed up</span>`
         : done ? ""   // field is final and they are not in it: nothing to caveat
         : ` <span class="note-flag" ${tipAttrs(`${PLAYOFF_NOTE}`)}>⚑ not signed up</span>`;
@@ -593,7 +632,7 @@ function detailHtml(p, d) {
     ["Cup", p.p_champ],
     ...(meta.cup_rounds > 0 ? [["Win Cup", p.p_cup_win ?? 0]] : []),
     ["Auto Bid", p.p_cut],
-    ["MVP Bid", p.p_mvp_qual],
+    [playoffNames(meta).bid, p.p_mvp_qual ?? 0],
   ].map(([lbl, v]) => `${lbl} <b>${fmtPctExact(v)}</b>`).join(" · ");
 
   return `<p class="exact-odds">Unrounded: ${exact}
