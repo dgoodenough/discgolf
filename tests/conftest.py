@@ -56,7 +56,7 @@ def season_2027():
 
 
 @pytest.fixture(autouse=True)
-def _isolate(monkeypatch, tmp_path):
+def _isolate(_season_2026, monkeypatch, tmp_path):
     """Per-test reset of process-level caches, a hard network guard, and
     disk-cache paths pointed away from the repo's real data/cache."""
     live_api._memo.clear()
