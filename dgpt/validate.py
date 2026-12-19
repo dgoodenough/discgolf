@@ -25,7 +25,7 @@ import urllib.request
 
 from . import standings
 
-STATMANDO = "https://statmando.com/rankings/dgpt/{div}"
+STATMANDO = "https://statmando.com/rankings/dgpt/{div}"   # the 2026 page; the spec's wins
 UA = {"User-Agent": "Mozilla/5.0 (dgpt-forecast validation; github.com/dgoodenough/discgolf)"}
 TOLERANCE = 0.02  # points; StatMando displays 2 decimals
 MIN_ROWS = 50      # fewer parsed rows than this = page empty / mid-update / reshaped
@@ -34,14 +34,38 @@ FETCH_ATTEMPTS = 4
 FETCH_RETRY_WAIT = 120  # seconds; rankings pages are briefly empty while they ingest
 
 
+_PAGE_SEASON: dict[str, int | None] = {}
+
+
+def _url(division: str) -> str:
+    from . import config, season
+    tmpl = (season.current().raw.get("validate") or {}).get("statmando_url") or STATMANDO
+    return tmpl.format(div=division.lower(), season=config.SEASON)
+
+
+def page_season(raw: str) -> int | None:
+    """The season a rankings page says it shows, from its title and headings
+    (None when it does not say). StatMando's page rolls over on its own
+    schedule, not ours (audit #61): diffing our 2027 table against its 2026
+    one would go red for a reason that is nobody's bug."""
+    for tag in ("title", "h1", "h2"):   # the most specific place first
+        heads = " ".join(re.findall(rf"<{tag}[^>]*>(.*?)</{tag}>", raw, re.S | re.I))
+        text = html.unescape(re.sub(r"<[^>]+>", " ", heads))
+        years = {int(y) for y in re.findall(r"\b(20[2-3]\d)\b", text)}
+        if years:
+            return max(years)
+    return None
+
+
 def statmando_totals(division: str) -> tuple[dict[str, float], int]:
     """Parsed {name: points} plus the page's raw <tr> count. The row count
     separates 'their table is empty' (a handful of rows: header + footnote,
     observed 2026-07-13 while FPO awaited TD reports) from 'rows exist but we
     can't parse them' (a real layout change)."""
-    req = urllib.request.Request(STATMANDO.format(div=division.lower()), headers=UA)
+    req = urllib.request.Request(_url(division), headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r:
         raw = r.read().decode("utf-8", "replace")
+    _PAGE_SEASON[division] = page_season(raw)
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", raw, re.S)
     out: dict[str, float] = {}
     for row in rows:
@@ -55,6 +79,13 @@ def statmando_totals(division: str) -> tuple[dict[str, float], int]:
 
 def check(division: str) -> tuple[list[str], list[str], bool]:
     """Returns (errors, warnings, skipped) for one division."""
+    from . import config, schedule
+    # Nothing banked this season (a preseason): there is no table of ours to
+    # check, and StatMando is still showing last season's. Skipped, and said
+    # so — not red, and not a green "matches exactly" either.
+    if not any(r["completed"] and r[division.lower()] for r in schedule.load()):
+        return [], [f"{division}: no {config.SEASON} points event banked yet — "
+                    "nothing to validate (cross-check skipped)"], True
     # Retry a thin parse: the Monday run lands while StatMando ingests the
     # weekend's results, and a division's page can be briefly empty (observed
     # 2026-07-13: MPO parsed fine while FPO returned 0 rows minutes after the
@@ -77,6 +108,11 @@ def check(division: str) -> tuple[list[str], list[str], bool]:
                         "Sunday night through midweek); cross-check skipped"], True
         return [f"{division}: StatMando has {n_tr} table rows but only {len(official)} parsed "
                 f"after {FETCH_ATTEMPTS} attempts — page layout may have changed"], [], False
+    shown = _PAGE_SEASON.get(division)
+    if shown is not None and shown != config.SEASON:
+        return [], [f"{division}: StatMando's page shows the {shown} season, ours is "
+                    f"{config.SEASON} — their rankings have not rolled over yet; "
+                    "cross-check skipped"], True
     ours = {r["name"]: r["points"] for r in standings.compute(division)}
 
     errors, warnings = [], []
@@ -110,7 +146,8 @@ def main() -> None:
     all_errors += [f"banked-points cross-check: {k}" for k in banked_errors]
     for division in ("MPO", "FPO"):
         errors, warnings, skip = check(division)
-        matched_msg = ("SKIPPED (reference not published)" if skip
+        matched_msg = ("SKIPPED (" + (warnings[0].split(" — ")[-1] if warnings else
+                                     "reference not published") + ")" if skip
                        else "OK" if not errors else f"{len(errors)} ISSUE(S)")
         print(f"{division}: {matched_msg}")
         for w in warnings[:10]:
@@ -125,8 +162,8 @@ def main() -> None:
               "cross-check, the rest vs StatMando) — engine drift or their site mid-update")
         sys.exit(1)
     if skipped:
-        print(f"\nvalidation passed with skips: {', '.join(skipped)} unavailable on StatMando "
-              "(table not published) — checked divisions match exactly")
+        print(f"\nvalidation passed with skips: {', '.join(skipped)} not cross-checked "
+              "(reason above) — any checked division matches exactly")
     else:
         print("\nvalidation passed: our standings match StatMando exactly")
 

@@ -33,6 +33,18 @@ import hashlib
 from . import config, schedule
 
 SNAP_DIR = config.REPO_ROOT / "predictions"
+
+
+def history_path(division: str, season: int | None = None, base=None):
+    """One history file per season (audit #56): a 2027 snapshot must never
+    land in 2026's file, or every window and grade spanning January would mix
+    two seasons. 2026's file keeps the name it had all season
+    (`history_<div>.csv`, season spec `history_csv`) and is never rewritten;
+    later seasons are `history_<div>_<season>.csv`."""
+    from . import season as _season
+    year = season or config.SEASON
+    pattern = _season.load(year).raw.get("history_csv") or "history_{div}_{season}.csv"
+    return (base or SNAP_DIR) / pattern.format(div=division.lower(), season=year)
 FIELDS = [
     "snapshot_date", "taken_at", "events_completed", "division",
     "pdga_number", "name", "rating", "cur_rank", "cur_points",
@@ -67,10 +79,10 @@ def _rows(res, division: str, n_completed: int, date: str, taken: str,
         # blank is reserved for pre-schema rows, and most players are on no
         # playoff list, so the two must stay distinguishable or every first
         # sign-up would look like missing history.
+        # By role: each playoff's own tid (2026 GMC / MVP, 2027 Ivy Hill / KC).
         signed = ";".join(
-            str(tid) for tid, flags in
-            ((config.TID_GMC, res.reg_gmc), (config.TID_MVP, res.reg_mvp))
-            if flags[i]
+            str(po["tid"]) for po in (getattr(res, "playoffs", None) or ())
+            if po["reg"][i]
         ) or "-"
         rows.append({
             "snapshot_date": date,
@@ -125,7 +137,7 @@ def record(res, division: str, *, violations: list[str] | None = (),
     checks = CHECKS_UNCHECKED if violations is None else CHECKS_OK
 
     SNAP_DIR.mkdir(exist_ok=True)
-    path = SNAP_DIR / f"history_{division.lower()}.csv"
+    path = history_path(division)
     today = dt.date.today().isoformat()
     n_completed = sum(1 for r in schedule.load() if r["completed"] and r[division.lower()])
     rows = _rows(res, division, n_completed, today,

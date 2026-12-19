@@ -1,0 +1,30 @@
+tournament_id,name,cls,start_date,end_date,mpo,fpo,fpo_points,completed,short_name,group,placeholder,calendar_id
+109873,Cherry Blossom Open,jomez,2027-02-26,2027-02-28,True,True,True,False,Cherry Blossom Open,jomez,False,270001
+270002,Supreme Flight Open,elite,2027-03-12,2027-03-14,True,True,True,False,Supreme Flight Open,us,True,270002
+270003,Big Easy Open,elite,2027-03-19,2027-03-21,True,True,True,False,Big Easy Open,us,True,270003
+270004,Queen City Classic,elite,2027-04-02,2027-04-04,True,True,True,False,Queen City Classic,us,True,270004
+109368,Blue Ridge Championship,jomez,2027-04-09,2027-04-11,True,True,True,False,Blue Ridge Championship,jomez,False,270005
+270006,PDGA Champions Cup,major,2027-04-15,2027-04-18,True,True,True,False,Champions Cup,us,True,270006
+109619,Tulsa Open at POSTOAK,jomez,2027-04-23,2027-04-25,True,True,True,False,Tulsa Open,jomez,False,270007
+270008,The Open at Austin,elite_plus,2027-04-29,2027-05-02,True,True,True,False,The Open at Austin,us,True,270008
+270009,Morley Field Classic,jomez,2027-05-14,2027-05-16,True,True,True,False,Morley Field Classic,jomez,True,270009
+270011,OTB Open,elite_plus,2027-05-20,2027-05-23,True,True,True,False,OTB Open,us,True,270011
+270012,Redwood Open at Brooktrails,jomez,2027-05-28,2027-05-30,True,True,True,False,Redwood Open,jomez,True,270012
+270014,Cascade Challenge,elite,2027-06-04,2027-06-06,True,True,True,False,Cascade Challenge,us,True,270014
+270015,PDGA Pro World Championships,major,2027-06-16,2027-06-20,True,True,True,False,Pro Worlds,us,True,270015
+270017,European Disc Golf Festival,elite,2027-07-09,2027-07-11,True,True,True,False,European Disc Golf Festival,eu,True,270017
+270018,Krokhol Open,elite,2027-07-16,2027-07-18,True,True,True,False,Krokhol Open,eu,True,270018
+270019,European Open,major,2027-07-22,2027-07-25,True,True,True,False,European Open,eu,True,270019
+270021,Eagles Crossing Open hosted by Go Throw,jomez,2027-07-30,2027-08-01,True,True,True,False,Eagles Crossing Open,jomez,True,270021
+270022,Ledgestone Open,elite_plus,2027-08-05,2027-08-08,True,True,True,False,Ledgestone Open,us,True,270022
+270023,DGPT Doubles Championship at the Preserve,doubles,2027-08-13,2027-08-15,True,True,True,False,Doubles Championship,us,True,270023
+270024,U.S. Women's Disc Golf Championship,major,2027-08-19,2027-08-22,False,True,True,False,USWDGC,us,True,270024
+270025,Discraft Great Lakes Open,elite_plus,2027-08-26,2027-08-29,True,True,True,False,Great Lakes Open,us,True,270025
+270026,LWS Open at Idlewild,elite,2027-09-03,2027-09-05,True,True,True,False,Idlewild,us,True,270026
+270027,Greater Toronto Open,jomez,2027-09-10,2027-09-12,True,True,True,False,Greater Toronto Open,jomez,True,270027
+270029,Green Mountain Championship,elite_plus,2027-09-16,2027-09-19,True,True,True,False,Green Mountain Championship,us,True,270029
+270030,The Classic at Maple Hill,elite_plus,2027-09-23,2027-09-26,True,True,True,False,Classic at Maple Hill,us,True,270030
+270031,United States Disc Golf Championship,major,2027-10-07,2027-10-10,True,False,False,False,USDGC,us,True,270031
+270032,DGPT Playoffs at Ivy Hill,playoff,2027-10-14,2027-10-17,True,True,True,False,Ivy Hill,us,True,270032
+270033,Kansas City Wide Open,playoff,2027-10-21,2027-10-24,True,True,True,False,Kansas City Wide Open,us,True,270033
+270034,Powerball Cup,championship,2027-11-04,2027-11-07,True,True,True,False,Powerball Cup,us,True,270034

@@ -17,10 +17,10 @@ Hill. 2027 changes all three (`data/schedule_2026.csv` vs
 | Powerball Cup | Ivy Hill, Oct 15–18 | Austin, Nov 4–7 |
 | MPO majors | 3 (CC, EO, Worlds) | 4 (+ USDGC) |
 
-Status: **audit only, nothing changed.** Line numbers are against `main` as
-of 2026-12-09 (343 tests passing). Other work is in flight on `config.py`,
-`fields.py`, `refresh.py`, `export.py` and the site, so expect drift; grep
-the symbol, not the line.
+Status: **the pipeline rollover has shipped (2026-12-19); see §7 for what
+shipped and what is deferred.** The audit below is kept as written: line
+numbers are against `main` as of 2026-12-09 (343 tests passing), so grep the
+symbol, not the line.
 
 Classes used throughout:
 
@@ -745,3 +745,83 @@ not read in full and a qualification section further down the announcement
 cannot be ruled out. Read the announcement before filling section 5. One
 search result was this site's own `how-it-works.html`; it is a model
 description, not a source.
+
+
+---
+
+## 7. What shipped (2026-12-19)
+
+The pipeline half of the rollover, following §4.2's order. `config.SEASON` is
+2027; the next daily refresh builds the 2027 schedule and publishes a
+preseason 2027 forecast.
+
+| §4.2 step | shipped as | audit items closed |
+|---|---|---|
+| 1 season spec | `data/seasons/2026.json` + `dgpt/season.py`; `config.use_season()` re-exports it under the old names. `tests/test_season.py` pins it to the old literals; `tests/test_golden_2026.py` pins three tiny-world bundles and the projection byte-identical (every pre-existing field) | 1-20 (as data) |
+| 1b 2027 spec | `data/seasons/2027.json`: §5a/§5b by role, every block `status: assumed` with a `why`, emitted as `meta.season_spec.assumed` | 67-69 |
+| 2 2027 world | `tests/world_2027.py`, `tests/test_rollover_2027.py` (calendar build, Ivy Hill / KC, GMC as DGPT+, MPO-only USDGC, FPO-only USWDGC -> Throw Pink, doubles and placeholder with no 2026 ids, preseason, end-to-end refresh) | 97 |
+| 3 roles | `season.roles()` raises on a misfit. simulate: playoffs, Cup, doubles, Worlds by role; routing by pool (no `else`); banked invites by class; majors array widens; live Cup by role. fields: phases by role, `after_role`; 2027 lists final only once the event before is banked (per division). asis perf source, snapshot `signed`, movers signups by role | 6-9, 32-39, 44, 46, 49, 54, 55 |
+| 4 schedule | `schedule.build` dispatches on `schedule.mode`. 2026 `pdga_listing` unchanged, rules from the spec. 2027 `calendar`: the DGPT calendar decides names, dates, classes, Jomez; PDGA ids linked by date + tier + half the name, never a guessed tie; unlinked events keep a 2700xx placeholder id (never fetched, never banked, a red invariant once started). Live file `data/schedule_live_2027.csv`; the calendar `data/schedule_2027.csv` (+ `pdga_id`) is never overwritten. EU group from the calendar's tour | 10, 11, 18, 21-23, 42 |
+| 5 one engine | `dgpt/postseason.py`: the ladder (gate, fill, perf path, signup list, banked result) and the Cup perf path; simulate and project both run it (projection golden byte-identical) | 73 (engine), 71 |
+| 6 export | generic fields added, legacy kept and filled by role (below) | 52 (schema) |
+| 7 history | `snapshot.history_path`: 2026 keeps `history_<div>.csv` (untouched), 2027+ `history_<div>_<season>.csv`; evaluate / scorecard / movers / ratingdrift read by season | 56 |
+| 8 mechanics | `refresh` survives an empty table (#59) and projects 2027 from the frozen 2026 table (#60, What-if and EuroTour unchanged); `validate` skips (said so) preseason and while StatMando shows another season (#61), URL from the spec; cache key by season (#93); ratings read the previous year under a thin new one | 59-61, 93 |
+| 9 flip | `config.SEASON = 2027`; `data/schedule_live_2027.csv` committed for the gate | — |
+
+Also new: `dgpt/priorseason.py` + `data/seasons/final_2026_{mpo,fpo}.json`
+(frozen from the published 2026-12-18 bundles: 689 MPO / 209 FPO rows) — the
+preseason roster, the prior-season participation base, and the projection's
+table. Invitational fields (spec `invitationals`): the USDGC field is
+exempt names + top non-exempt finishers at each listed qualifier, in date
+order, banked or per sim (44 unmodelled entrants counted, not drawn); Throw
+Pink the same at half the spots plus the USWDGC champion, published as
+`players[].invites`.
+
+### Export fields (the site reads `export.py`)
+
+Kept, now filled by role: `gmc_tid` / `mvp_tid` (2027: Ivy Hill / KC),
+`gmc_cut`, `gmc_fill`, `mvp_cut`, `mvp_perf`, `gmc_signups`, `mvp_signups`,
+`gmc_field_set`, `mvp_field_set`, `reg_phases.gmc` / `.mvp` (empty in 2027),
+`dbl_tid`, `worlds_tid`, players' `p_gmc`, `p_mvp`, `p_gmc_cut`, `p_mvp_cut`,
+`p_mvp_qual` (Cup spot via the final playoff), `reg_gmc`, `reg_mvp`.
+
+Added: `meta.season_spec {season, status, assumed[]}`, `meta.preseason`,
+`meta.playoffs[] {role, legacy, tid, name, short, start, end, completed,
+placeholder, cut, fill, perf_from, perf_spots, signups, field_set}`,
+`meta.championship {tid, name, short, perf_from, cut, field_size, rounds}`,
+`meta.invitationals {key: {label, tid, points, unmodelled, exempt, signups,
+field_set}}`, `meta.prior_season`; `players[].playoffs {role: {p_field,
+p_cut, reg}}`, `players[].invites {usdgc|throw-pink: p}`, `players[].prior
+{rank, points}`; `schedule[].short`, `schedule[].placeholder`;
+`events[].short`, `events[].placeholder`.
+
+### Deferred
+
+- **Site copy** (§2.7, #77-#90): columns and chips still say GMC / MVP, and
+  how-it-works states the 2026 rules. The data is right; the labels are the
+  site's (`meta.playoffs[].short`). A placeholder tid must not be linked to
+  pdga.com (`schedule[].placeholder`).
+- **The "2027" projection tab** keeps generating: the What-if tab reads its
+  `meta.whatif` and the EuroTour tab shares its engine. It now duplicates the
+  live forecast; retire it once What-if reads the live bundle.
+- **EuroTour tab vs §6**: it models the published categories, but its roster
+  is still the 2026 DGPT table's Europeans (domestic-only players missing),
+  the Latvian Open is not in the calendar, "designated" nationals are
+  assumed to be every federation, and it projects from 2026 rather than
+  banking 2027 EuroTour results. Not rebuilt.
+- **Play-ins (#12, #38, §5b 18)**: no 2027 play-in is modelled; the weekly
+  "qualification spot" placeholder check on signup lists is not built.
+- **Doubles registration URL (§5b 17)**: ask the owner when the PDGA lists the
+  2027 Doubles (`events.doubles.reg_url`).
+- **Unmodelled invitational entrants** are counted, not drawn as opponents
+  (the USDGC's 44 are mostly below the modelled field, so places move little).
+- **Early-invite waves** (§5b) not modelled, by the owner's choice.
+- **Tour cards**: cohort priors still read the 2026 lists (#43, §5 item 20);
+  the tour-card status dots are another branch's `dgpt/tourcards.py`.
+- **Participation weighting**: the 2026 season counts at full weight for all
+  of 2027 (no decay).
+- **swings / live odds**: `swings.json` is per season (empty until a 2027
+  event is live); `liveodds.json` keeps showing the last 2026 event until one.
+- **StatMando's 2027 URL** is unknown (statmando.com was not reachable from
+  here); `validate.statmando_url` takes `{season}` once it is.
+

@@ -75,8 +75,17 @@ MIN_PLACES = 3
 # stays as it is; do not "lift" it.
 REG_GATED_CLASSES = ("playoff", "championship")
 
-# Playoff events whose signup list is tracked, in the order the column reads.
-SIGNUP_TIDS = (config.TID_GMC, config.TID_MVP)
+def signup_tids(bundle: dict) -> tuple:
+    """The playoffs whose signup lists are tracked, in the order the `signed`
+    column reads: the bundle's own playoffs by role (2026 GMC / MVP, 2027
+    Ivy Hill / KC), so the panel follows the season it is reading."""
+    meta = bundle.get("meta") or {}
+    if meta.get("gmc_tid") or meta.get("mvp_tid"):
+        return (meta.get("gmc_tid"), meta.get("mvp_tid"))
+    rows = sorted((r for r in bundle.get("schedule") or () if r.get("cls") == "playoff"),
+                  key=lambda r: (r.get("start") or r.get("end") or "", r["tid"]))
+    tids = [r["tid"] for r in rows][:2]
+    return tuple(tids + [None] * (2 - len(tids)))
 
 
 # The "driver" tag (notes/MOVERS_DESIGN.md §9b): one word per row naming the
@@ -122,6 +131,7 @@ def _live_endpoint(bundle: dict) -> dict[int, dict]:
     difference from a real snapshot is that this one is current.
     """
     tids = [e["tid"] for e in bundle.get("events", [])]
+    signup = signup_tids(bundle)
     out: dict[int, dict] = {}
     for p in bundle.get("players", []):
         att = p.get("att") or []
@@ -138,7 +148,7 @@ def _live_endpoint(bundle: dict) -> dict[int, dict]:
             # a bundle predating the signup fields, which we cannot diff
             "signed": ";".join(
                 str(tid) for tid, key in
-                zip(SIGNUP_TIDS, ("reg_gmc", "reg_mvp")) if p.get(key)
+                zip(signup, ("reg_gmc", "reg_mvp")) if tid and p.get(key)
             ) or ("-" if "reg_gmc" in p else ""),
             "mean_rank": p.get("mean_rank", ""),
         }
@@ -473,7 +483,10 @@ def write_movers() -> None:
     today = dt.date.today()
     out: dict[str, dict] = {}
     for div in ("MPO", "FPO"):
-        path = config.REPO_ROOT / "predictions" / f"history_{div.lower()}.csv"
+        # this season's snapshots only (snapshot.history_path); preseason
+        # there are none, and every window reads n/a rather than last season
+        from . import snapshot
+        path = snapshot.history_path(div, base=config.REPO_ROOT / "predictions")
         if not path.exists():
             out[div.lower()] = {w: None for w in WINDOWS}
             continue

@@ -7,6 +7,7 @@ and completed-event responses are cached to disk since they never change.
 from __future__ import annotations
 
 import json
+import re
 import os
 import time
 import urllib.error
@@ -131,8 +132,21 @@ _last_request = 0.0
 _memo: dict[str, dict] = {}
 
 
+_TOURN_ID = re.compile(r"TournID=(\d+)")
+
+
+def _placeholder_url(url: str) -> bool:
+    m = _TOURN_ID.search(url)
+    return bool(m) and config.is_placeholder(int(m.group(1)))
+
+
 def _get(url: str, cache_file: Path | None = None) -> dict:
     global _last_request
+    if _placeholder_url(url):
+        # A synthetic id for an event the PDGA has not created (the season
+        # spec's placeholder_ids): there is nothing to ask, so it reads
+        # exactly like an event live scoring does not have yet.
+        raise urllib.error.HTTPError(url, 404, "placeholder id, never fetched", None, None)
     if cache_file and cache_file.exists():
         return json.loads(cache_file.read_text(encoding="utf-8"))
     if url in _memo:
@@ -492,7 +506,11 @@ def doubles_teams(tournament_id: int, division: str) -> dict[int, dict]:
     except Exception:
         pass
 
-    # 2) DGS registration page fallback
+    # 2) DGS registration page fallback — only where the season spec knows
+    # this season's page (2027: not yet). Reading 2026's page for a 2027
+    # event would pay 2026's partners (audit #7).
+    if not config.DOUBLES_REG_URL:
+        return out
     try:
         req = urllib.request.Request(config.DOUBLES_REG_URL, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -640,6 +658,9 @@ def page_registrants(tournament_id: int) -> frozenset[int]:
     if tournament_id in _page_memo:
         return _page_memo[tournament_id]
     found: frozenset[int] = frozenset()
+    if config.is_placeholder(tournament_id):   # no PDGA page to read
+        _page_memo[tournament_id] = found
+        return found
     try:
         raw = _fetch_page(EVENT_PAGE.format(tid=tournament_id))
         if any(m in raw for m in PAGE_MARKERS):

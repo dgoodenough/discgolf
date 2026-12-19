@@ -1,0 +1,71 @@
+{
+  "season": 2026,
+  "status": "official",
+  "_doc": "The 2026 DGPT rulebook as data (notes/SEASON_ROLLOVER.md §4). Every value here reproduces what dgpt/config.py hardcoded through the 2026 season; tests/test_season.py holds the two equal and tests/test_golden_2026.py holds the pipeline's output byte-identical. Roles (the playoffs, the Cup, the doubles event) are matched to schedule rows by class and date order, never by tournament id.",
+  "legacy_tids": {"TID_HEINOLA": 96413, "TID_DOUBLES": 96416, "TID_GMC": 96418, "TID_MVP": 96419,
+                  "TID_CHAMPIONSHIP": 96421, "TID_USWDGC": 97341, "TID_USDGC": 97346},
+  "schedule": {
+    "mode": "pdga_listing",
+    "live_csv": "schedule_2026.csv",
+    "side_csv": "side_events_2026.csv",
+    "tiers": ["ES", "M", "A"],
+    "major_tids": {"MPO": [97336, 97339, 97344], "FPO": [97336, 97339, 97344, 97341]},
+    "fpo_no_points": [96413],
+    "es_name_rules": [["Powerball Cup", "championship"], ["Doubles", "doubles"], ["^DGPT\\s*\\+", "elite_plus"], ["Playoffs", "playoff"]],
+    "es_tid_rules": {"96421": "championship", "96416": "doubles"},
+    "jomez_name": "JomezPro",
+    "jomez_exclude": ["Finale"],
+    "jomez_seed_tids": [102001],
+    "eu_tids": [97339, 96411, 96412, 96413],
+    "end_date_extensions": {"96419": "2026-09-28"}
+  },
+  "points": {
+    "base_curves": "pointslogic/base_curves_2025.csv",
+    "multipliers": {"elite": 1.0, "doubles": 1.0, "elite_plus": 1.3333333333333333, "playoff": 1.6666666666666667, "major": 2.0, "jomez": 0.0, "championship": 0.0},
+    "jomez_bands": [[1, 20.0], [5, 10.0], [10, 5.0]],
+    "count": {"dgpt": 10, "playoff": 2, "major": 2}
+  },
+  "events": {
+    "doubles": {"reg_url": "https://www.discgolfscene.com/tournaments/DGPT_Doubles_Championship_at_The_Preserve_2026/registration"},
+    "worlds": {"tid": 97344, "playin_tid": 106696, "playin_spots": {"MPO": 6, "FPO": 2}, "playin_rounds": 1}
+  },
+  "postseason": {
+    "playoffs": [
+      {"role": "playoff1", "legacy": "gmc", "short": "Green Mountain Championship",
+       "cut": {"MPO": 100, "FPO": 50}, "fill": {"MPO": 120, "FPO": 60},
+       "final_after": "reg_phases",
+       "reg_phases": [
+         {"opens": "2026-03-23T18:00:00Z", "label": "Full Tour Card holders", "min_rating": {"MPO": 1010, "FPO": 930}},
+         {"opens": "2026-08-13T16:00:00Z", "label": "DGPT standings wave 1", "top": {"MPO": 60, "FPO": 30}},
+         {"opens": "2026-09-01T16:00:00Z", "label": "DGPT standings wave 2", "top": {"MPO": 100, "FPO": 50}}
+       ]},
+      {"role": "playoff2", "legacy": "mvp", "short": "MVP Open",
+       "cut": {"MPO": 72, "FPO": 36}, "perf": {"from": "playoff1", "spots": {"MPO": 8, "FPO": 4}},
+       "final_after": "reg_phases",
+       "reg_phases": [
+         {"opens": "2026-08-13T22:00:00Z", "label": "Tier 1 invites (post-Ledgestone)", "top": {"MPO": 50, "FPO": 25}},
+         {"opens": "2026-09-01T16:00:00Z", "label": "Tier 2 invites (post-Worlds)", "top": {"MPO": 72, "FPO": 36}},
+         {"opens": "2026-09-21T00:00:00Z", "label": "GMC performance qualifiers", "after_role": "playoff1", "perf": "playoff2"}
+       ]}
+    ],
+    "championship": {
+      "short": "Powerball Cup",
+      "standings_cut": {"MPO": 28, "FPO": 18}, "field_size": {"MPO": 32, "FPO": 20},
+      "perf_from": "playoff2", "rounds": 4,
+      "start_strokes": {"MPO": [[1, -7], [2, -6], [4, -5], [8, -4], [12, -3], [16, -2], [24, -1], [28, 0]],
+                        "FPO": [[1, -6], [2, -5], [4, -4], [8, -3], [12, -2], [16, -1], [18, 0]]}
+    },
+    "invite_exclude_classes": ["jomez", "doubles"]
+  },
+  "side_events": [
+    {"key": "usdgc", "tid": 97346, "divisions": ["MPO"]},
+    {"key": "throw-pink", "tid": 102613, "name": "Throw Pink", "divisions": ["FPO"]}
+  ],
+  "side_search_tiers": ["XA", "XM", "NT"],
+  "invitationals": [],
+  "history_csv": "history_{div}.csv",
+  "tour_cards": {"MPO": "tourcard_2026_mpo.csv", "FPO": "tourcard_2026_fpo.csv"},
+  "participation": {"prior_season": null},
+  "validate": {"statmando_url": "https://statmando.com/rankings/dgpt/{div}"},
+  "projection": {"next_season": 2027, "schedule_csv": "schedule_2027.csv"}
+}

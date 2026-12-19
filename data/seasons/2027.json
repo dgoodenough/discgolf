@@ -1,0 +1,136 @@
+{
+  "season": 2027,
+  "status": "assumed",
+  "_doc": "2027 DGPT rules. The DGPT has published the calendar and nothing else, so every rule block below is 2026's carried forward BY ROLE (owner, 2026-12-19; notes/SEASON_ROLLOVER.md §5a/§5b) and is marked status: assumed. Each `why` is emitted in the bundle's meta.season_spec.assumed for the page to show. The calendar (names, dates, classes, the JomezPro flag) is data/schedule_2027.csv, sourced from dgpt.com/schedule; the PDGA supplies only tournament ids, joined by date and name. Events the PDGA has not created keep a synthetic 2700xx id (placeholder_ids) until it does.",
+  "schedule": {
+    "mode": "calendar",
+    "calendar_csv": "schedule_2027.csv",
+    "live_csv": "schedule_live_2027.csv",
+    "side_csv": "side_events_2027.csv",
+    "tours": ["dgpt", "both"],
+    "tiers": ["ES", "M", "A", "XM"],
+    "match_window_days": 4,
+    "placeholder_ids": [270000, 280000],
+    "fpo_no_points": [],
+    "end_date_extensions": {},
+    "status": "assumed",
+    "why": "No FPO-points exemption is expected in 2027 (2026's Heinola one was a travel turnaround to the USWDGC; 2027's events around it are in the US)."
+  },
+  "points": {
+    "base_curves": "pointslogic/base_curves_2025.csv",
+    "multipliers": {"elite": 1.0, "doubles": 1.0, "elite_plus": 1.3333333333333333, "playoff": 1.6666666666666667, "major": 2.0, "jomez": 0.0, "championship": 0.0},
+    "jomez_bands": [[1, 20.0], [5, 10.0], [10, 5.0]],
+    "count": {"dgpt": 10, "playoff": 2, "major": 2},
+    "status": "assumed",
+    "why": "2027 points are unpublished: 2026's curves (the 2025 base), multipliers (playoff 250, DGPT+ 200, major 300 for a win), JomezPro bands (20/10/5) and caps (best 10 DGPT, both playoffs, best 2 majors of four) are assumed."
+  },
+  "events": {
+    "doubles": {"reg_url": null, "status": "assumed",
+                "why": "The 2027 Doubles registration page is not known yet; until PDGA Live stages the event its teams are unknown and it is drawn as a singles field on the doubles curve."},
+    "worlds": {"short": "Pro Worlds", "playin_tid": null, "playin_spots": {}, "playin_rounds": 1, "status": "assumed",
+               "why": "Play-ins (Worlds and others) are created late; none is modelled until one is listed."}
+  },
+  "postseason": {
+    "playoffs": [
+      {"role": "playoff1", "legacy": "gmc", "short_name": "Ivy Hill", "short": "Ivy Hill",
+       "cut": {"MPO": 100, "FPO": 50}, "fill": {"MPO": 120, "FPO": 60},
+       "final_after": "previous_event", "reg_phases": [],
+       "status": "assumed",
+       "why": "The DGPT Playoffs at Ivy Hill take 2026's first-playoff (GMC) rule: top 100 MPO / 50 FPO on points, filling to 120 / 60, decided by the standings after the event before it. Early-invite waves are not modelled."},
+      {"role": "playoff2", "legacy": "mvp", "short_name": "Kansas City Wide Open", "short": "KC Wide Open",
+       "cut": {"MPO": 72, "FPO": 36}, "perf": {"from": "playoff1", "spots": {"MPO": 8, "FPO": 4}},
+       "final_after": "previous_event", "reg_phases": [],
+       "status": "assumed",
+       "why": "The Kansas City Wide Open takes 2026's second-playoff (MVP Open) rule: top 72 MPO / 36 FPO on the standings after Ivy Hill, plus the top 8 MPO / 4 FPO Ivy Hill finishers from outside that line."}
+    ],
+    "championship": {
+      "short": "Powerball Cup",
+      "standings_cut": {"MPO": 28, "FPO": 18}, "field_size": {"MPO": 32, "FPO": 20},
+      "perf_from": "playoff2", "rounds": 4,
+      "start_strokes": {"MPO": [[1, -7], [2, -6], [4, -5], [8, -4], [12, -3], [16, -2], [24, -1], [28, 0]],
+                        "FPO": [[1, -6], [2, -5], [4, -4], [8, -3], [12, -2], [16, -1], [18, 0]]},
+      "status": "assumed",
+      "why": "The Powerball Cup (Austin, Nov 4-7) keeps 2026's format: top 28 MPO / 18 FPO on points, field 32 / 20 with the rest from the final playoff (Kansas City), event-winner invites, four rounds from 2026's seed ladder."
+    },
+    "invite_exclude_classes": ["jomez", "doubles"]
+  },
+  "side_events": [
+    {"key": "throw-pink", "name": "Throw Pink", "divisions": ["FPO"], "dates": ["2027-10-07", "2027-10-10"]}
+  ],
+  "side_search_tiers": ["XA", "XM", "NT"],
+  "invitationals": [
+    {"key": "usdgc", "label": "USDGC", "points_event": true, "division": "MPO",
+     "match": {"short": "USDGC"},
+     "source": "2027 USDGC Qualifying Information (revised 10.28.26)",
+     "exempt": [
+       {"name": "Calvin Heimburg", "pdga": 45971, "route": "champion"},
+       {"name": "Anthony Barela", "pdga": 44382, "route": "champion"},
+       {"name": "Gannon Buhr", "pdga": 75412, "route": "champion"},
+       {"name": "Kyle Klein", "pdga": 85132, "route": "champion"},
+       {"name": "Paul McBeth", "pdga": 27523, "route": "champion"},
+       {"name": "Chris Dickerson", "pdga": 62467, "route": "champion"},
+       {"name": "James Conrad", "pdga": 17295, "route": "champion"},
+       {"name": "Nate Sexton", "pdga": 18824, "route": "champion"},
+       {"name": "Jeremy Koling", "pdga": 33705, "route": "champion"},
+       {"name": "Will Schusterick", "route": "champion"},
+       {"name": "Steve Brinster", "route": "champion"},
+       {"name": "Nikko Locastro", "pdga": 11534, "route": "champion"},
+       {"name": "Nate Doss", "route": "champion"},
+       {"name": "Ken Climo", "route": "champion"},
+       {"name": "Barry Schultz", "route": "champion"},
+       {"name": "David Feldberg", "route": "champion"},
+       {"name": "Ricky Wysocki", "pdga": 38008, "route": "2026 top 10"},
+       {"name": "Isaac Robinson", "pdga": 50670, "route": "2026 top 10"},
+       {"name": "Niklas Anttila", "pdga": 91249, "route": "2026 top 10"},
+       {"name": "Bradley Williams", "pdga": 31644, "route": "2026 top 10"},
+       {"name": "Mason Ford", "pdga": 72844, "route": "2026 top 10"},
+       {"name": "Miles Sayer", "pdga": 91543, "route": "2026 top 10"},
+       {"name": "Silas Schultz", "pdga": 79047, "route": "2026 top 10"}
+     ],
+     "qualifiers": [
+       {"short": "Champions Cup", "spots": 4}, {"short": "Pro Worlds", "spots": 4}, {"short": "European Open", "spots": 4},
+       {"short": "Supreme Flight Open", "spots": 2}, {"short": "Big Easy Open", "spots": 2},
+       {"short": "Queen City Classic", "spots": 2}, {"short": "Blue Ridge Championship", "spots": 2},
+       {"short": "Tulsa Open", "spots": 2}, {"short": "The Open at Austin", "spots": 2},
+       {"short": "OTB Open", "spots": 2}, {"short": "Cascade Challenge", "spots": 2},
+       {"short": "European Disc Golf Festival", "spots": 2}, {"short": "Eagles Crossing Open", "spots": 2},
+       {"short": "Ledgestone Open", "spots": 2}, {"short": "Great Lakes Open", "spots": 2},
+       {"short": "Idlewild", "spots": 2}, {"short": "Greater Toronto Open", "spots": 2},
+       {"short": "Green Mountain Championship", "spots": 2}, {"short": "Classic at Maple Hill", "spots": 2}
+     ],
+     "unmodelled": {"eurotour_atiers": 8, "other_atiers": 22, "monday": 5, "champion_invites": 9},
+     "status": "assumed",
+     "why": "The USDGC (MPO-only major, Oct 7-10) field is invitational: past champions and the 2026 top 10 are in; each listed qualifier sends its top non-exempt finishers (4 per major, 2 per other event) in date order; every qualified player is assumed to play. The 44 entrants from unmodelled routes (EuroTour and other A-tiers, Monday qualifying, non-pro champions) are counted, not drawn."},
+    {"key": "throw-pink", "label": "Throw Pink", "points_event": false, "division": "FPO",
+     "source": "2027 Throw Pink Qualifying Information *DRAFT* (revised 10.28.26)",
+     "exempt": [
+       {"name": "Missy Gannon", "pdga": 85942, "route": "champion"},
+       {"name": "Catrina Allen", "pdga": 44184, "route": "champion"},
+       {"name": "Holyn Handley", "pdga": 133547, "route": "champion"},
+       {"name": "Kristin Lätt", "route": "champion"},
+       {"name": "Ohn Scoggins", "pdga": 48976, "route": "2026 top 3"},
+       {"name": "Eveliina Salonen", "pdga": 64927, "route": "2026 top 3"}
+     ],
+     "winner_of": [{"short": "USWDGC"}],
+     "qualifiers": [
+       {"short": "Champions Cup", "spots": 2}, {"short": "Pro Worlds", "spots": 2}, {"short": "European Open", "spots": 2},
+       {"short": "Supreme Flight Open", "spots": 1}, {"short": "Big Easy Open", "spots": 1},
+       {"short": "Queen City Classic", "spots": 1}, {"short": "Blue Ridge Championship", "spots": 1},
+       {"short": "Tulsa Open", "spots": 1}, {"short": "The Open at Austin", "spots": 1},
+       {"short": "OTB Open", "spots": 1}, {"short": "Cascade Challenge", "spots": 1},
+       {"short": "European Disc Golf Festival", "spots": 1}, {"short": "Eagles Crossing Open", "spots": 1},
+       {"short": "Ledgestone Open", "spots": 1}, {"short": "Great Lakes Open", "spots": 1},
+       {"short": "Idlewild", "spots": 1}, {"short": "Greater Toronto Open", "spots": 1},
+       {"short": "Green Mountain Championship", "spots": 1}, {"short": "Classic at Maple Hill", "spots": 1}
+     ],
+     "unmodelled": {"eurotour_atiers": 4, "other_atiers": 11, "monday": 2, "champion_invites": 8},
+     "status": "assumed",
+     "why": "Throw Pink (FPO, A-tier, no points) is invitational the same way at half the spots, plus the 2027 USWDGC champion (an invite that does not pass down). It moves only P(invited), never the standings."}
+  ],
+  "tour_cards": {"MPO": "tourcard_2026_mpo.csv", "FPO": "tourcard_2026_fpo.csv", "status": "assumed",
+                 "why": "Participation cohort priors still use the 2026 tour-card list until the 2027 list is in."},
+  "participation": {"prior_season": 2026, "status": "assumed",
+                    "why": "Who plays what is measured on the 2026 season plus every 2027 event banked so far; the roster is the final 2026 standings plus anyone registered for a 2027 event."},
+  "validate": {"statmando_url": "https://statmando.com/rankings/dgpt/{div}"},
+  "projection": {"next_season": null, "keep_tab": true, "base_season": 2026}
+}

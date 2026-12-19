@@ -22,8 +22,11 @@ import sys
 
 from . import config, live_api, points, schedule
 
-# no singles DGPT/Major win invite from these (mirrors simulate._split_banked)
-_NO_INVITE_CLS = {"jomez", "doubles"}
+# no singles DGPT/Major win invite from these (mirrors simulate._split_banked;
+# the season spec's invite_exclude_classes)
+def _no_invite_cls() -> set[str]:
+    from . import season
+    return set(season.current().postseason.get("invite_exclude_classes") or ())
 
 
 def compute(division: str, table: list[dict], sched: list[dict], cut: int,
@@ -87,8 +90,13 @@ def compute(division: str, table: list[dict], sched: list[dict], cut: int,
         for r in rows:
             if r["rank"] <= cut:
                 cup[r["pdga"]] = "auto"
-        # MVP-performance bids: the best MVP Open finishers outside the cut
-        mvp = frozen.get(config.TID_MVP)
+        # performance bids: the best finishers at the playoff the Cup's
+        # performance spots come from (2026 the MVP Open, 2027 Kansas City),
+        # found by role, outside the cut
+        from . import season
+        src_role = season.current().championship.get("perf_from")
+        src_tid = season.roles(sched).playoff_tid(src_role) if src_role else None
+        mvp = frozen.get(src_tid)
         if mvp:
             elig = sorted(
                 ((v["place"], rank_of[p], p) for p, v in mvp["standing"]["players"].items()
@@ -103,7 +111,7 @@ def compute(division: str, table: list[dict], sched: list[dict], cut: int,
             if any(place == 1 and _invite_tid(tid, sched) for tid, _, place, _ in r["events"]):
                 cup[r["pdga_number"]] = "invite"
         for f in frozen.values():
-            if f["row"]["cls"] in _NO_INVITE_CLS:
+            if f["row"]["cls"] in _no_invite_cls():
                 continue
             winners = [p for p, v in f["standing"]["players"].items() if v["place"] == 1]
             if len(winners) == 1 and winners[0] not in cup:
@@ -140,7 +148,7 @@ def compute(division: str, table: list[dict], sched: list[dict], cut: int,
 
 def _invite_tid(tid: int, sched: list[dict]) -> bool:
     cls = next((r["cls"] for r in sched if r["tournament_id"] == tid), "elite")
-    return cls not in _NO_INVITE_CLS and cls != "championship"
+    return cls not in _no_invite_cls() and cls != "championship"
 
 
 def run(division: str, table: list[dict], sched: list[dict], cut: int,

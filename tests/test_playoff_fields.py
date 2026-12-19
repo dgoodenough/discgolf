@@ -38,7 +38,7 @@ def tight_qual(monkeypatch):
 @pytest.fixture
 def waves_open(monkeypatch):
     """Every registration window has opened, so a staged roster can be final."""
-    monkeypatch.setattr(fields, "_waves_all_open", lambda tid, now=None: True)
+    monkeypatch.setattr(fields, "_waves_all_open", lambda tid, now=None, division=None: True)
 
 
 @pytest.fixture
@@ -59,8 +59,9 @@ def waves_before_gmc(monkeypatch):
     # GMC unplayed, too: the MVP's last phase is gated on its schedule row,
     # which in the real committed schedule is long since `completed`.
     monkeypatch.setattr(fields, "_waves_all_open",
-                        lambda tid, now=None, completed=None: real(
-                            tid, now or pinned, set() if completed is None else completed))
+                        lambda tid, now=None, completed=None, division=None: real(
+                            tid, now or pinned, set() if completed is None else completed,
+                            division))
 
 
 # ------------------------------------------------------------ signup lists
@@ -260,7 +261,7 @@ def test_the_gmc_performance_phase_waits_for_gmc_not_the_calendar():
     date (notes/HARDENING.md item 9): the phase is gated on GMC's schedule row
     being `completed`, and the date only feeds the page's copy."""
     perf = config.REG_PHASES["mvp"][-1]
-    assert perf["after_event"] == config.TID_GMC
+    assert perf["after_role"] == "playoff1"   # GMC, found by role in the schedule
     long_after = dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc)
     assert not fields._waves_all_open(config.TID_MVP, long_after, completed=set())
     # ...and once GMC is banked it opens even "early" by the calendar, though
