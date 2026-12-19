@@ -100,3 +100,34 @@ def test_a_schedule_that_does_not_fit_the_postseason_raises(sched):
     config.use_season(2026)
     with pytest.raises(season.SeasonError):
         season.roles(sched)
+
+
+def test_2027_carries_2026s_rules_forward_by_role():
+    """Owner, 2026-12-19 (notes/SEASON_ROLLOVER.md §5a/§5b): every 2027 rule
+    is 2026's by role until the DGPT publishes — and is marked assumed."""
+    s26, s27 = season.load(2026), season.load(2027)
+    assert s27.points["multipliers"] == s26.points["multipliers"]
+    assert s27.points["count"] == s26.points["count"]
+    assert s27.points["jomez_bands"] == s26.points["jomez_bands"]
+    for p26, p27 in zip(s26.playoffs, s27.playoffs):
+        assert p27["role"] == p26["role"] and p27["legacy"] == p26["legacy"]
+        assert p27["cut"] == p26["cut"] and p27.get("fill") == p26.get("fill")
+        assert p27.get("perf") == p26.get("perf")
+        assert p27["reg_phases"] == []          # early-invite waves not modelled
+        assert p27["final_after"] == "previous_event"
+    for k in ("standings_cut", "field_size", "perf_from", "rounds", "start_strokes"):
+        assert s27.championship[k] == s26.championship[k]
+    assert [p["short_name"] for p in s27.playoffs] == ["Ivy Hill", "Kansas City Wide Open"]
+    assert s27.status == "assumed"
+    assumed = {a["what"].split(".")[0] for a in s27.assumptions()}
+    assert {"points", "postseason", "invitationals", "participation"} <= assumed
+
+
+def test_2027_has_no_hardcoded_2026_ids():
+    config.use_season(2027)
+    assert config.TID_GMC is None and config.TID_MVP is None
+    assert config.TID_CHAMPIONSHIP is None and config.TID_DOUBLES is None
+    assert config.MAJOR_TIDS_MPO == set() and config.END_DATE_EXTENSIONS == {}
+    assert config.is_placeholder(270031) and not config.is_placeholder(109873)
+    config.use_season(2026)
+    assert not config.is_placeholder(270031)

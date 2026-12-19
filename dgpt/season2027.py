@@ -172,6 +172,38 @@ def curve(division: str, ev: "Event", tour: str) -> dict[int, float]:
     return {p: v * mult for p, v in points.base_curves()[division].items()}
 
 
+# 2026's ladder, re-pointed at 2027's venues. `cut` is the points-qualification
+# line, `fill` the size the field expands to if the primary window does not
+# fill, `perf` the number of top finishers at the first playoff event who
+# advance to the second without qualifying on points.
+#
+# There is no signup list to read for any of this — 2027 registration has not
+# opened and will not for a year — so unlike the live 2026 model these gates
+# are the whole field model, with every qualifier assumed to attend.
+#
+# The 2027 rules this projection carries (cut, field, Cup rounds, playoff
+# gates, counting caps). The numbers are data/seasons/2027.json's, which is the same file the live
+# forecast reads once the season rolls over — so this tab and the live
+# forecast cannot disagree about a 2027 rule.
+def _from_spec():
+    from . import season
+    spec = season.load(SEASON)
+    qual = {}
+    for p in spec.playoffs:
+        q = {"cut": dict(p["cut"])}
+        if "fill" in p:
+            q["fill"] = dict(p["fill"])
+        if "perf" in p:
+            q["perf"] = dict(p["perf"]["spots"])
+        qual[p["role"]] = q
+    cup = spec.championship
+    return (qual, dict(cup["standings_cut"]), dict(cup["field_size"]), int(cup["rounds"]),
+            {k: int(v) for k, v in spec.points["count"].items()})
+
+
+PLAYOFF_QUAL, STANDINGS_CUT, FIELD_SIZE, CUP_ROUNDS, _COUNT = _from_spec()
+
+
 # --------------------------------------------------------- tour rulesets
 
 @dataclass(frozen=True)
@@ -223,10 +255,10 @@ DGPT = TourSpec(
     # against three makes the bonus pool much larger, which is the single
     # biggest structural change to a player's total.
     pools=(
-        Pool("dgpt", config.COUNT_DGPT, classes=("elite", "elite_plus", "doubles"),
+        Pool("dgpt", _COUNT["dgpt"], classes=("elite", "elite_plus", "doubles"),
              label="DGPT & DGPT+ (incl. the doubles championship)"),
-        Pool("playoff", config.COUNT_PLAYOFF, classes=("playoff",), label="Playoffs"),
-        Pool("major", config.COUNT_MAJOR, classes=("major",), label="Majors"),
+        Pool("playoff", _COUNT["playoff"], classes=("playoff",), label="Playoffs"),
+        Pool("major", _COUNT["major"], classes=("major",), label="Majors"),
         Pool("jomez", None, classes=("jomez",), label="JomezPro Series bonus"),
     ),
     playoff1="Ivy Hill",
@@ -299,23 +331,6 @@ SPECS = {spec.key: spec for spec in (DGPT, EUROTOUR)}
 
 
 # ------------------------------------------------------- qualification
-
-# 2026's ladder, re-pointed at 2027's venues. `cut` is the points-qualification
-# line, `fill` the size the field expands to if the primary window does not
-# fill, `perf` the number of top finishers at the first playoff event who
-# advance to the second without qualifying on points.
-#
-# There is no signup list to read for any of this — 2027 registration has not
-# opened and will not for a year — so unlike the live 2026 model these gates
-# are the whole field model, with every qualifier assumed to attend.
-PLAYOFF_QUAL = {
-    "playoff1": config.PLAYOFF_QUAL["gmc"],
-    "playoff2": config.PLAYOFF_QUAL["mvp"],
-}
-
-STANDINGS_CUT = {"MPO": 28, "FPO": 18}   # direct Cup qualification
-FIELD_SIZE = {"MPO": 32, "FPO": 20}      # Cup field, incl. the performance path
-CUP_ROUNDS = 4                           # Nov 4-7, four days
 
 # EXPERIMENTAL, OFF: rating drift between now and each 2027 event
 # (notes/MODEL_IDEAS.md item 2). None is the published projection — every
