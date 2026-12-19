@@ -624,7 +624,28 @@ postseason cadence, and nothing about qualification**:
   format review would be announced "later this year, for 2027"
   (quoted at `how-it-works.html:222-223`); no such announcement turned up.
 
-Caveats on this section: the quotes above come from search-result extracts.
+**Read in full, 2026-12-19** (dgpt.com is now reachable from this
+environment). The announcement confirms the following, and still says
+nothing about playoff qualification, Cup field size, the seed ladder or
+invites:
+
+- **GMC and "The Classic at Maple Hill (formerly the MVP Open)"** stay on the
+  schedule as **DGPT+** events, no longer playoffs.
+- **Kansas City Wide Open is "upgraded to Playoff status".** The Ivy Hill
+  playoff is run with the Ledgestone team at Ivy Hill Golf Club, Forest, VA:
+  four days, ahead of KC.
+- **The Elite Series opens with the Supreme Flight Open** in mid-March, so
+  the Cherry Blossom Open (Feb 26–28) is a JomezPro-only stop before it.
+- **The EuroTour becomes a season-long points race**, May–September: the
+  European Open, two DGPT Elite Series events (European Disc Golf Festival
+  plus one "to be announced soon"), the European Championships (EuroTour
+  points for the first time), three EuroTour A-tiers, and designated
+  National / Regional Championships. It ends at the Pärnu finale, and 2028
+  Full and EuroTour Cards still come from the final standings. This bears on
+  `season2027.ET_CARDS` and the EuroTour tab.
+
+Caveats on this section (as of 2026-12-09, now superseded for the
+announcement itself): the quotes above came from search-result extracts.
 Direct fetches of dgpt.com and discgolf.ultiworld.com failed (those hosts
 are not reachable from the session that wrote this note), so the pages were
 not read in full and a qualification section further down the announcement
