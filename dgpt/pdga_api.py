@@ -97,6 +97,17 @@ class PDGAClient:
         return self._paged("event", "events", pause=pause,
                            **extra, start_date=start_date, end_date=end_date)
 
+    def players(self, pdga_numbers: list[int]) -> list[dict]:
+        """Player records (incl. `country`, unless private) for up to 200
+        PDGA numbers in one request (the API takes a comma-separated list)."""
+        if not pdga_numbers:
+            return []
+        if len(pdga_numbers) > PAGE:
+            raise ValueError(f"at most {PAGE} pdga numbers per request")
+        data = self._get("players", pdga_number=",".join(str(int(p)) for p in pdga_numbers),
+                         limit=PAGE)
+        return data.get("players") or []
+
     def player_statistics(self, *, year: int, division_code: str) -> list[dict]:
         """Season stats (incl. current rating) for every player in a division."""
         return self._paged("player-statistics", "players",

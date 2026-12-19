@@ -26,8 +26,8 @@ import { moversHtml } from "./movers.js";
    the page.
    ========================================================================== */
 const COL_GLOSS = {
-  rank: "Current standings position.",
-  country: "From the player's PDGA profile.",
+  rank: "Current standings position; players level on points share a number.",
+  country: "Nationality, from the player's PDGA profile. Blank when the PDGA has none on file, or the player keeps their location private.",
   name: "Links to the PDGA profile. 🥇 = won a points event this season.",
   points: "Points banked so far, after the counting caps. The standings are ordered by it, and it is a floor: points only go up.",
   mean_pts: "Average season-end points across all simulated seasons.",
@@ -62,8 +62,8 @@ function acronyms(meta) {
    screen-reader-operable with no JavaScript at all. */
 function colGuideHtml(cols, meta) {
   const rows = cols.map((c) => {
-    let def = c.title || COL_GLOSS[c.key];
-    if (def && c.key === "name") def += cardGloss(meta);
+    // Player's header carries a plain-text dot legend; the guide has the full one
+    const def = c.key === "name" ? COL_GLOSS.name + cardGloss(meta) : c.title || COL_GLOSS[c.key];
     return def ? `<div><dt>${c.label}</dt><dd>${def}</dd></div>` : "";
   }).join("");
   const acr = acronyms(meta).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
@@ -82,6 +82,21 @@ function colGuideHtml(cols, meta) {
   </details>`;
 }
 
+/* "#" is the standings position, except before the season's first points
+   event, when everyone is level on 0 and it is last season's final rank. */
+function rankGloss(meta) {
+  return meta.preseason
+    ? `Last season's final standings position. Nobody has a ${meta.season || ""} point yet, so until the first event is banked this is where they finished last year, not a ranking of this one.`
+    : COL_GLOSS.rank;
+}
+
+/* The header's plain-text version of the dot legend (a sortable header keeps
+   a bare title, so the column guide carries the full one). */
+function cardTip(meta) {
+  const t = meta.tour_card;
+  return t ? ` The dot is their ${t.season} Tour Card: green guaranteed, yellow unknown, red unlikely; tap it for the reason.` : "";
+}
+
 /* The Tour Card dots, explained only when the bundle carries them. */
 function cardGloss(meta) {
   const t = meta.tour_card;
@@ -89,8 +104,8 @@ function cardGloss(meta) {
   const dot = (c) => `<span class="card-dot ${c}" aria-hidden="true"></span>`;
   return ` The dot is their ${t.season} Tour Card: ${dot("pos")}green, guaranteed by a published route;
     ${dot("pend")}yellow, unknown; ${dot("neg")}red, unlikely. Tap it for the reason.
-    Checked against the <a href="${t.source}">DGPT's rules</a> as of ${t.as_of}; Q-Series, amateur majors
-    and exemptions are not tracked.`;
+    Anyone on StatMando's official qualified list is green; everyone else is checked against the
+    <a href="${t.source}">DGPT's published routes</a> (as of ${t.as_of}).`;
 }
 
 /* "If it ended now": the standings with the live event called off where it
@@ -196,12 +211,12 @@ function forecastCols(meta, adv = false) {
   // Bundles published before the Cup was simulated carry no p_cup_win; the
   // column is dropped rather than shown as a table of zeroes.
   const hasCupWin = meta.cup_rounds > 0;
-  const flagCol = { key: "country", label: "Nat.", num: false, get: (p) => p.country || "zz",
+  const flagCol = { key: "country", label: "Nat.", num: false, title: COL_GLOSS.country, get: (p) => p.country || "zz",
     cell: (p) => p.country ? `<span class="flag" title="${p.country}">${flagEmoji(p.country)}</span>` : "", dir0: "asc" };
   return [
-    { key: "rank", label: "#", num: true, get: (p) => p.rank, cell: (p) => `<span class="dim">${p.rank}</span>`, dir0: "asc" },
+    { key: "rank", label: "#", num: true, title: rankGloss(meta), get: (p) => p.rank, cell: (p) => `<span class="dim">${p.rank}</span>`, dir0: "asc" },
     ...(adv ? [flagCol] : []),
-    { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: (p) => nameCell(p, meta), dir0: "asc" },
+    { key: "name", label: "Player", num: false, title: COL_GLOSS.name + cardTip(meta), get: (p) => p.name.toLowerCase(), cell: (p) => nameCell(p, meta), dir0: "asc" },
     { key: "points", label: "Points", num: true, get: (p) => p.points, cell: (p) => `<b>${fmtPts(p.points)}</b>`, dir0: "desc" },
     ...(meta.as_is ? [{ key: "as_is", label: "If over now", num: true,
       title: `Where they'd finish the standings if play stopped now and the event went final — not a forecast. ${asIsBasis(meta)}. ▲▼ = move from the current standings${meta.as_is.decides_cup ? ". Green = in the Cup field, red = out; MVP = MVP Bid, inv = winner's invite" : ""}`,
@@ -383,7 +398,12 @@ function renderForecast(d) {
   rows.sort((a, b) => {
     const av = col.get(a), bv = col.get(b);
     const cmp = av < bv ? -1 : av > bv ? 1 : 0;
-    return (sort.dir === "asc" ? cmp : -cmp) || a.rank - b.rank;
+    if (cmp) return sort.dir === "asc" ? cmp : -cmp;
+    // A tie (most often a block of players certain of the Cup) breaks on the
+    // forecast's own next-best measure, then projected points, so a column
+    // never looks shuffled; standings rank is the last resort.
+    const tie = ((a.p_cup_win ?? 0) - (b.p_cup_win ?? 0)) || (a.mean_pts - b.mean_pts);
+    return (sort.dir === "asc" ? tie : -tie) || a.rank - b.rank;
   });
 
   const cellCls = (c) => [c.num ? "num" : "", c.key === "spark" || c.key === "strokes" ? "sparkcell" : "",

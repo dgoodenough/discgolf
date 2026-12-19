@@ -78,7 +78,8 @@ def load_countries() -> dict[int, str]:
     if not path.exists():
         return {}
     with open(path, newline="", encoding="utf-8") as f:
-        return {int(r["pdga_number"]): r["country"] for r in csv.DictReader(f)}
+        # a blank country is a lookup that came back empty (dgpt/countries.py)
+        return {int(r["pdga_number"]): r["country"] for r in csv.DictReader(f) if r.get("country")}
 
 
 def participation_rates(sched: list[dict], player_events: dict[int, set[int]], division: str,
