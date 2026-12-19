@@ -348,6 +348,13 @@ tr.dropped td { color: var(--ink-3); text-decoration: line-through; text-decorat
 .ev-date { color: var(--ink-3); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 .note-flag { color: var(--pend); font-size: var(--fs-caption); cursor: help; }
 .medal { cursor: help; }
+/* Tour Card dot before a player's name (cells.js cardDot). The padding,
+   cancelled by negative margins, widens the tap target to 18px without
+   moving the name or the row height. */
+.card-dot { display: inline-block; box-sizing: content-box; width: 8px; height: 8px; padding: 5px; margin: -5px 3px -5px -5px; border-radius: 50%; background: currentColor; background-clip: content-box; vertical-align: middle; cursor: help; }
+.card-dot.pos { color: var(--pos); }
+.card-dot.pend { color: var(--pend); }
+.card-dot.neg { color: var(--neg); }
 .detail-tbl input[type="checkbox"] { width: 14px; height: 14px; vertical-align: middle; }
 /* events the player isn't projected to attend: greyed until checked */
 .detail-tbl tr.not-att td:not(:first-child) { color: var(--ink-3); }

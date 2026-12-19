@@ -172,6 +172,12 @@ worker's copy, sets `state.stale[div]`, and the header shows "Showing 8:41 PM
 replaces it via a `dgpt:bundle` event when it lands, keeping the open row and
 the scroll position. A fast connection never sees the copy.
 
+`players[].tour_card` (`{status, reason}`) and `meta.tour_card` (`{season,
+source, as_of, counts, untracked}`) come from `dgpt/tourcards.py`. The forecast
+table draws them as the dot before a name (`cardDot` in `cells.js`, opted into
+by passing `meta` to `nameCell`); a bundle without them draws no dot and no
+guide line.
+
 Bundle fields come from `dgpt/export.py`; that file is the schema. Code
 defensively against older bundles where a field may be missing — the site is
 served from the last published bundle, which can predate a field by a refresh

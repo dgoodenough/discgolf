@@ -51,7 +51,8 @@ const ACRONYMS = [
    screen-reader-operable with no JavaScript at all. */
 function colGuideHtml(cols, meta) {
   const rows = cols.map((c) => {
-    const def = c.title || COL_GLOSS[c.key];
+    let def = c.title || COL_GLOSS[c.key];
+    if (def && c.key === "name") def += cardGloss(meta);
     return def ? `<div><dt>${c.label}</dt><dd>${def}</dd></div>` : "";
   }).join("");
   const acr = ACRONYMS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
@@ -68,6 +69,17 @@ function colGuideHtml(cols, meta) {
         field of ${meta.field_size}. <a href="how-it-works.html">How the points system works</a>.</p>
     </div>
   </details>`;
+}
+
+/* The Tour Card dots, explained only when the bundle carries them. */
+function cardGloss(meta) {
+  const t = meta.tour_card;
+  if (!t) return "";
+  const dot = (c) => `<span class="card-dot ${c}" aria-hidden="true"></span>`;
+  return ` The dot is their ${t.season} Tour Card: ${dot("pos")}green, guaranteed by a published route;
+    ${dot("pend")}yellow, unknown; ${dot("neg")}red, unlikely. Tap it for the reason.
+    Checked against the <a href="${t.source}">DGPT's rules</a> as of ${t.as_of}; Q-Series, amateur majors
+    and exemptions are not tracked.`;
 }
 
 /* "If it ended now": the standings with the live event called off where it
@@ -157,7 +169,7 @@ function forecastCols(meta, adv = false) {
   return [
     { key: "rank", label: "#", num: true, get: (p) => p.rank, cell: (p) => `<span class="dim">${p.rank}</span>`, dir0: "asc" },
     ...(adv ? [flagCol] : []),
-    { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: nameCell, dir0: "asc" },
+    { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: (p) => nameCell(p, meta), dir0: "asc" },
     { key: "points", label: "Points", num: true, get: (p) => p.points, cell: (p) => `<b>${fmtPts(p.points)}</b>`, dir0: "desc" },
     ...(meta.as_is ? [{ key: "as_is", label: "If over now", num: true,
       title: `Where they'd finish the standings if play stopped now and the event went final — not a forecast. ${asIsBasis(meta)}. ▲▼ = move from the current standings${meta.as_is.decides_cup ? ". Green = in the Cup field, red = out; MVP = MVP Bid, inv = winner's invite" : ""}`,

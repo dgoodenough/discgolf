@@ -92,6 +92,20 @@ still open, against the naive "if the season ended today" forecast.
 swings after `liveodds.KEEP_EVENTS` prunes it — that ledger is the season
 leaderboard. Both swallow their own failures, like `feed.write_feed`.
 
+`tourcards.py` is the Tour Card dot beside each name: guaranteed / unknown /
+unlikely for next season's card, with a one-line reason. Deliberately not a
+model — a lookup of the DGPT's published routes
+(`data/tourcards_2027/rules.json`, with source URL and date) against frozen
+final-season facts. `python -m dgpt.tourcards build --bundle-dir DIR` (by hand,
+once the season is final) derives `facts_<div>.json` from the final bundles
+plus a few PDGA live-API calls (the previous Cup's field, majors outside the
+points schedule); the DGPT Europe standings are a hand-captured snapshot
+(`europe_standings_2026_<div>.csv`, from dgpt.com — that page needs a browser).
+"Guaranteed" only when a route is met by final data; Europe displacement is
+computed so it can only err towards "unknown". The export hook is one line,
+`tourcards.annotate(bundle, division)`, which never raises and leaves the
+fields out on failure. Next offseason: new rules file, rebuild the facts.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),
@@ -150,7 +164,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 445 tests, ~3s, gates every PR.
+`python -m pytest tests -q` — 466 tests, ~4s, gates every PR.
 `.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
 +7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
 that reads the wall clock should pin it instead. `tests/fixtures/`

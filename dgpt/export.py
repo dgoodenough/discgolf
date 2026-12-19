@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import config, fields, points, schedule, simulate
+from . import config, fields, points, schedule, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -236,6 +236,8 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
         "players": players,
     }
 
+    # 2027 Tour Card dots (players[].tour_card, meta.tour_card). Never raises.
+    print("  " + tourcards.annotate(bundle, division))
     write_bundle(bundle, division.lower())
 
 
