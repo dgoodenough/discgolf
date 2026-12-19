@@ -49,8 +49,14 @@ def _season_2026():
 
 
 @pytest.fixture
-def season_2027():
+def season_2027(_isolate, monkeypatch, tmp_path):
+    """The 2027 season spec, with the same isolation _isolate gives 2026:
+    switching seasons re-derives the season's file paths (schedule, side
+    events) from the real data dir, so they are pointed back at tmp_path."""
     config.use_season(2027)
+    monkeypatch.setattr(config, "SIDE_EVENTS", ())
+    monkeypatch.setattr(sideodds, "SIDE_CSV", tmp_path / "_side" / "side_events.csv")
+    monkeypatch.setattr(schedule, "SCHEDULE_CSV", tmp_path / "_schedule" / "schedule_live.csv")
     yield
     config.use_season(2026)
 

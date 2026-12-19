@@ -354,3 +354,46 @@ def test_prior_season_file_round_trips(pre):
     assert rows[0]["pdga_number"] == w27.HEIMBURG[0]
     assert isinstance(rows[0]["events"][0], tuple)
     assert priorseason.load(None, "MPO") == []
+
+
+# --------------------------------------------- the refresh, end to end
+
+def _refresh(monkeypatch, capsys) -> str:
+    """refresh.main() as the daily cron runs it, small."""
+    import sys
+
+    from dgpt import refresh
+    monkeypatch.setattr(sys, "argv", ["refresh", "--sims", "200", "--project-sims", "100"])
+    refresh.main()
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize("scenario", ["PRESEASON", "EARLY"])
+def test_the_daily_refresh_runs_end_to_end(tmp_path, monkeypatch, fake_api, season_2027,
+                                           capsys, scenario):
+    """The smoke test for the rollover: schedule.build -> standings -> banked
+    check -> simulate -> export -> snapshot -> movers / feed / scorecard ->
+    projection -> invariants, for a 2027 preseason and for a 2027 with three
+    events banked."""
+    w = w27.setup(tmp_path, monkeypatch, fake_api, getattr(w27, scenario))
+    out = _refresh(monkeypatch, capsys)
+    docs = export.DOCS_DATA
+    for div in ("mpo", "fpo"):
+        b = json.loads((docs / f"{div}.json").read_text(encoding="utf-8"))
+        assert b["meta"]["season"] == 2027
+        assert b["meta"]["preseason"] is (scenario == "PRESEASON")
+        assert b["meta"]["gmc_tid"] == w.tids["Ivy Hill"]
+        assert (docs / f"{div}.core.json").exists() and (docs / f"{div}.detail.json").exists()
+    if scenario == "PRESEASON":
+        assert "no MPO points banked yet this season (preseason)" in out
+    else:
+        assert "#1: Calvin Heimburg" in out
+    # the projection still forecasts 2027 from the frozen 2026 table
+    proj = json.loads((docs / "2027_mpo.json").read_text(encoding="utf-8"))
+    assert proj["meta"]["base_season"] == 2026 and proj["meta"]["season"] == 2027
+    assert "whatif" in proj["meta"]
+    # 2027's snapshot went to 2027's file; 2026's is untouched
+    assert snapshot.history_path("MPO").exists()
+    assert not snapshot.history_path("MPO", 2026).exists()
+    assert (docs / "movers.json").exists() and (docs / "scorecard.json").exists()
+    assert invariants.MARKER.read_text(encoding="utf-8") == ""
