@@ -64,7 +64,9 @@ def load_tour_card_names(division: str) -> set[str]:
     Qualification, not purchase — the purchase list isn't public — but it is
     the population eligible for guaranteed entry to every Elite event.
     """
-    path = config.DATA_DIR / f"tourcard_2026_{division.lower()}.csv"
+    from . import season
+    cards = season.current().raw.get("tour_cards") or {}
+    path = config.DATA_DIR / cards.get(division, f"tourcard_{config.SEASON}_{division.lower()}.csv")
     if not path.exists():
         return set()
     with open(path, newline="", encoding="utf-8") as f:

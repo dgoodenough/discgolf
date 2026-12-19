@@ -298,10 +298,10 @@ def _label(col: str, label: str, season: int) -> str:
         spec = _season.load(season)
     except Exception:  # noqa: BLE001
         return label
-    if spec.year == 2026:
-        return label
     p = next((p for p in spec.playoffs if p.get("legacy") == slot), None)
-    return f"{p.get('short') or p['role']} field" if p else label
+    if not p or not p.get("short_name"):   # 2026: the labels above are its own
+        return label
+    return f"{p.get('short') or p['short_name']} field"
 
 
 def _load_hist(division: str, season: int | None = None) -> list[dict]:

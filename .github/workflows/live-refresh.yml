@@ -72,14 +72,24 @@ jobs:
       # the end of the job (see refresh.yml for why the key is not per-run).
       - name: Cache key for this ISO week
         id: cache-key
-        run: echo "key=pdga-cache-2026-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+        # Keyed by the live season (config.SEASON, read from the code being
+        # run, stdlib only) so a new season starts its own entries; the
+        # restore falls back to any season's newest entry, so the first run
+        # of a season still starts warm (the cache is keyed by tournament id
+        # inside, so seasons cannot collide).
+        run: |
+          season=$(python -c 'from dgpt import config; print(config.SEASON)')
+          echo "season=$season" >> "$GITHUB_OUTPUT"
+          echo "key=pdga-cache-$season-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
       - name: Restore results cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: data/cache
           key: ${{ steps.cache-key.outputs.key }}
-          restore-keys: pdga-cache-2026-
+          restore-keys: |
+            pdga-cache-${{ steps.cache-key.outputs.season }}-
+            pdga-cache-
 
       - name: Fingerprint the restored cache
         id: cache-before
