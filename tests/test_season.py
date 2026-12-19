@@ -151,3 +151,18 @@ def test_the_live_season_is_2027_and_its_schedule_is_on_file():
         assert not any(x["completed"] for x in rows)
     finally:
         config.use_season(2026)
+
+
+def test_default_rounds_by_season():
+    """Before the PDGA stages an event, its round count comes from the season
+    spec: 2026 assumed four only for majors; 2027 assumes four for every
+    major, DGPT+ and playoff event (owner, 2026-12-20). Anything else is 3."""
+    config.use_season(2026)
+    try:
+        assert config.DEFAULT_ROUNDS == {"major": 4}
+        config.use_season(2027)
+        r = config.DEFAULT_ROUNDS
+        assert r == {"major": 4, "elite_plus": 4, "playoff": 4}
+        assert r.get("elite", 3) == 3 and r.get("jomez", 3) == 3
+    finally:
+        config.use_season(2026)

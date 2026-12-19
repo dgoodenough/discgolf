@@ -5,6 +5,7 @@
   "legacy_tids": {"TID_HEINOLA": 96413, "TID_DOUBLES": 96416, "TID_GMC": 96418, "TID_MVP": 96419,
                   "TID_CHAMPIONSHIP": 96421, "TID_USWDGC": 97341, "TID_USDGC": 97346},
   "schedule": {
+    "default_rounds": {"major": 4},
     "mode": "pdga_listing",
     "live_csv": "schedule_2026.csv",
     "side_csv": "side_events_2026.csv",

@@ -184,6 +184,7 @@ def use_season(year: int) -> None:
     g["MAJOR_TIDS_MPO"] = set(majors.get("MPO") or ())
     g["MAJOR_TIDS_FPO"] = set(majors.get("FPO") or ())
     g["JOMEZ_TIDS"] = set(sch.get("jomez_seed_tids") or ())
+    g["DEFAULT_ROUNDS"] = {k: int(v) for k, v in (sch.get("default_rounds") or {"major": 4}).items()}
     rng = sch.get("placeholder_ids")
     g["PLACEHOLDER_IDS"] = (int(rng[0]), int(rng[1])) if rng else None
     for fn in _HOOKS:

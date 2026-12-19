@@ -68,7 +68,7 @@ def player_sd(division: str, ratings) -> np.ndarray | None:
     m = SD_BY_RATING[division]
     rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
     return ROUND_SD * rel
-ROUNDS = {"major": 4}         # default 3 regular rounds otherwise
+ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
 
 class _CupView(dict):
@@ -1553,7 +1553,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
             # plan while everything else assumed the constant, so at Pro Worlds
             # the remaining-holes model measured a five-round event and the
             # projection beside it measured a four-round one.
-            "rounds": live_api.event_rounds(row["tournament_id"]) or ROUNDS.get(row["cls"], 3),
+            "rounds": live_api.event_rounds(row["tournament_id"]) or getattr(config, "DEFAULT_ROUNDS", ROUNDS).get(row["cls"], 3),
             "is_major": row["tournament_id"] in major_tids,
             "field_avg_rating": 0.0, "opp_score_sd": 0.0, "field_size": 0.0,
             # calendar-built seasons only: the calendar's short name, and

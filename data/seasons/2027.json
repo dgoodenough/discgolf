@@ -3,6 +3,8 @@
   "status": "assumed",
   "_doc": "2027 DGPT rules. The DGPT has published the calendar and nothing else, so every rule block below is 2026's carried forward BY ROLE (owner, 2026-12-19; notes/SEASON_ROLLOVER.md §5a/§5b) and is marked status: assumed. Each `why` is emitted in the bundle's meta.season_spec.assumed for the page to show. The calendar (names, dates, classes, the JomezPro flag) is data/schedule_2027.csv, sourced from dgpt.com/schedule; the PDGA supplies only tournament ids, joined by date and name. Events the PDGA has not created keep a synthetic 2700xx id (placeholder_ids) until it does.",
   "schedule": {
+    "default_rounds": {"major": 4, "elite_plus": 4, "playoff": 4},
+    "default_rounds_why": "Round counts before the PDGA stages an event: every DGPT+ and playoff event is assumed to play 4 rounds (owner, 2026-12-20), like majors; everything else 3. The live sheet's round plan overrides this once it exists.",
     "mode": "calendar",
     "calendar_csv": "schedule_2027.csv",
     "live_csv": "schedule_live_2027.csv",

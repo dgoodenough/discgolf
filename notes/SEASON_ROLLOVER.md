@@ -106,7 +106,7 @@ playoffs by role (`TourSpec.playoff1/playoff2` matched on `short_name`,
 | # | file:line | what | class | 2027 failure |
 |---|---|---|---|---|
 | 29 | `simulate.py:44-46` | `STANDINGS_CUT {28,18}`, `FIELD_SIZE {32,20}` | A | duplicated at `season2027.py:316-317`; also implied by the ladder depth (#16) |
-| 30 | `simulate.py:41,1304` | `ROUNDS = {"major": 4}`, default 3 | C (pre-existing) | DGPT+ and playoffs play 4; only bites before PDGA stages the event. `season2027.rounds_for` (dates) is the better rule |
+| 30 | `simulate.py:41,1304` | `ROUNDS = {"major": 4}`, default 3 | C (pre-existing) | **Fixed 2026-12-20:** the season spec's `schedule.default_rounds` — 2027 assumes 4 for every major, DGPT+ and playoff event (owner); 2026 keeps majors only, so its goldens hold |
 | 31 | `simulate.py:157` | roster-add skips `playoff`/`championship` rows | C | class-based; 2027 GMC/MVP registrants get rows, correctly |
 | 32 | `simulate.py:199-205,1270` | banked `majors` array is `len(MAJOR_TIDS)` wide; filled by `event_pool` (schedule class) | B crash (latent) | any schedule row with `cls=major` not in the id set — e.g. the USDGC added via the schedule but not the set — overflows `majors[i, m]` for a player with 4 majors: `IndexError` |
 | 33 | `simulate.py:231` | Cup-invite exclusion `JOMEZ_TIDS` plus `{TID_DOUBLES}` (banked) | **B silent** | the 2027 doubles winners get `has_win` → **Cup = 100%**. The simulated path (`simulate.py:1021-1024`) and `asis._invite_tid` use class and are right; banked uses ids and is wrong |
@@ -687,10 +687,11 @@ schedule's names:
 
 `tests/test_project_2027.py` follows these names. `data/tourplan/events_2027.csv`
 still carries the PDGA scrape's old names; it is rebuilt by
-`python -m dgpt.tourplan`, so it has been left alone. **Not applied:** the
-Latvian Open, which is on the DGPT page but whose EuroTour category isn't
-known. The announcement counts three EuroTour A-tiers, and with Latvia the
-DGPT page shows four: RPM, Turku, Latvia and Pärnu.
+`python -m dgpt.tourplan`, so it has been left alone. **Added 2026-12-20 (owner):**
+the Latvian Open (270035, Riga, Sep 3–5) as a EuroTour A-tier, category 3
+(150 for a win), and the European Open's location as Nol, Sweden. The
+announcement counts three EuroTour A-tiers; with Latvia the DGPT page shows
+four (RPM, Turku, Latvia, Pärnu), and the page is what we follow.
 
 **Still open:** items 20 (tour-card list) and 21 (when to roll over).
 
@@ -806,7 +807,7 @@ p_cut, reg}}`, `players[].invites {usdgc|throw-pink: p}`, `players[].prior
   live forecast; retire it once What-if reads the live bundle.
 - **EuroTour tab vs §6**: it models the published categories, but its roster
   is still the 2026 DGPT table's Europeans (domestic-only players missing),
-  the Latvian Open is not in the calendar, "designated" nationals are
+  the Latvian Open is now in the calendar (2026-12-20), "designated" nationals are
   assumed to be every federation, and it projects from 2026 rather than
   banking 2027 EuroTour results. Not rebuilt.
 - **Play-ins (#12, #38, §5b 18)**: no 2027 play-in is modelled; the weekly

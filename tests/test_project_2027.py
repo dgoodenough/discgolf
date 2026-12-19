@@ -29,7 +29,7 @@ N_SIMS = 300
 def test_schedule_matches_the_announcement():
     """Spot-checks against the 2027 announcement, including its edges."""
     by_short = {e.short_name: e for e in season2027.load()}
-    assert len(season2027.load()) == 34
+    assert len(season2027.load()) == 35   # + the Latvian Open (dgpt.com/schedule, 2026-12-20)
 
     opener = by_short["Cherry Blossom Open"]
     assert (opener.start_date, opener.end_date) == ("2027-02-26", "2027-02-28")
@@ -89,7 +89,9 @@ def test_playoff_ladder_is_ordered_and_last():
 
 def test_eurotour_membership():
     et = [e for e in season2027.load() if e.on("eurotour")]
-    assert len(et) == 8, "three A-Tiers, the Championships, two Elite stops, the EO, nationals"
+    # The announcement counts three EuroTour A-tiers; dgpt.com/schedule lists a
+    # fourth, the Latvian Open, which the owner asked to include (2026-12-20).
+    assert len(et) == 9, "four A-Tiers, the Championships, two Elite stops, the EO, nationals"
     both = {e.short_name for e in et if e.tour == "both"}
     assert both == {"European Disc Golf Festival", "Krokhol Open", "European Open"}
     # an event on both tours is scored twice, and at DIFFERENT values: the
@@ -121,7 +123,7 @@ def test_eurotour_points_match_the_published_table(division):
         "European Championships": 250.0, "European Open": 250.0,
         "European Disc Golf Festival": 200.0, "Krokhol Open": 200.0,
         "Pärnu Open": 200.0,
-        "RPM Open": 150.0, "Turku Open": 150.0, "National Championships": 150.0,
+        "RPM Open": 150.0, "Turku Open": 150.0, "Latvian Open": 150.0, "National Championships": 150.0,
     }
     assert season2027.max_points() == 1100.0
     assert sum(p.keep for p in season2027.EUROTOUR.pools) == 6, "top 6 finishes"
