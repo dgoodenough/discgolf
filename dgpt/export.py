@@ -197,7 +197,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
             # players who can win through carry a p_playin instead.
             "worlds_tid": _worlds_tid(sched),
             "playin_tid": config.TID_WORLDS_PLAYIN,
-            "playin_spots": config.WORLDS_PLAYIN_SPOTS[division],
+            "playin_spots": config.WORLDS_PLAYIN_SPOTS.get(division, 0),
             "playin_entrants": int((res.p_playin > 0).sum()),
             # Cup starting strokes: the scores each `strokes` bucket means
             # (best first, one bucket per score, plus a trailing "missed the
