@@ -426,7 +426,7 @@ Everything below is currently filled with 2026's value, or not modelled.
 None of it should be guessed into the spec; leave `status: announced` until
 each is sourced.
 
-*Items 1–5 and 19 are answered in §5a below.*
+*Items 1–19 are answered in §5a and §5b below; 20 and 21 are open.*
 
 **Points**
 1. Class multipliers for 2027 — is a playoff still 250 for a win, DGPT+ 200,
@@ -599,7 +599,100 @@ Sources: the two qualifying documents the owner supplied (USDGC "revised
 10.28.26"; Throw Pink "*DRAFT*", same date). They are published Google Docs
 that update in place, so check them again before the spec is filled in.
 
-**Still open:** items 6–18, 20 and 21.
+
+
+### 5b. Owner answers, 2026-12-19 (items 6–18)
+
+Every rule here is a **2026 rule carried forward** until the DGPT publishes
+2027's, so the spec should mark it `status: assumed`.
+
+**Playoffs (6–10)**
+
+- **6–7. Ivy Hill and Kansas City take 2026's two playoff rules, by role.**
+  - **Ivy Hill (playoff 1) gets GMC's rule:** top 100 MPO / 50 FPO on
+    points, filling to 120 / 60 if it doesn't fill.
+  - **KC (playoff 2) gets the MVP Open's rule:** top 72 MPO / 36 FPO on
+    points, plus the top 8 MPO / 4 FPO Ivy Hill finishers from outside that
+    line.
+  - The numbers come from `config.PLAYOFF_QUAL`. The spec keys them by
+    playoff order, not by event.
+- **8. Each playoff field is decided by the standings after the most recent
+  event before it.**
+  - Ivy Hill: the standings after the USDGC (Oct 10) for MPO, and after the
+    last FPO points event for FPO.
+  - KC: the standings after Ivy Hill.
+  - This changes 2026's rule, where both gates read one snapshot taken after
+    Pro Worlds. In the sim, each gate ranks the simulated table as it stands
+    after the event before it, which is what `project.py` already does
+    (audit §2.6, "possibly wrong" — it turns out to be right).
+- **Early-invite waves are ignored for now.** Historically, players inside a
+  line such as the top 30 have been able to sign up before the real cutoff.
+  That almost never changes who ends up in the field, so it isn't modelled.
+  2026's wave table (`REG_PHASES`) is not carried into 2027.
+- **9. Both playoff results count, at 2026's playoff multiplier** (250 for a
+  win).
+- **10. A playoff win earns a Cup invite only where it did in 2026.** Same
+  rule as last year.
+
+**Powerball Cup (11–15): 2026 assumptions throughout**
+
+- **11.** Standings cut top 28 MPO / 18 FPO; field 32 / 20.
+- **12.** The four MPO / two FPO spots outside the cut go to the **final
+  playoff's** top finishers from outside the cut. That is KC in 2027, in the
+  role 2026's MVP Open held.
+- **13.** The event-winner invite works as in 2026: same rule, same event
+  classes.
+- **14.** Starting strokes as in 2026: MPO −7 down to even, FPO −6 down to
+  even (`config.CUP_START_STROKES`).
+- **15.** Four rounds, Nov 4–7. The venue doesn't matter to the model.
+
+**Ids and names (16–18)**
+
+- **16. PDGA tournament ids.** Filled in where the PDGA has created the
+  event; ids get backfilled as the rest appear. Searched 2026-12-19 across
+  every tier and every page of A-tier results.
+
+  | Event | PDGA id | PDGA tier | Name on PDGA |
+  |---|---|---|---|
+  | Cherry Blossom Open (Feb 26–28) | **109873** | A (Pro) | "Cherry Blossom Open" |
+  | Blue Ridge Championship (Apr 9–11) | **109368** | A (Pro) | "DGPT/JomezPro - Blue Ridge Championship" |
+  | Tulsa Open at POSTOAK (Apr 23–25) | **109619** | A (Pro) | "Tulsa Open at POSTOAK" (109620 "Tulsa Open" is the Pro-Am side, not ours) |
+
+  - **Not created yet:** every Elite Series, Major, playoff and Cup event;
+    the other four JomezPro stops (Morley Field, Redwood, Eagles Crossing,
+    Greater Toronto); and the EuroTour A-tiers.
+  - **Names aren't consistent:** only Blue Ridge carries a "DGPT/JomezPro"
+    prefix, so names can't be trusted to identify a stop.
+  - **PDGA tiers differ from ours:** the PDGA tiers the JomezPro stops as
+    plain A-tier, matching 2026, where `cls=jomez` came from our schedule
+    rather than from a PDGA tier.
+  - Our file still uses placeholder ids (`270001`…). The spec adds a
+    `pdga_id` field rather than overwriting those, so the projection's keys
+    stay stable.
+- **17. Doubles registration URL:** ask the owner once the PDGA has created
+  the 2027 Doubles event, which always comes first.
+- **18. Play-ins.** There will probably be one-day play-ins for several
+  events. They are created late, so they can't be listed now. Instead, check
+  each event's signup list weekly for placeholder entries naming a
+  qualification spot, and size the play-in from those. This joins the
+  MVP-roster logic as a "seats not yet assigned" input to the participation
+  model.
+
+**Also applied (2026-12-19):** `data/schedule_2027.csv` takes the DGPT
+schedule's names:
+- 270001 is now Cherry Blossom Open;
+- 270018 is now Krokhol Open (Siggerud, Norway), the second European Elite
+  Series stop, which the announcement left "to be announced";
+- 270030 is now The Classic at Maple Hill.
+
+`tests/test_project_2027.py` follows these names. `data/tourplan/events_2027.csv`
+still carries the PDGA scrape's old names; it is rebuilt by
+`python -m dgpt.tourplan`, so it has been left alone. **Not applied:** the
+Latvian Open, which is on the DGPT page but whose EuroTour category isn't
+known. The announcement counts three EuroTour A-tiers, and with Latvia the
+DGPT page shows four: RPM, Turku, Latvia and Pärnu.
+
+**Still open:** items 20 (tour-card list) and 21 (when to roll over).
 
 ---
 

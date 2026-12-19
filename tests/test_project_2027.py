@@ -31,7 +31,7 @@ def test_schedule_matches_the_announcement():
     by_short = {e.short_name: e for e in season2027.load()}
     assert len(season2027.load()) == 34
 
-    opener = by_short["Greater Atlanta Open"]
+    opener = by_short["Cherry Blossom Open"]
     assert (opener.start_date, opener.end_date) == ("2027-02-26", "2027-02-28")
     assert opener.cls == "jomez" and opener.rounds == 3
 
@@ -91,7 +91,7 @@ def test_eurotour_membership():
     et = [e for e in season2027.load() if e.on("eurotour")]
     assert len(et) == 8, "three A-Tiers, the Championships, two Elite stops, the EO, nationals"
     both = {e.short_name for e in et if e.tour == "both"}
-    assert both == {"European Disc Golf Festival", "European Elite Series TBA", "European Open"}
+    assert both == {"European Disc Golf Festival", "Krokhol Open", "European Open"}
     # an event on both tours is scored twice, and at DIFFERENT values: the
     # European Open is a 300-point DGPT major and a 250-point EuroTour
     # category-1 event, which is the whole reason `curve` takes a tour
@@ -119,7 +119,7 @@ def test_eurotour_points_match_the_published_table(division):
             wins[ev.short_name] = season2027.curve(division, ev, "eurotour")[1]
     assert wins == {
         "European Championships": 250.0, "European Open": 250.0,
-        "European Disc Golf Festival": 200.0, "European Elite Series TBA": 200.0,
+        "European Disc Golf Festival": 200.0, "Krokhol Open": 200.0,
         "Pärnu Open": 200.0,
         "RPM Open": 150.0, "Turku Open": 150.0, "National Championships": 150.0,
     }
@@ -138,7 +138,7 @@ def test_eurotour_pools_are_the_published_categories():
     pool = {n: project._pool_of(season2027.EUROTOUR, by_short[n])
             for n in ("RPM Open", "Turku Open", "Pärnu Open", "European Open",
                       "European Championships", "National Championships",
-                      "European Disc Golf Festival", "European Elite Series TBA")}
+                      "European Disc Golf Festival", "Krokhol Open")}
     assert pool["Pärnu Open"] == "et2" != pool["Turku Open"] == "et3"
     assert pool["RPM Open"] == pool["National Championships"] == "et3"
     assert pool["European Open"] == pool["European Championships"] == "et1"
@@ -465,7 +465,7 @@ def test_only_the_open_events_carry_an_outside_field(world):
     rates = {r["pdga_number"]: {"us": 0.5, "eu": 0.5, "jomez": 0.5} for r in table}
     out = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, countries)
     assert {evs[i].short_name for i in out} == {
-        "European Disc Golf Festival", "European Elite Series TBA", "European Open"}
+        "European Disc Golf Festival", "Krokhol Open", "European Open"}
     # the pool is everyone in the standings without a row in this table
     n_out = len(table) - len(roster)
     assert all(rtg.size == n_out for rtg, _ in out.values())

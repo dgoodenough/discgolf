@@ -1,5 +1,5 @@
 event_id,name,short_name,location,cls,tour,et_cat,start_date,end_date,mpo,fpo
-270001,Greater Atlanta Open,Greater Atlanta Open,"Conyers, GA",jomez,dgpt,,2027-02-26,2027-02-28,True,True
+270001,Cherry Blossom Open,Cherry Blossom Open,"Conyers, GA",jomez,dgpt,,2027-02-26,2027-02-28,True,True
 270002,Supreme Flight Open,Supreme Flight Open,"Brooksville, FL",elite,dgpt,,2027-03-12,2027-03-14,True,True
 270003,Big Easy Open,Big Easy Open,"Jefferson Parish, LA",elite,dgpt,,2027-03-19,2027-03-21,True,True
 270004,Queen City Classic,Queen City Classic,"Charlotte, NC",elite,dgpt,,2027-04-02,2027-04-04,True,True
@@ -16,7 +16,7 @@ event_id,name,short_name,location,cls,tour,et_cat,start_date,end_date,mpo,fpo
 270015,PDGA Pro World Championships,Pro Worlds,"Portland, OR",major,dgpt,,2027-06-16,2027-06-20,True,True
 270016,European Disc Golf Championships,European Championships,"Tampere, Finland",et_champs,eurotour,1,2027-07-01,2027-07-04,True,True
 270017,European Disc Golf Festival,European Disc Golf Festival,"Tallinn, Estonia",elite,both,2,2027-07-09,2027-07-11,True,True
-270018,Event TBA (European Elite Series),European Elite Series TBA,TBA,elite,both,2,2027-07-16,2027-07-18,True,True
+270018,Krokhol Open,Krokhol Open,"Siggerud, Norway",elite,both,2,2027-07-16,2027-07-18,True,True
 270019,European Open,European Open,"Ale, Sweden",major,both,1,2027-07-22,2027-07-25,True,True
 270020,European National Championship Weekend,National Championships,Various,et_nat,eurotour,3,2027-07-29,2027-08-01,True,True
 270021,Eagles Crossing Open hosted by Go Throw,Eagles Crossing Open,"Hawk Point, MO",jomez,dgpt,,2027-07-30,2027-08-01,True,True
@@ -28,7 +28,7 @@ event_id,name,short_name,location,cls,tour,et_cat,start_date,end_date,mpo,fpo
 270027,Greater Toronto Open,Greater Toronto Open,"Milton, ON, Canada",jomez,dgpt,,2027-09-10,2027-09-12,True,True
 270028,EuroTour Finale – Pärnu Open,Pärnu Open,"Pärnu, Estonia",et_a,eurotour,2,2027-09-10,2027-09-12,True,True
 270029,Green Mountain Championship,Green Mountain Championship,"Jeffersonville, VT",elite_plus,dgpt,,2027-09-16,2027-09-19,True,True
-270030,MVP Open x OTB,MVP Open,"Leicester, MA",elite_plus,dgpt,,2027-09-23,2027-09-26,True,True
+270030,The Classic at Maple Hill,Classic at Maple Hill,"Leicester, MA",elite_plus,dgpt,,2027-09-23,2027-09-26,True,True
 270031,United States Disc Golf Championship,USDGC,"Rock Hill, SC",major,dgpt,,2027-10-07,2027-10-10,True,False
 270032,DGPT Playoffs at Ivy Hill,Ivy Hill,"Lynchburg / Bedford County, VA",playoff,dgpt,,2027-10-14,2027-10-17,True,True
 270033,Kansas City Wide Open,Kansas City Wide Open,"Liberty, MO",playoff,dgpt,,2027-10-21,2027-10-24,True,True

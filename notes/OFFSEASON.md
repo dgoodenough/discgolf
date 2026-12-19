@@ -31,7 +31,10 @@ the source note too.
 - [ ] **Ship rating-dependent SD as default** — decide against the §1 worth-it gate (≥~0.4–0.5 strokes across range AND per-tier PIT improves). (source: notes/MODEL_IDEAS.md §1) — Owner: needs you
 - [ ] **Ship rating drift as default** — decide against the §2 gate (widens 2027 tab without degrading 2026 calibration); if immaterial, say so on the tab instead. (source: notes/MODEL_IDEAS.md §2) — Owner: needs you
 - [ ] **Course-type variance multiplier** — test whether round SD tracks wooded vs open courses (or weather) more than rating; a lever or a confound for §1. (source: notes/MODEL_IDEAS.md §1 spin-offs; see also UX_IDEAS.md §7 "Course fit") — Owner: unassigned
-- [ ] **USDGC qualification model** — replace rate-based attendance for the 2027 USDGC with its actual invitation rules. Blocked on the 2027 qualifier list. (source: notes/MODEL_IDEAS.md §Backlog) — Owner: needs you
+- [ ] **USDGC qualification model** — replace rate-based attendance for the 2027 USDGC with its invitation rules: past champions, the 2026 top 10, then top non-exempt finishers at the listed qualifiers (4 per major, 2 per other event) and 5 Monday qualifiers. Throw Pink has the same shape for FPO. Unblocked 2026-12-19: rules in notes/SEASON_ROLLOVER.md §5a. — Owner: rollover
+- [ ] **2027 doubles registration URL** — ask the owner once the PDGA creates the 2027 Doubles event (it always appears before the registration). (source: notes/SEASON_ROLLOVER.md §5b item 17) — Owner: needs you, later
+- [ ] **Play-in seats from signup placeholders** — check signup lists weekly for placeholder entries naming a qualification spot, and feed them to the participation model as seats not yet assigned. (source: notes/SEASON_ROLLOVER.md §5b item 18) — Owner: rollover
+- [ ] **Backfill 2027 PDGA ids** — 3 of 34 known (Cherry Blossom 109873, Blue Ridge 109368, Tulsa 109619); re-search as the PDGA creates events. (source: notes/SEASON_ROLLOVER.md §5b item 16) — Owner: rollover
 - [ ] **EuroTour Tour Card displacement** — resolve the ET card race jointly with 2028 Full Tour Card qualification. Parked: high coupling for a one-or-two-spot payoff. (source: notes/MODEL_IDEAS.md §Backlog) — Owner: needs you
 
 ## Pipeline & hardening
