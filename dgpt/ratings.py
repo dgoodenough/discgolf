@@ -77,6 +77,15 @@ def _stamp_age() -> float:
         return float("inf")
 
 
+def _sweep(client, year: int, div: str) -> dict[str, int]:
+    m: dict[str, int] = {}
+    for rec in client.player_statistics(year=year, division_code=div):
+        kv = _extract(rec)
+        if kv:
+            m[str(kv[0])] = kv[1]
+    return m
+
+
 def refresh_if_stale() -> dict:
     """Return {"MPO": {pdga: rating}, "FPO": ...}, refetching past the TTL.
 
@@ -96,12 +105,16 @@ def refresh_if_stale() -> dict:
         client = PDGAClient()
         fresh: dict = {}
         for div in ("MPO", "FPO"):
-            recs = client.player_statistics(year=config.SEASON, division_code=div)
-            m: dict[str, int] = {}
-            for rec in recs:
-                kv = _extract(rec)
-                if kv:
-                    m[str(kv[0])] = kv[1]
+            m = _sweep(client, config.SEASON, div)
+            # Early in a season the new year's statistics list only the few
+            # players who have played (a January list is near-empty). While it
+            # holds well under the snapshot's count, the previous season's list
+            # goes underneath and the new one is overlaid on it — everyone's
+            # current rating either way, and nobody drops out of the table at
+            # the rollover. Once the new year has caught up the second sweep
+            # stops, so a mature season costs what it always did.
+            if len(m) < 0.8 * len(data.get(div) or {}):
+                m = {**_sweep(client, config.SEASON - 1, div), **m}
             if len(m) < MIN_PLAYERS:
                 raise RuntimeError(f"{div}: only {len(m)} rated players parsed — keeping previous snapshot")
             fresh[div] = m

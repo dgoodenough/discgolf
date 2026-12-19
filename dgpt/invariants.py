@@ -182,7 +182,7 @@ def live_violations() -> list[str]:
     state as the day of record (notes/HARDENING.md item 8). The fetches are
     memoized per process, so running it early costs nothing extra.
     """
-    violations: list[str] = []
+    violations: list[str] = unlinked_events()
     for row in schedule.live_events():
         for division in ("MPO", "FPO"):
             if not row[division.lower()]:
@@ -193,6 +193,36 @@ def live_violations() -> list[str]:
                 # a transient fetch failure is not a data violation; just note it
                 print(f"  invariant check skipped for {row['tournament_id']} {division}: {e}")
     return violations
+
+
+def unlinked_events(rows: list[dict] | None = None, today=None) -> list[str]:
+    """A calendar event that has reached its start date with no PDGA id.
+
+    It carries a synthetic placeholder id (season spec `placeholder_ids`),
+    which is never fetched and never banked: left alone it would be drawn as
+    still to play forever while its real results go uncounted. So it is
+    loud from the first day — the fix is its pdga_id in the calendar, or the
+    listing that links it. Two weeks out it is a warning only.
+    """
+    import datetime as dt
+    today = today or dt.date.today()
+    try:
+        rows = rows if rows is not None else schedule.load()
+    except Exception:  # noqa: BLE001 - no schedule is the build's problem, not this check's
+        return []
+    out = []
+    for r in rows:
+        if not r.get("placeholder"):
+            continue
+        start = dt.date.fromisoformat(r["start_date"])
+        if start <= today:
+            print(f"  UNLINKED: {r['name']} started {r['start_date']} with no PDGA id "
+                  f"(placeholder {r['tournament_id']}) — pin pdga_id in the calendar")
+            out += [f"{r['tournament_id']} {d} unlinked-event-started" for d in ("MPO", "FPO")
+                    if r.get(d.lower())]
+        elif (start - today).days <= 14:
+            print(f"::warning::{r['name']} starts {r['start_date']} and has no PDGA id yet")
+    return out
 
 
 def for_division(violations: list[str], division: str) -> list[str]:

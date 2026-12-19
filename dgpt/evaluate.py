@@ -50,8 +50,10 @@ OUTCOMES = {
 ACTUAL_COLS = ["auto_bid", "made_cup", "made_gmc", "made_mvp", "won_cup"]
 
 
-def load_history(division: str) -> list[dict]:
-    path = config.REPO_ROOT / "predictions" / f"history_{division.lower()}.csv"
+def load_history(division: str, season: int | None = None) -> list[dict]:
+    """One season's snapshots (snapshot.history_path: one file per season)."""
+    from . import snapshot
+    path = snapshot.history_path(division, season, config.REPO_ROOT / "predictions")
     with open(path, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
@@ -271,7 +273,8 @@ def main() -> None:
                     help="drop flagged snapshot dates (unchecked, or in flagged_snapshots.csv)")
     args = ap.parse_args()
 
-    hist = [r for r in load_history(args.division) if r["snapshot_date"][:4] == str(args.season)]
+    hist = [r for r in load_history(args.division, args.season)
+            if r["snapshot_date"][:4] == str(args.season)]
     flagged = flagged_dates(hist, args.division)
     if flagged:
         verb = "excluded" if args.exclude_flagged else "marked !"

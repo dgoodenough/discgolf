@@ -47,9 +47,14 @@ MAX_DETAIL = 10   # detail lines printed per event/division
 # transform, team grouping, the per-bucket caps — which is where engine drift
 # lives. A wrong table is StatMando's catch, not this module's.
 _POOL = {cls: pool for cls, pool in points.POOL_BY_CLS.items() if pool}
-_CAPS = {"dgpt": config.COUNT_DGPT, "playoff": config.COUNT_PLAYOFF,
-         "major": config.COUNT_MAJOR, "jomez": None}
-_JOMEZ = tuple(points.JOMEZ_BANDS)
+def _caps() -> dict:
+    """The season's per-bucket caps, read at call time (config.use_season)."""
+    return {"dgpt": config.COUNT_DGPT, "playoff": config.COUNT_PLAYOFF,
+            "major": config.COUNT_MAJOR, "jomez": None}
+
+
+def _jomez() -> tuple:
+    return tuple(config.JOMEZ_BANDS or points.JOMEZ_BANDS)
 
 
 def _base(division: str) -> list[float]:
@@ -71,7 +76,7 @@ def _award(places: list[int], division: str, cls: str) -> list[float]:
     """Points per entry of `places`, tie-averaged over the places a tie
     occupies; finishers past the table are paid its last (floor) value."""
     if cls == "jomez":
-        return [next((p_ for top, p_ in _JOMEZ if pl <= top), 0.0) for pl in places]
+        return [next((p_ for top, p_ in _jomez() if pl <= top), 0.0) for pl in places]
     vals = _place_values(division, cls)
     at = lambda k: vals[k - 1] if k <= len(vals) else vals[-1]  # noqa: E731
     n_at = Counter(places)
@@ -121,7 +126,7 @@ def counted_total(events: list[tuple[str, float]]) -> float:
             pools[pool].append(pts)
     total = 0.0
     for pool, vals in pools.items():
-        cap = _CAPS[pool]
+        cap = _caps()[pool]
         total += sum(sorted(vals, reverse=True)[:cap] if cap else vals)
     return round(total, 2)
 

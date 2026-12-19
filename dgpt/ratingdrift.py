@@ -157,7 +157,8 @@ def main() -> None:
     states = load_states()
     print("rating states (one per PDGA update):", ", ".join(s["date"] for s in states))
     for div in ("MPO", "FPO"):
-        hist = config.REPO_ROOT / "predictions" / f"history_{div.lower()}.csv"
+        from . import snapshot   # the 2026 fit's table: that season's history
+        hist = snapshot.history_path(div, 2026, config.REPO_ROOT / "predictions")
         with open(hist, newline="", encoding="utf-8") as f:
             table_ids = {r["pdga_number"] for r in csv.DictReader(f)}
         print(f"\n===== {div} (ratings >= {FIT_FLOOR[div]:.0f}) =====")

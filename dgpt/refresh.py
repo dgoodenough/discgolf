@@ -59,6 +59,24 @@ def snapshot_gate(division: str, ingest: list[str] | None, banked_keys: list[str
     return invariants.for_division(ingest, division) + mine
 
 
+def projection_base(division: str, table: list[dict], sched: list[dict]) -> tuple[list, list]:
+    """(table, schedule) the experimental projection forecasts FROM.
+
+    Through 2026 that was the live season itself. After the rollover the live
+    season is 2027 and the projection is still "2027 from 2026" (season spec
+    `projection.base_season`): its table is 2026's frozen final standings
+    (dgpt.priorseason) and its participation is measured on 2026's schedule,
+    so the 2027 / EuroTour / What-if tabs publish what they always did
+    instead of projecting an empty preseason (audit #60).
+    """
+    from . import config, season, simulate
+    from . import priorseason
+    base = (season.current().raw.get("projection") or {}).get("base_season")
+    if not base or base == config.SEASON:
+        return table, sched
+    return priorseason.load(base, division), simulate._prior_rows(base)
+
+
 def project_season(division: str, table: list[dict], sched: list[dict], n_sims: int) -> None:
     """Run the experimental forward-season projections for one division.
 
@@ -70,7 +88,8 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
     """
     for spec in (season2027.DGPT, season2027.EUROTOUR):
         try:
-            res = project.run(spec, division, table, sched, n_sims=n_sims)
+            res = project.run(spec, division, *projection_base(division, table, sched),
+                              n_sims=n_sims)
             project.export(res)
         except Exception as e:  # noqa: BLE001 - an experimental tab never fails the run
             print(f"  {spec.label} {division} projection skipped ({e})")
@@ -125,7 +144,10 @@ def main() -> None:
         print(f"computing {division} standings ...")
         table = standings.compute(division)
         standings.write_csv(division, table)
-        print(f"  #1: {table[0]['name']} ({table[0]['points']})")
+        # preseason (nothing banked yet) the table is empty: say so rather
+        # than IndexError before anything else runs (audit #59)
+        print(f"  #1: {table[0]['name']} ({table[0]['points']})" if table
+              else f"  no {division} points banked yet this season (preseason)")
         banked_violations += banked_check(division, table)
         if not args.skip_sim:
             print(f"simulating {division} ({args.sims} runs) ...")

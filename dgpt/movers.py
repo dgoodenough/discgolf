@@ -483,7 +483,10 @@ def write_movers() -> None:
     today = dt.date.today()
     out: dict[str, dict] = {}
     for div in ("MPO", "FPO"):
-        path = config.REPO_ROOT / "predictions" / f"history_{div.lower()}.csv"
+        # this season's snapshots only (snapshot.history_path); preseason
+        # there are none, and every window reads n/a rather than last season
+        from . import snapshot
+        path = snapshot.history_path(div, base=config.REPO_ROOT / "predictions")
         if not path.exists():
             out[div.lower()] = {w: None for w in WINDOWS}
             continue

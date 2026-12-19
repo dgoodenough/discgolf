@@ -276,6 +276,7 @@ def build(store: dict, season: int, histories: dict[str, list[dict]]) -> dict:
         rows = _season_rows(hist, season)
         markets, pending = [], []
         for col, _kind, label, _k in MARKETS:
+            label = _label(col, label, season)
             act = evaluate.OUTCOMES[col]
             g = grade(rows, col, recorded[act]) if act in recorded else None
             if g:
@@ -286,8 +287,29 @@ def build(store: dict, season: int, histories: dict[str, list[dict]]) -> dict:
     return out
 
 
-def _load_hist(division: str) -> list[dict]:
-    path = HISTORY_DIR / f"history_{division.lower()}.csv"
+def _label(col: str, label: str, season: int) -> str:
+    """A playoff market's label is the season's own playoff (p_gmc / p_mvp
+    are the first and second playoff by role: 2027's Ivy Hill and KC)."""
+    slot = {"p_gmc": "gmc", "p_mvp": "mvp"}.get(col)
+    if not slot:
+        return label
+    from . import season as _season
+    try:
+        spec = _season.load(season)
+    except Exception:  # noqa: BLE001
+        return label
+    if spec.year == 2026:
+        return label
+    p = next((p for p in spec.playoffs if p.get("legacy") == slot), None)
+    return f"{p.get('short') or p['role']} field" if p else label
+
+
+def _load_hist(division: str, season: int | None = None) -> list[dict]:
+    from . import snapshot
+    try:
+        path = snapshot.history_path(division, season, HISTORY_DIR)
+    except Exception:  # noqa: BLE001 - a season with no spec has no history
+        return []
     if not path.exists():
         return []
     import csv
@@ -302,24 +324,25 @@ def write_json() -> str:
     must not be able to fail a publish of the current one."""
     try:
         store = load_outcomes()
-        histories, season, changed = {}, config.SEASON, False
+        season, changed = config.SEASON, False
         for div in ("mpo", "fpo"):
-            hist = _load_hist(div)
-            histories[div] = hist
             path = APP_DATA / f"{div}.json"
             if not path.exists():
                 continue
             bundle = json.loads(path.read_text(encoding="utf-8"))
             season = int((bundle.get("meta") or {}).get("season", season))
+            hist = _load_hist(div, season)   # the bundle's own season's snapshots
             found = resolve(bundle, _season_rows(hist, season))
             changed |= record_outcomes(store, season, div, found)
         if changed:
             OUTCOMES.write_text(json.dumps(store, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         # Grade the newest season that has anything decided: through the
         # offseason that is the one just finished, and it stays up until the
-        # next season decides its first market.
+        # next season decides its first market — so in a 2027 preseason this
+        # grades 2026, against 2026's history file.
         graded = [int(s) for s, divs in store.items() if any(divs.values())]
         season = max(graded) if graded else season
+        histories = {div: _load_hist(div, season) for div in ("mpo", "fpo")}
         card = build(store, season, histories)
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(card, separators=(",", ":")), encoding="utf-8")

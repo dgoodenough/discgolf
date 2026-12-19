@@ -833,6 +833,11 @@ def _experimental_notes() -> list[str]:
                    "rating, the more consistent their scores, as fitted on 2026's rounds.")
     return out
 
+def _base_season() -> int:
+    from . import season
+    return (season.current().raw.get("projection") or {}).get("base_season") or config.SEASON
+
+
 def export(res: ProjResult) -> None:
     """Write the bundle the experimental tabs read."""
     spec = res.spec
@@ -884,7 +889,9 @@ def export(res: ProjResult) -> None:
         "label": spec.label,
         "division": res.division,
         "season": season2027.SEASON,
-        "base_season": config.SEASON,
+        # the season the projection is measured on: the live one through
+        # 2026, the frozen 2026 table after the rollover (refresh.projection_base)
+        "base_season": _base_season(),
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "n_sims": n_sims,
         "max_hist_rank": res.hist_depth,

@@ -63,6 +63,7 @@
   ],
   "side_search_tiers": ["XA", "XM", "NT"],
   "invitationals": [],
+  "history_csv": "history_{div}.csv",
   "tour_cards": {"MPO": "tourcard_2026_mpo.csv", "FPO": "tourcard_2026_fpo.csv"},
   "participation": {"prior_season": null},
   "validate": {"statmando_url": "https://statmando.com/rankings/dgpt/{div}"},

@@ -169,7 +169,7 @@ def build(data: dict, names: dict[int, str] | None = None,
         "<title>DGPT Standings Forecast — biggest movers</title>",
         f"<link>{SITE}/</link>",
         "<description>Players whose Powerball Cup odds moved most, from a "
-        "100,000-run simulation of the 2026 DGPT season. Updated within "
+        f"100,000-run simulation of the {config.SEASON} DGPT season. Updated within "
         "minutes of a scoring change during live play.</description>",
         "<language>en-us</language>",
         f"<lastBuildDate>{_rfc822(now.date())}</lastBuildDate>",
