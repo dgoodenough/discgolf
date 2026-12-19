@@ -34,6 +34,28 @@ def load_payload(name: str) -> dict:
 # ---------------------------------------------------------------- isolation
 
 @pytest.fixture(autouse=True)
+def _season_2026():
+    """Every test runs against the 2026 season spec unless it asks otherwise.
+
+    The suite's tiny world and most of its assertions are the 2026 rulebook,
+    which is the golden reference the season specs are held to; 2027 tests
+    opt in with the `season_2027` fixture. The live default (config.SEASON)
+    is put back afterwards.
+    """
+    live = config.SEASON
+    config.use_season(2026)
+    yield
+    config.use_season(live)
+
+
+@pytest.fixture
+def season_2027():
+    config.use_season(2027)
+    yield
+    config.use_season(2026)
+
+
+@pytest.fixture(autouse=True)
 def _isolate(monkeypatch, tmp_path):
     """Per-test reset of process-level caches, a hard network guard, and
     disk-cache paths pointed away from the repo's real data/cache."""

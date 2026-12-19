@@ -50,6 +50,8 @@ def _check(name: str, got) -> None:
     if os.environ.get("DGPT_WRITE_GOLDEN"):
         path.write_text(json.dumps(got, indent=0, sort_keys=True), encoding="utf-8")
     want = json.loads(path.read_text(encoding="utf-8"))
+    if got != want and os.environ.get("DGPT_GOLDEN_DUMP"):
+        Path(os.environ["DGPT_GOLDEN_DUMP"]).write_text(json.dumps(got), encoding="utf-8")
     assert got == want
 
 

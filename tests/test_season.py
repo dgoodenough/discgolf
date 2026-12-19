@@ -1,0 +1,102 @@
+"""The season spec (data/seasons/<year>.json, dgpt/season.py).
+
+The 2026 file must reproduce, value for value, the rulebook dgpt/config.py
+hardcoded through the 2026 season. The literals below are copied from that
+config (commit 78a6e27a) on purpose: they are the record the spec is checked
+against, and must not be "simplified" into reads of the spec itself.
+"""
+from __future__ import annotations
+
+import pytest
+
+from dgpt import config, season
+
+
+def test_the_2026_spec_reproduces_the_2026_constants():
+    config.use_season(2026)
+    assert config.SEASON == 2026
+    assert config.BASE_CURVES_CSV == config.DATA_DIR / "pointslogic" / "base_curves_2025.csv"
+    assert config.MULTIPLIERS == {
+        "elite": 1.0, "doubles": 1.0, "elite_plus": 4.0 / 3.0, "playoff": 5.0 / 3.0,
+        "major": 2.0, "jomez": 0.0, "championship": 0.0}
+    assert (config.COUNT_DGPT, config.COUNT_PLAYOFF, config.COUNT_MAJOR) == (10, 2, 2)
+    assert config.MAJORS_COUNTED == 2 and config.TOP_N_FINISHES == 14
+    assert config.JOMEZ_BANDS == ((1, 20.0), (5, 10.0), (10, 5.0))
+    assert (config.TID_HEINOLA, config.TID_DOUBLES, config.TID_GMC, config.TID_MVP,
+            config.TID_CHAMPIONSHIP, config.TID_USWDGC, config.TID_USDGC, config.TID_WORLDS) == (
+        96413, 96416, 96418, 96419, 96421, 97341, 97346, 97344)
+    assert config.DOUBLES_REG_URL == (
+        "https://www.discgolfscene.com/tournaments/"
+        "DGPT_Doubles_Championship_at_The_Preserve_2026/registration")
+    assert config.END_DATE_EXTENSIONS == {96419: "2026-09-28"}
+    assert config.TID_WORLDS_PLAYIN == 106696
+    assert config.WORLDS_PLAYIN_SPOTS == {"MPO": 6, "FPO": 2} and config.PLAYIN_ROUNDS == 1
+    assert config.SIDE_EVENTS == (
+        {"key": "usdgc", "tid": 97346, "divisions": ("MPO",)},
+        {"key": "throw-pink", "tid": 102613, "name": "Throw Pink", "divisions": ("FPO",)},
+    )
+    assert config.SIDE_SEARCH_TIERS == ("XA", "XM", "NT")
+    assert config.PLAYOFF_QUAL["gmc"] == {"cut": {"MPO": 100, "FPO": 50}, "fill": {"MPO": 120, "FPO": 60}}
+    assert config.PLAYOFF_QUAL["mvp"] == {"cut": {"MPO": 72, "FPO": 36}, "perf": {"MPO": 8, "FPO": 4}}
+    assert config.PLAYOFF_QUAL["playoff1"] is config.PLAYOFF_QUAL["gmc"]
+    assert config.PLAYOFF_QUAL["playoff2"] is config.PLAYOFF_QUAL["mvp"]
+    assert config.CUP_ROUNDS == 4
+    assert config.CUP_START_STROKES == {
+        "MPO": [(1, -7), (2, -6), (4, -5), (8, -4), (12, -3), (16, -2), (24, -1), (28, 0)],
+        "FPO": [(1, -6), (2, -5), (4, -4), (8, -3), (12, -2), (16, -1), (18, 0)],
+    }
+    gmc, mvp = config.REG_PHASES["gmc"], config.REG_PHASES["mvp"]
+    assert [(p["opens"], p["label"]) for p in gmc] == [
+        ("2026-03-23T18:00:00Z", "Full Tour Card holders"),
+        ("2026-08-13T16:00:00Z", "DGPT standings wave 1"),
+        ("2026-09-01T16:00:00Z", "DGPT standings wave 2")]
+    assert gmc[0]["min_rating"] == {"MPO": 1010, "FPO": 930}
+    assert [p.get("top") for p in gmc[1:]] == [{"MPO": 60, "FPO": 30}, {"MPO": 100, "FPO": 50}]
+    assert [(p["opens"], p["label"]) for p in mvp] == [
+        ("2026-08-13T22:00:00Z", "Tier 1 invites (post-Ledgestone)"),
+        ("2026-09-01T16:00:00Z", "Tier 2 invites (post-Worlds)"),
+        ("2026-09-21T00:00:00Z", "GMC performance qualifiers")]
+    assert [p.get("top") for p in mvp[:2]] == [{"MPO": 50, "FPO": 25}, {"MPO": 72, "FPO": 36}]
+    assert mvp[2]["perf"] == {"MPO": 8, "FPO": 4} and mvp[2]["after_role"] == "playoff1"
+    assert config.MAJOR_TIDS_MPO == {97336, 97339, 97344}
+    assert config.MAJOR_TIDS_FPO == {97336, 97339, 97344, 97341}
+    assert config.JOMEZ_TIDS == {102001}
+    assert config.cup_start_strokes("MPO")[:4] == [-7, -6, -5, -5]
+    spec = season.load(2026)
+    assert spec.cut("MPO") == 28 and spec.cut("FPO") == 18
+    assert spec.field_size("MPO") == 32 and spec.field_size("FPO") == 20
+
+
+def test_an_unknown_season_is_a_loud_error():
+    with pytest.raises(season.SeasonError):
+        season.load(1999)
+
+
+def _row(tid, cls, start, **kw):
+    return {"tournament_id": tid, "name": f"E{tid}", "cls": cls, "start_date": start,
+            "end_date": start, "mpo": True, "fpo": True, "fpo_points": True,
+            "completed": False, **kw}
+
+
+def test_roles_are_found_by_class_and_date_not_by_id():
+    config.use_season(2026)
+    sched = [_row(2, "playoff", "2026-09-24"), _row(1, "playoff", "2026-09-17"),
+             _row(3, "championship", "2026-10-15"), _row(4, "doubles", "2026-08-13")]
+    r = season.roles(sched)
+    assert [p["tournament_id"] for p in r.playoffs] == [1, 2]
+    assert r.role_of(1) == "playoff1" and r.role_of(2) == "playoff2" and r.role_of(3) is None
+    assert r.championship["tournament_id"] == 3
+    assert r.events["doubles"]["tournament_id"] == 4
+
+
+@pytest.mark.parametrize("sched", [
+    [_row(1, "playoff", "2026-09-17"), _row(3, "championship", "2026-10-15")],
+    [_row(1, "playoff", "2026-09-17"), _row(2, "playoff", "2026-09-24"),
+     _row(5, "playoff", "2026-10-01"), _row(3, "championship", "2026-10-15")],
+    [_row(1, "playoff", "2026-09-17"), _row(2, "playoff", "2026-09-24")],
+])
+def test_a_schedule_that_does_not_fit_the_postseason_raises(sched):
+    """The 2026 failure mode was a silent None; a misfit is now an error."""
+    config.use_season(2026)
+    with pytest.raises(season.SeasonError):
+        season.roles(sched)
