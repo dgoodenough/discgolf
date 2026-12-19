@@ -365,7 +365,9 @@ function renderForecast(d) {
   const sort = state.sort;
   const col = cols.find((c) => c.key === sort.key) || cols[0];
   const pool = d.players.filter(
-    (p) => p.points > 0 || p.p_field >= 0.0005
+    (p) => p.points > 0 || p.p_field >= 0.0005 || p.p_champ >= 0.0005
+      // preseason everyone is on 0 points: last season's table is the roster
+      || (meta.preseason && p.prior)
       || (p.live && Object.keys(p.live).length)
       || (p.att && p.att.some((a) => a >= 0.999))  // registered for a future event
   );
@@ -409,6 +411,7 @@ function renderForecast(d) {
 
   const el = $("#view-forecast");
   el.innerHTML = `
+    ${meta.preseason ? `<p class="fc-scope"><b>Preseason:</b> no ${meta.season || ""} points event has been played yet, so everyone is on 0 points and the order is the forecast's.</p>` : ""}
     ${moversHtml(d, state.div)}
     <div class="table-tools">
       ${searchHtml(div)}

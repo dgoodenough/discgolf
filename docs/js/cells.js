@@ -97,8 +97,12 @@ function playoffNote(m) {
    names link to the player profile, event names to the event page */
 const playerLink = (p) =>
   `<a class="plink" href="https://www.pdga.com/player/${p.pdga}" target="_blank" rel="noopener">${p.name}</a>`;
-const eventLink = (tid, label) =>
-  `<a class="plink" href="https://www.pdga.com/tour/event/${tid}" target="_blank" rel="noopener">${label}</a>`;
+// The season spec gives events the PDGA hasn't created yet a placeholder id
+// (270000–279999, data/seasons/<year>.json); there is no PDGA page to link to.
+const isPlaceholderTid = (tid) => tid >= 270000 && tid <= 279999;
+const eventLink = (tid, label) => isPlaceholderTid(+tid)
+  ? `<span class="plink-none">${label}</span>`
+  : `<a class="plink" href="https://www.pdga.com/tour/event/${tid}" target="_blank" rel="noopener">${label}</a>`;
 
 // clean up a few official names that don't survive the generic rules
 const NAME_OVERRIDES = [[/WGE\s*-\s*OTB Open|OTB Open by MVP/i, "OTB Open"]];
@@ -109,7 +113,8 @@ function shortName(name) {
     .replace(/^DGPT( Playoffs)?( -)? /, "")
     .replace(/^DGPT\+ /, "")
     .replace(/ presented by .*| Presented by .*| powered by .*| by MVP.*/i, "")
-    .replace(/^2026 PDGA /, "")
+    .replace(/^at /, "")                 // "DGPT Playoffs at Ivy Hill" -> "Ivy Hill"
+    .replace(/^20\d\d PDGA /, "")
     .replace(/^DGPT JomezPro( -)? /, "Jomez: ");
 }
 

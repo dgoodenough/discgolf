@@ -655,11 +655,12 @@ function leverageFor(d, p) {
 
   const w = p.p_cut, N = Math.min(d.cutline.length, LEV_SIMS);
   const stride = Math.max(1, Math.floor(d.cutline.length / N));
-  const scratch = new Float64Array(16);
+  const scratch = new Float64Array(evs.length + 64);   // kept results + every event
   const prob = (fixIdx, fixVal) => {
     // which events feed which pool for THIS run (conditioning on an event they
     // weren't projected to play adds it, for that run only)
-    const feeds = { dgpt: [], playoff: [], major: [] };
+    // JomezPro points all count (no cap), so that pool is a plain sum
+    const feeds = { dgpt: [], playoff: [], major: [], jomez: [] };
     evs.forEach((e, i) => {
       if (plays[i] || i === fixIdx) feeds[POOL_BY_CLS[e.cls] || "dgpt"].push(i);
     });
@@ -686,7 +687,8 @@ function leverageFor(d, p) {
     let hLo = 0, hHi = 0;
     for (let s = 0, i = 0; s < N; s++, i += stride) {
       const total = sumOf(pools.dgpt, feeds.dgpt) + sumOf(pools.playoff, feeds.playoff)
-        + sumOf(pools.major, feeds.major) + pools.jomez;
+        + sumOf(pools.major, feeds.major) + pools.jomez
+        + feeds.jomez.reduce((acc, j) => acc + draw(j), 0);
       if (total > d.cutline2[i]) hLo++;
       if (total > d.cutline[i]) hHi++;
     }
@@ -695,8 +697,9 @@ function leverageFor(d, p) {
 
   return evs.map((e, i) => {
     if (!inField[i]) return { na: true, att: p.att[i] };
-    const pool = pools[POOL_BY_CLS[e.cls] || "dgpt"];
-    const winWorth = poolSum(pool, [e.curve[0]]) - pool.sum;
+    const key = POOL_BY_CLS[e.cls] || "dgpt";
+    const pool = pools[key];
+    const winWorth = key === "jomez" ? e.curve[0] : poolSum(pool, [e.curve[0]]) - pool.sum;
     // a live event's own p10/p90 already know the current score; a fresh
     // pre-tournament sample would not
     const lv = p.live && p.live[e.tid];
