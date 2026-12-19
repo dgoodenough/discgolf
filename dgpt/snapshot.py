@@ -67,10 +67,10 @@ def _rows(res, division: str, n_completed: int, date: str, taken: str,
         # blank is reserved for pre-schema rows, and most players are on no
         # playoff list, so the two must stay distinguishable or every first
         # sign-up would look like missing history.
+        # By role: each playoff's own tid (2026 GMC / MVP, 2027 Ivy Hill / KC).
         signed = ";".join(
-            str(tid) for tid, flags in
-            ((config.TID_GMC, res.reg_gmc), (config.TID_MVP, res.reg_mvp))
-            if flags[i]
+            str(po["tid"]) for po in (getattr(res, "playoffs", None) or ())
+            if po["reg"][i]
         ) or "-"
         rows.append({
             "snapshot_date": date,

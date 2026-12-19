@@ -44,9 +44,23 @@ def normalise(obj):
     return obj
 
 
+def _legacy_only(bundle: dict) -> dict:
+    """The bundle minus the season-generic fields the rollover ADDED
+    (export.NEW_META_FIELDS / NEW_PLAYER_FIELDS, and the schedule's
+    calendar-only keys). Every field that existed before must be unchanged."""
+    from dgpt import export
+    if "players" not in bundle or "meta" not in bundle or "tour" in bundle["meta"]:
+        return bundle
+    out = dict(bundle)
+    out["meta"] = {k: v for k, v in bundle["meta"].items() if k not in export.NEW_META_FIELDS}
+    out["players"] = [{k: v for k, v in p.items() if k not in export.NEW_PLAYER_FIELDS}
+                      for p in bundle["players"]]
+    return out
+
+
 def _check(name: str, got) -> None:
     path = GOLDEN / name
-    got = normalise(got)
+    got = normalise(_legacy_only(got))
     if os.environ.get("DGPT_WRITE_GOLDEN"):
         path.write_text(json.dumps(got, indent=0, sort_keys=True), encoding="utf-8")
     want = json.loads(path.read_text(encoding="utf-8"))

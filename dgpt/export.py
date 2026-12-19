@@ -137,6 +137,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 # on what basis); absent when there is no such scenario
                 **({"as_is": as_is_players[res.pdga_numbers[i]]}
                    if res.pdga_numbers[i] in as_is_players else {}),
+                **_season_player_fields(res, i),
             }
         )
     players.sort(key=lambda p: (-p["points"], p["rank"]))
@@ -161,9 +162,13 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
             "count_playoff": config.COUNT_PLAYOFF,
             "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[division],
             "round_sd": simulate.ROUND_SD,
-            "gmc_tid": config.TID_GMC,
-            "mvp_tid": config.TID_MVP,
-            "dbl_tid": config.TID_DOUBLES,
+            # The gmc_* / mvp_* names are the schema's slots for the first
+            # and second playoff BY ROLE (2027: Ivy Hill and Kansas City), kept
+            # populated while the site reads them; meta.playoffs is the
+            # generic form and what they retire into.
+            "gmc_tid": _legacy(res, "gmc", "tid"),
+            "mvp_tid": _legacy(res, "mvp", "tid"),
+            "dbl_tid": next((r["tournament_id"] for r in sched if r["cls"] == "doubles"), None),
             "gmc_cut": config.PLAYOFF_QUAL["gmc"]["cut"][division],
             "gmc_fill": config.PLAYOFF_QUAL["gmc"]["fill"][division],
             "mvp_cut": config.PLAYOFF_QUAL["mvp"]["cut"][division],
@@ -190,7 +195,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
             # Pro Worlds play-in: a one-round qualifier for the spots Worlds
             # left open. Awards no points itself, so it has no schedule row —
             # players who can win through carry a p_playin instead.
-            "worlds_tid": config.TID_WORLDS,
+            "worlds_tid": _worlds_tid(sched),
             "playin_tid": config.TID_WORLDS_PLAYIN,
             "playin_spots": config.WORLDS_PLAYIN_SPOTS[division],
             "playin_entrants": int((res.p_playin > 0).sum()),
@@ -210,6 +215,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 "values": list(res.stroke_values),
                 "bands": [[rank, adv] for rank, adv in config.CUP_START_STROKES[division]],
             },
+            **_season_meta_fields(res),
         },
         # `live` is schedule.live_events()' answer, shipped rather than
         # re-derived. It is the single definition of "in progress" for the
@@ -224,6 +230,11 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 "start": row["start_date"], "end": row["end_date"],
                 "completed": row["completed"],
                 "live": row["tournament_id"] in live_tids,
+                # calendar-built seasons: the calendar's short name, and a
+                # flag for an event the PDGA has not created yet (its tid is
+                # synthetic: never link it to pdga.com)
+                **({"short": row["short_name"]} if row.get("short_name") else {}),
+                **({"placeholder": True} if row.get("placeholder") else {}),
             }
             for row in sched
             if row[division.lower()] and (division == "MPO" or row["fpo_points"] or row["completed"])
@@ -237,6 +248,73 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
     }
 
     write_bundle(bundle, division.lower())
+
+
+# ------------------------------------------------- season-generic fields
+#
+# Added for the season rollover (notes/SEASON_ROLLOVER.md §4.1, "export
+# generic, keep legacy"). Everything above keeps its 2026 name and meaning,
+# with the gmc_* / mvp_* slots now filled by role; these are the generic
+# forms the site can move onto.
+NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
+                   "prior_season")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior")
+
+
+def _legacy(res, name: str, key: str):
+    return next((p[key] for p in getattr(res, "playoffs", ()) if p.get("legacy") == name), None)
+
+
+def _worlds_tid(sched: list[dict]):
+    from . import season
+    try:
+        row = season.roles(sched).events.get("worlds")
+    except Exception:  # noqa: BLE001 - a label, never worth the publish
+        row = None
+    return row["tournament_id"] if row else config.TID_WORLDS
+
+
+def _season_meta_fields(res) -> dict:
+    from . import season
+    spec = season.current()
+    return {
+        # which season's rules these numbers rest on, and every rule that is
+        # an assumption rather than published (2027: nearly all of them)
+        "season_spec": {"season": spec.year, "status": spec.status,
+                        "assumed": spec.assumptions()},
+        # true before anything has been banked this season: every row's
+        # points are 0 and the table order is last season's
+        "preseason": bool(res.preseason),
+        "playoffs": [
+            {k: p[k] for k in ("role", "legacy", "tid", "name", "short", "start", "end",
+                               "completed", "placeholder", "cut", "fill", "perf_from",
+                               "perf_spots", "signups")}
+            | {"field_set": bool(p["final"])}
+            for p in res.playoffs
+        ],
+        "championship": dict(res.championship),
+        "invitationals": {k: dict(v) for k, v in res.invite_meta.items()},
+        "prior_season": (spec.raw.get("participation") or {}).get("prior_season"),
+    }
+
+
+def _season_player_fields(res, i: int) -> dict:
+    out: dict = {
+        # per role: P(in the field), P(inside the points cut), on the list
+        "playoffs": {
+            p["role"]: {"p_field": round(float(p["p_field"][i]), 5),
+                        "p_cut": round(float(p["p_cut"][i]), 5),
+                        "reg": int(bool(p["reg"][i]))}
+            for p in res.playoffs
+        },
+    }
+    if res.invites:
+        # P(invited) to each invitational (USDGC: in its field; Throw Pink)
+        out["invites"] = {k: round(float(v[i]), 5) for k, v in res.invites.items()}
+    prior = res.prior.get(res.pdga_numbers[i])
+    if prior:
+        out["prior"] = prior   # last season's final rank and points
+    return out
 
 
 # Per-player fields only the on-demand views read: the finish and
