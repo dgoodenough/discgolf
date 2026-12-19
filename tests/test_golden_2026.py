@@ -105,3 +105,26 @@ def test_tiny_world_both_playoffs_banked_unchanged(tiny_world, fake_api):
     export.export(res)
     bundle = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
     _check("tiny_2026_mpo_playoffs_banked.json", bundle)
+
+
+def test_the_2027_projection_is_unchanged(monkeypatch, tmp_path):
+    """The experimental 2027 / EuroTour projection (project.py), whose
+    postseason now runs through the shared playoff engine."""
+    from dgpt import fields, project, season2027
+    from tests.test_project_2027 import _table
+
+    countries: dict[int, str] = {}
+    table = _table("MPO", 40, countries, euro=16)
+    monkeypatch.setattr(fields, "load_countries", lambda: countries)
+    monkeypatch.setattr(project, "DOCS_DATA", tmp_path / "data")
+    sched = [
+        {"tournament_id": 900001, "name": "A", "cls": "elite", "start_date": "2026-03-01",
+         "end_date": "2026-03-03", "mpo": True, "fpo": True, "fpo_points": True, "completed": True},
+        {"tournament_id": 900002, "name": "B", "cls": "elite", "start_date": "2026-04-01",
+         "end_date": "2026-04-03", "mpo": True, "fpo": True, "fpo_points": True, "completed": True},
+    ]
+    for spec in (season2027.DGPT, season2027.EUROTOUR):
+        res = project.run(spec, "MPO", table, sched, n_sims=400, chunk=100)
+        project.export(res)
+        out = json.loads((tmp_path / "data" / f"{spec.key}_mpo.json").read_text(encoding="utf-8"))
+        _check(f"projection_{spec.key}_mpo.json", out)

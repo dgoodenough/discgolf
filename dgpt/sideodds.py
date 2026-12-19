@@ -31,6 +31,17 @@ from dataclasses import dataclass, field
 from . import config, live_api, ratings, schedule
 
 SIDE_CSV = config.DATA_DIR / f"side_events_{config.SEASON}.csv"
+
+
+def _paths() -> None:
+    from . import season
+    global SIDE_CSV
+    SIDE_CSV = config.DATA_DIR / (season.current().schedule.get("side_csv")
+                                  or f"side_events_{config.SEASON}.csv")
+
+
+_paths()
+config.on_season_change(_paths)
 FIELDS = ["key", *schedule.FIELDS]
 CLS = "odds_only"
 
@@ -83,10 +94,21 @@ def _by_name(spec: dict, listed: list[dict], client) -> dict | None:
     """
     want = spec["name"].lower()
     seen: dict[int, dict] = {}
+    dates = spec.get("dates")   # [start, end] where the season spec knows them
+
+    def near(e: dict) -> bool:
+        if not dates:
+            return True
+        import datetime as dt
+        try:
+            d = dt.date.fromisoformat(e["start_date"])
+        except (KeyError, ValueError):
+            return False
+        return abs((d - dt.date.fromisoformat(dates[0])).days) <= 4
 
     def scan(events: list[dict]) -> None:
         for e in events:
-            if want in (e.get("tournament_name") or "").lower():
+            if want in (e.get("tournament_name") or "").lower() and near(e):
                 seen.setdefault(int(e["tournament_id"]), e)
 
     scan(listed)
