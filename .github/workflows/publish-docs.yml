@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Warn if an event is live
         run: |
@@ -52,6 +52,9 @@ jobs:
             echo "::warning::An event is live. This publish and the live loop's next one (within ~5 min) both force-push \`site\`; whichever lands second wins. Re-dispatch if your pages do not appear."
           fi
 
+      # Only docs/data comes from `site`. Archived seasons (docs/archive/) are
+      # tracked on main, so this checkout already has them and the publish
+      # carries them across like any page (docs/CLAUDE.md, "Archived seasons").
       - name: Carry the published data bundle across
         run: |
           set -euo pipefail

@@ -20,9 +20,17 @@ from pathlib import Path
 import pytest
 
 from dgpt import (config, export, fields, invariants, live_api, liveodds, movers, points,
-                  project, ratings, schedule, season2027, sideodds, snapshot)
+                  project, ratings, roundquality, schedule, scorecard, season2027, sideodds,
+                  snapshot, swings)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
+
+# The suite's reference season is 2026 (see _season_2026). Switched at import,
+# before any test module is collected, because some read the 2026 ids at
+# module level (tests/test_cup_live.py's CUP, tests/test_movers.py's
+# GMC_SCHED); the live season is put back after each test.
+LIVE_SEASON = config.SEASON
+config.use_season(2026)
 
 
 def load_payload(name: str) -> dict:
@@ -33,7 +41,34 @@ def load_payload(name: str) -> dict:
 # ---------------------------------------------------------------- isolation
 
 @pytest.fixture(autouse=True)
-def _isolate(monkeypatch, tmp_path):
+def _season_2026():
+    """Every test runs against the 2026 season spec unless it asks otherwise.
+
+    The suite's tiny world and most of its assertions are the 2026 rulebook,
+    which is the golden reference the season specs are held to; 2027 tests
+    opt in with the `season_2027` fixture. (LIVE_SEASON is the season the
+    pipeline runs; tests/test_season.py checks it.)
+    """
+    config.use_season(2026)
+    yield
+    config.use_season(2026)
+
+
+@pytest.fixture
+def season_2027(_isolate, monkeypatch, tmp_path):
+    """The 2027 season spec, with the same isolation _isolate gives 2026:
+    switching seasons re-derives the season's file paths (schedule, side
+    events) from the real data dir, so they are pointed back at tmp_path."""
+    config.use_season(2027)
+    monkeypatch.setattr(config, "SIDE_EVENTS", ())
+    monkeypatch.setattr(sideodds, "SIDE_CSV", tmp_path / "_side" / "side_events.csv")
+    monkeypatch.setattr(schedule, "SCHEDULE_CSV", tmp_path / "_schedule" / "schedule_live.csv")
+    yield
+    config.use_season(2026)
+
+
+@pytest.fixture(autouse=True)
+def _isolate(_season_2026, monkeypatch, tmp_path):
     """Per-test reset of process-level caches, a hard network guard, and
     disk-cache paths pointed away from the repo's real data/cache."""
     live_api._memo.clear()
@@ -56,6 +91,9 @@ def _isolate(monkeypatch, tmp_path):
     # by setting its own (see tests/test_sideodds.py).
     monkeypatch.setattr(config, "SIDE_EVENTS", ())
     monkeypatch.setattr(sideodds, "SIDE_CSV", tmp_path / "_side" / "side_events.csv")
+    # Tracked append-only captures: never let a test append to the real ones.
+    monkeypatch.setattr(ratings, "ARCHIVE_FILE", tmp_path / "_capture" / "ratings_archive.csv")
+    monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
 
     def _no_network(*args, **kwargs):
         raise AssertionError("network access attempted from a test")
@@ -229,6 +267,12 @@ def tiny_world(tmp_path, fake_api, monkeypatch) -> World:
     monkeypatch.setattr(movers, "OUT", docs_data / "movers.json")
     monkeypatch.setattr(liveodds, "HISTORY", data_dir / "live_odds.csv")
     monkeypatch.setattr(liveodds, "OUT", docs_data / "liveodds.json")
+    monkeypatch.setattr(swings, "LEDGER", data_dir / "hole_swings.csv")
+    monkeypatch.setattr(swings, "OUT", docs_data / "swings.json")
+    monkeypatch.setattr(scorecard, "APP_DATA", docs_data)
+    monkeypatch.setattr(scorecard, "OUT", docs_data / "scorecard.json")
+    monkeypatch.setattr(scorecard, "OUTCOMES", tmp_path / "predictions" / "outcomes.json")
+    monkeypatch.setattr(scorecard, "HISTORY_DIR", tmp_path / "predictions")
 
     # --- players ---
     players = [(5000 + i, f"Player {i:02d}", 1040 - 2 * (i - 1)) for i in range(1, 31)]

@@ -1,4 +1,4 @@
-"""2026 DGPT points engine.
+"""The DGPT points engine (the season spec's rules; 2026's through 2027).
 
 Base per-place curves (MPO/FPO, Elite Series scale where a win = 150) are
 scaled by straight class multipliers. Ties: every tied player receives the
@@ -39,11 +39,12 @@ def event_curve(division: str, cls: str) -> dict[int, float]:
 
 # JomezPro Series bonus: flat bands, no tie-averaging. Reverse-engineered
 # from WACO/Cascade 2026 vs official standings (4-way T2 at WACO all got 10).
+# The season spec's (config.JOMEZ_BANDS); this name is the 2026 table.
 JOMEZ_BANDS = ((1, 20.0), (5, 10.0), (10, 5.0))
 
 
 def jomez_bonus(place: int) -> float:
-    for max_place, pts in JOMEZ_BANDS:
+    for max_place, pts in config.JOMEZ_BANDS or JOMEZ_BANDS:
         if place <= max_place:
             return pts
     return 0.0

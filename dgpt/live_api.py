@@ -7,6 +7,7 @@ and completed-event responses are cached to disk since they never change.
 from __future__ import annotations
 
 import json
+import re
 import os
 import time
 import urllib.error
@@ -18,7 +19,7 @@ from pathlib import Path
 from . import config
 
 BASE = "https://www.pdga.com/apps/tournament/live-api"
-UA = {"User-Agent": "dgpt-forecast/1.0 (github.com/dgoodenough/discgolf)"}
+UA = {"User-Agent": config.USER_AGENT}
 LIVE_CACHE = config.CACHE_DIR / "live"
 RESULTS_CACHE = config.CACHE_DIR / "results"
 
@@ -114,6 +115,15 @@ def _wd_to_par(value, rounds: int = 1) -> bool:
     return abs(n) == WD_SENTINEL or abs(n) >= MAX_TO_PAR_PER_ROUND * max(rounds, 1)
 
 
+def _withdrawn(s: dict, played_rounds: int) -> bool:
+    """A row carrying the withdrawal marker in any of the three fields that
+    can hold it: GrandTotal (a stroke total), RoundtoPar (one round), ToPar
+    (the running total, `played_rounds` rounds deep)."""
+    return (_wd_total(s.get("GrandTotal"))
+            or _wd_to_par(s.get("RoundtoPar"))
+            or _wd_to_par(s.get("ToPar"), played_rounds))
+
+
 _MIN_INTERVAL = 0.5  # be polite: max ~2 req/s
 _last_request = 0.0
 # per-process memo: registration/live lookups hit the same round-1 URLs from
@@ -122,8 +132,21 @@ _last_request = 0.0
 _memo: dict[str, dict] = {}
 
 
+_TOURN_ID = re.compile(r"TournID=(\d+)")
+
+
+def _placeholder_url(url: str) -> bool:
+    m = _TOURN_ID.search(url)
+    return bool(m) and config.is_placeholder(int(m.group(1)))
+
+
 def _get(url: str, cache_file: Path | None = None) -> dict:
     global _last_request
+    if _placeholder_url(url):
+        # A synthetic id for an event the PDGA has not created (the season
+        # spec's placeholder_ids): there is nothing to ask, so it reads
+        # exactly like an event live scoring does not have yet.
+        raise urllib.error.HTTPError(url, 404, "placeholder id, never fetched", None, None)
     if cache_file and cache_file.exists():
         return json.loads(cache_file.read_text(encoding="utf-8"))
     if url in _memo:
@@ -235,6 +258,35 @@ def _real_rounds(event: dict, latest: int | None = None) -> list[int]:
     return ids[:n]
 
 
+def _label(entry: dict) -> str:
+    """A RoundsList entry's label ("Round 3", "Finals", "Playoff", "* adv")."""
+    return " ".join(str(entry.get(k) or "") for k in ("Label", "LabelAbbreviated")).strip()
+
+
+def _division(event: dict, division: str) -> dict | None:
+    """The event payload's entry for one division, or None if PDGA lists none."""
+    return next((d for d in (event.get("Divisions") or []) if d["Division"] == division), None)
+
+
+def _fetch_sheets(tournament_id: int, division: str, sheet_ids: list[int],
+                  latest: int) -> list[tuple[int, int, dict]]:
+    """(position in the round plan, round id, sheet body) for each sheet id.
+
+    An earlier sheet that 404s or errors is skipped (a restructured schedule
+    can leave a gap); the LATEST sheet failing is fatal, because without it
+    there is no current standing to report. The position counts skipped
+    sheets too, so it stays the round's place in the plan.
+    """
+    out: list[tuple[int, int, dict]] = []
+    for pos, rnd in enumerate(sheet_ids, 1):
+        try:
+            out.append((pos, rnd, fetch_round(tournament_id, division, rnd)))
+        except urllib.error.HTTPError:
+            if rnd == latest:
+                raise
+    return out
+
+
 def _is_playoff(entry: dict, rid: int, final: int | None) -> bool:
     """Is this RoundsList entry a sudden-death playoff rather than a round?
 
@@ -243,7 +295,7 @@ def _is_playoff(entry: dict, rid: int, final: int | None) -> bool:
     FinalRound, which points at the last real round — anything listed beyond
     it is a playoff.
     """
-    label = " ".join(str(entry.get(k) or "") for k in ("Label", "LabelAbbreviated")).strip()
+    label = _label(entry)
     if label:
         return "playoff" in label.lower()
     return final is not None and rid > final
@@ -260,7 +312,7 @@ def _is_advantage(entry: dict) -> bool:
     strokes ARE part of the score the sheet ranks on (see live_field `adv`).
     Matched on the label: "adv", or the leading "*" PDGA uses for it.
     """
-    label = " ".join(str(entry.get(k) or "") for k in ("Label", "LabelAbbreviated")).strip()
+    label = _label(entry)
     return label.startswith("*") or "adv" in label.lower()
 
 
@@ -387,7 +439,7 @@ def event_complete(tournament_id: int, divisions: tuple[str, ...] = ("MPO", "FPO
     for div in divisions:
         if div not in present:
             continue
-        d = next(x for x in (event.get("Divisions") or []) if x["Division"] == div)
+        d = _division(event, div)
         if (d.get("LatestRound") or 0) < final:
             return False  # not on the final round yet
         scores = fetch_round(tournament_id, div, final).get("scores") or []
@@ -454,7 +506,11 @@ def doubles_teams(tournament_id: int, division: str) -> dict[int, dict]:
     except Exception:
         pass
 
-    # 2) DGS registration page fallback
+    # 2) DGS registration page fallback — only where the season spec knows
+    # this season's page (2027: not yet). Reading 2026's page for a 2027
+    # event would pay 2026's partners (audit #7).
+    if not config.DOUBLES_REG_URL:
+        return out
     try:
         req = urllib.request.Request(config.DOUBLES_REG_URL, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -602,6 +658,9 @@ def page_registrants(tournament_id: int) -> frozenset[int]:
     if tournament_id in _page_memo:
         return _page_memo[tournament_id]
     found: frozenset[int] = frozenset()
+    if config.is_placeholder(tournament_id):   # no PDGA page to read
+        _page_memo[tournament_id] = found
+        return found
     try:
         raw = _fetch_page(EVENT_PAGE.format(tid=tournament_id))
         if any(m in raw for m in PAGE_MARKERS):
@@ -655,7 +714,7 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
     not-started, and we leave those out.
     """
     event = fetch_event(tournament_id)
-    div = next((d for d in (event.get("Divisions") or []) if d["Division"] == division), None)
+    div = _division(event, division)
     if div is None:
         return None
     latest = div.get("LatestRound")
@@ -698,13 +757,8 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
     # `Holes`; a round with no sheet yet is assumed to be a full 18.
     state: dict[int, dict] = {}
     sheet_len: dict[int, int] = {}      # sheet id -> the round's usual hole count
-    for played_rounds, rnd in enumerate(sheet_ids, 1):
-        try:
-            scores = fetch_round(tournament_id, division, rnd).get("scores") or []
-        except urllib.error.HTTPError:
-            if rnd == latest:
-                raise
-            continue  # earlier sheet missing (restructured schedule) — skip it
+    for played_rounds, rnd, sheet in _fetch_sheets(tournament_id, division, sheet_ids, latest):
+        scores = sheet.get("scores") or []
         sheet_len[rnd] = _round_length(scores)
         for s in scores:
             pdga = s.get("PDGANum")
@@ -720,9 +774,7 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
             # `continue` so the marker never reaches the place or the score:
             # a withdrawn player's row on the sheet they left describes a
             # withdrawal, not a standing.
-            if (_wd_total(s.get("GrandTotal"))
-                    or _wd_to_par(s.get("RoundtoPar"))
-                    or _wd_to_par(s.get("ToPar"), played_rounds)):
+            if _withdrawn(s, played_rounds):
                 rec["wd"] = True
                 continue
             # the latest sheet carrying a RunningPlace is the current standing.
@@ -872,7 +924,7 @@ def counted_standing(tournament_id: int, division: str) -> dict | None:
     playoff; the averaged points are the honest answer until it is.
     """
     event = fetch_event(tournament_id)
-    div = next((d for d in (event.get("Divisions") or []) if d["Division"] == division), None)
+    div = _division(event, division)
     if div is None or not div.get("LatestRound"):
         return None
     latest = div["LatestRound"]
@@ -880,14 +932,8 @@ def counted_standing(tournament_id: int, division: str) -> dict | None:
     if not total_rounds:
         return None
 
-    sheets: list[tuple[int, dict]] = []
-    for rnd in sheet_ids:
-        try:
-            sheets.append((rnd, fetch_round(tournament_id, division, rnd)))
-        except urllib.error.HTTPError:
-            if rnd == latest:
-                raise
-            continue
+    sheets = [(rnd, body) for _, rnd, body in
+              _fetch_sheets(tournament_id, division, sheet_ids, latest)]
 
     # Who is in the event at all: the same rule live_field applies — out on
     # an explicit withdrawal marker, and out if they never played once the
@@ -899,8 +945,9 @@ def counted_standing(tournament_id: int, division: str) -> dict | None:
             pdga = s.get("PDGANum")
             if not pdga:
                 continue
-            if (_wd_total(s.get("GrandTotal")) or _wd_to_par(s.get("RoundtoPar"))
-                    or _wd_to_par(s.get("ToPar"), played_rounds)):
+            # counted over the sheets actually read, unlike live_field's
+            # position in the round plan — kept as it was
+            if _withdrawn(s, played_rounds):
                 wd.add(pdga)
             elif _started(s):
                 active.add(pdga)
@@ -1005,12 +1052,6 @@ def _round_length(scores: list[dict]) -> int:
     return counts.most_common(1)[0][0] if counts else 18
 
 
-def live_state(tournament_id: int, division: str) -> dict[int, tuple[float, float]] | None:
-    """Back-compat: {pdga: (current_to_par, rounds_remaining)}."""
-    field = live_field(tournament_id, division)
-    return {p: (v["cur"], v["rem"]) for p, v in field.items()} if field else None
-
-
 def final_results(tournament_id: int, division: str, *, use_cache: bool = True) -> list[dict]:
     """Finishing order for a completed event.
 
@@ -1033,7 +1074,7 @@ def final_results(tournament_id: int, division: str, *, use_cache: bool = True) 
         end = max(end[:10], ext)
     completed = bool(end) and date.fromisoformat(end[:10]) < date.today()
 
-    div = next((d for d in (event.get("Divisions") or []) if d["Division"] == division), None)
+    div = _division(event, division)
     if div is None:
         return []
     # The finishing order lives on the last round the field PLAYED. A

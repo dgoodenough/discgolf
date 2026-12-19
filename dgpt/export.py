@@ -1,9 +1,13 @@
 """Emit the JSON bundle the web app (docs/) reads.
 
-One file per division. Contains current standings with event breakdowns,
+One bundle per division. Contains current standings with event breakdowns,
 projection odds + per-position histograms, and everything the client-side
 cutline-replay what-if needs: per-sim cutlines, per-event score-distribution
 stats, per-place points curves, and each player's banked results.
+
+Each bundle is written three ways (see `write_bundle`): whole, as
+`<div>.json`, and split into the `<div>.core.json` the page paints from and
+the `<div>.detail.json` it fetches on demand.
 """
 from __future__ import annotations
 
@@ -12,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import config, fields, points, schedule, simulate
+from . import config, fields, points, schedule, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -133,6 +137,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 # on what basis); absent when there is no such scenario
                 **({"as_is": as_is_players[res.pdga_numbers[i]]}
                    if res.pdga_numbers[i] in as_is_players else {}),
+                **_season_player_fields(res, i),
             }
         )
     players.sort(key=lambda p: (-p["points"], p["rank"]))
@@ -157,9 +162,13 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
             "count_playoff": config.COUNT_PLAYOFF,
             "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[division],
             "round_sd": simulate.ROUND_SD,
-            "gmc_tid": config.TID_GMC,
-            "mvp_tid": config.TID_MVP,
-            "dbl_tid": config.TID_DOUBLES,
+            # The gmc_* / mvp_* names are the schema's slots for the first
+            # and second playoff BY ROLE (2027: Ivy Hill and Kansas City), kept
+            # populated while the site reads them; meta.playoffs is the
+            # generic form and what they retire into.
+            "gmc_tid": _legacy(res, "gmc", "tid"),
+            "mvp_tid": _legacy(res, "mvp", "tid"),
+            "dbl_tid": next((r["tournament_id"] for r in sched if r["cls"] == "doubles"), None),
             "gmc_cut": config.PLAYOFF_QUAL["gmc"]["cut"][division],
             "gmc_fill": config.PLAYOFF_QUAL["gmc"]["fill"][division],
             "mvp_cut": config.PLAYOFF_QUAL["mvp"]["cut"][division],
@@ -186,9 +195,9 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
             # Pro Worlds play-in: a one-round qualifier for the spots Worlds
             # left open. Awards no points itself, so it has no schedule row —
             # players who can win through carry a p_playin instead.
-            "worlds_tid": config.TID_WORLDS,
+            "worlds_tid": _worlds_tid(sched),
             "playin_tid": config.TID_WORLDS_PLAYIN,
-            "playin_spots": config.WORLDS_PLAYIN_SPOTS[division],
+            "playin_spots": config.WORLDS_PLAYIN_SPOTS.get(division, 0),
             "playin_entrants": int((res.p_playin > 0).sum()),
             # Cup starting strokes: the scores each `strokes` bucket means
             # (best first, one bucket per score, plus a trailing "missed the
@@ -206,6 +215,7 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 "values": list(res.stroke_values),
                 "bands": [[rank, adv] for rank, adv in config.CUP_START_STROKES[division]],
             },
+            **_season_meta_fields(res),
         },
         # `live` is schedule.live_events()' answer, shipped rather than
         # re-derived. It is the single definition of "in progress" for the
@@ -220,6 +230,11 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
                 "start": row["start_date"], "end": row["end_date"],
                 "completed": row["completed"],
                 "live": row["tournament_id"] in live_tids,
+                # calendar-built seasons: the calendar's short name, and a
+                # flag for an event the PDGA has not created yet (its tid is
+                # synthetic: never link it to pdga.com)
+                **({"short": row["short_name"]} if row.get("short_name") else {}),
+                **({"placeholder": True} if row.get("placeholder") else {}),
             }
             for row in sched
             if row[division.lower()] and (division == "MPO" or row["fpo_points"] or row["completed"])
@@ -232,7 +247,140 @@ def export(res: simulate.SimResult, seed: int = 7) -> None:
         "players": players,
     }
 
+    # 2027 Tour Card dots (players[].tour_card, meta.tour_card). Never raises.
+    print("  " + tourcards.annotate(bundle, division))
+    write_bundle(bundle, division.lower())
+
+
+# ------------------------------------------------- season-generic fields
+#
+# Added for the season rollover (notes/SEASON_ROLLOVER.md §4.1, "export
+# generic, keep legacy"). Everything above keeps its 2026 name and meaning,
+# with the gmc_* / mvp_* slots now filled by role; these are the generic
+# forms the site can move onto.
+NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
+                   "prior_season")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior")
+
+
+def _legacy(res, name: str, key: str):
+    return next((p[key] for p in getattr(res, "playoffs", ()) if p.get("legacy") == name), None)
+
+
+def _worlds_tid(sched: list[dict]):
+    from . import season
+    try:
+        row = season.roles(sched).events.get("worlds")
+    except Exception:  # noqa: BLE001 - a label, never worth the publish
+        row = None
+    return row["tournament_id"] if row else config.TID_WORLDS
+
+
+def _season_meta_fields(res) -> dict:
+    from . import season
+    spec = season.current()
+    return {
+        # which season's rules these numbers rest on, and every rule that is
+        # an assumption rather than published (2027: nearly all of them)
+        "season_spec": {"season": spec.year, "status": spec.status,
+                        "assumed": spec.assumptions()},
+        # true before anything has been banked this season: every row's
+        # points are 0 and the table order is last season's
+        "preseason": bool(res.preseason),
+        "playoffs": [
+            {k: p[k] for k in ("role", "legacy", "tid", "name", "short", "start", "end",
+                               "completed", "placeholder", "cut", "fill", "perf_from",
+                               "perf_spots", "signups")}
+            | {"field_set": bool(p["final"])}
+            for p in res.playoffs
+        ],
+        "championship": dict(res.championship),
+        "invitationals": {k: dict(v) for k, v in res.invite_meta.items()},
+        "prior_season": (spec.raw.get("participation") or {}).get("prior_season"),
+    }
+
+
+def _season_player_fields(res, i: int) -> dict:
+    out: dict = {
+        # per role: P(in the field), P(inside the points cut), on the list
+        "playoffs": {
+            p["role"]: {"p_field": round(float(p["p_field"][i]), 5),
+                        "p_cut": round(float(p["p_cut"][i]), 5),
+                        "reg": int(bool(p["reg"][i]))}
+            for p in res.playoffs
+        },
+    }
+    if res.invites:
+        # P(invited) to each invitational (USDGC: in its field; Throw Pink)
+        out["invites"] = {k: round(float(v[i]), 5) for k, v in res.invites.items()}
+    prior = res.prior.get(res.pdga_numbers[i])
+    if prior:
+        out["prior"] = prior   # last season's final rank and points
+    return out
+
+
+# Per-player fields only the on-demand views read: the finish and
+# starting-strokes distributions.
+DETAIL_PLAYER_FIELDS = ("hist", "strokes")
+
+
+def split_bundle(bundle: dict, div: str) -> tuple[dict, dict]:
+    """Cut the bundle into a first-paint `core` and an on-demand `detail`.
+
+    The standings table needs every player's headline numbers and banked
+    results, and little else. Two blocks are read only once a reader asks for
+    more: the per-simulation cutlines (the row expander's what-if and the
+    "What's left" tab) and each player's finish / starting-strokes
+    distributions (those panels, and the table's sparkline columns, which are
+    hidden on phones). Together with the event name and class repeated on
+    every banked result, they are well over half the bytes.
+
+    `core` is the full bundle minus those blocks, with each banked result's
+    `event` and `cls` moved into one `event_names` map (tid -> [name, cls])
+    that the client folds back in. `detail` carries the blocks, keyed by PDGA
+    number, and the same `generated` stamp, so the client can tell a core and
+    a detail from two different refreshes apart (the edge caches each file
+    separately). Merging the two gives back the full bundle exactly —
+    tests/test_bundle_split.py holds that.
+    """
+    detail = {
+        "division": bundle["meta"]["division"],
+        "generated": bundle["meta"]["generated"],
+        "cutline": bundle["cutline"],
+        "cutline2": bundle["cutline2"],
+        **{k: {str(p["pdga"]): p[k] for p in bundle["players"] if k in p}
+           for k in DETAIL_PLAYER_FIELDS},
+    }
+    event_names: dict[str, list[str]] = {}
+    players = []
+    for p in bundle["players"]:
+        banked = []
+        for b in p["banked"]:
+            event_names.setdefault(str(b["tid"]), [b["event"], b["cls"]])
+            banked.append({k: v for k, v in b.items() if k not in ("event", "cls")})
+        players.append({**{k: v for k, v in p.items() if k not in DETAIL_PLAYER_FIELDS},
+                        "banked": banked})
+    core = {k: v for k, v in bundle.items() if k not in ("cutline", "cutline2", "players")}
+    core["event_names"] = event_names
+    core["detail"] = f"{div}.detail.json"
+    core["players"] = players
+    return core, detail
+
+
+def write_bundle(bundle: dict, div: str) -> None:
+    """Write the three files the site reads for one division.
+
+    `<div>.json` stays the whole bundle, unchanged: movers.py and feed.py read
+    it back, and a page still running the previous release's script (Pages
+    caches JS for ten minutes too) keeps working against it. The site paints
+    from `<div>.core.json` and fetches `<div>.detail.json` when a reader opens
+    something that needs it, falling back to the whole bundle when either
+    split file is missing or from a different refresh.
+    """
     DOCS_DATA.mkdir(parents=True, exist_ok=True)
-    out = DOCS_DATA / f"{division.lower()}.json"
-    out.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {out} ({out.stat().st_size // 1024} KB)")
+    core, detail = split_bundle(bundle, div)
+    for name, body in ((f"{div}.core.json", core), (f"{div}.detail.json", detail),
+                       (f"{div}.json", bundle)):
+        out = DOCS_DATA / name
+        out.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
+        print(f"wrote {out} ({out.stat().st_size // 1024} KB)")

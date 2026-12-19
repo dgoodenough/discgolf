@@ -162,6 +162,8 @@ def mvp_weekend(monkeypatch):
     today = dt.date.today()
     sched = [
         _sched_row(700, "elite", today - dt.timedelta(days=30), today - dt.timedelta(days=28), True),
+        # GMC played, nobody here banked it: the ladder needs both playoff rows
+        _sched_row(config.TID_GMC, "playoff", today - dt.timedelta(days=8), today - dt.timedelta(days=6), True),
         _sched_row(config.TID_MVP, "playoff", today - dt.timedelta(days=1), today + dt.timedelta(days=1), False),
         _sched_row(config.TID_CHAMPIONSHIP, "championship", today + dt.timedelta(days=20),
                    today + dt.timedelta(days=22), False),

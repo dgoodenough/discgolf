@@ -230,20 +230,20 @@ function itineraryHtml(b, ev, res, h) {
 
 function notesHtml(b) {
   const m = b.meta;
-  return `<p class="pv-intro">The PDGA's published 2027 schedule, with <b>real road times</b> between every
-    venue town. Pick the events you can enter, how you travel, how many weekends you'll be on the road and how
-    many events you'll play in them, and the planner finds the cheapest trip from every town on the calendar.</p>
+  return `<p class="pv-intro">The PDGA's 2027 schedule, with <b>real road times</b> between venue towns. Pick
+    the events you can enter, how you travel, how many weekends you'll be on the road and how many events you'll
+    play, and the planner finds the trip with the least driving from every town on the calendar.</p>
     <details class="tp-notes"><summary>What this assumes</summary><ul>
       <li>Drive times are OpenStreetMap road routing (OSRM), routed ${m.routed || "recently"}. They run
-        conservative: long interstate legs come out roughly 20% longer than Google Maps quotes, so read the
-        totals for ranking, not for planning fuel stops.</li>
+        long: interstate legs come out about 20% longer than Google Maps quotes, so use the totals for ranking,
+        not for planning fuel stops.</li>
       <li>A leg must fit between one event's last day and the next event's first at ${DRIVE_HOURS_PER_DAY} hours of
         driving a day. In <i>Home base</i> style that includes the detour home.</li>
       <li>Weekends off fall wherever they make the driving cheapest. In <i>Road trip</i> style you stay out
         through them; the planner doesn't send you home for an empty weekend.</li>
-      <li>Home bases are the ${b.venues.length} towns that host a drivable event — a dense enough grid that the
-        nearest one stands in for wherever you actually live.</li>
-      <li>Only events open MPO / FPO pros can enter: amateur, junior, collegiate and masters (40+) events are left
+      <li>Home bases are the ${b.venues.length} towns that host a drivable event, dense enough that the nearest
+        stands in for wherever you live.</li>
+      <li>Only events MPO / FPO pros can enter: amateur, junior, collegiate and masters (40+) events are left
         out, and US Women's and Throw Pink count for FPO only. The PDGA list doesn't always say when an event
         is restricted; corrections live in <code>data/tourplan/eligibility_overrides.csv</code>.</li>
       <li>Events in Europe, and ones with no announced venue, aren't drivable and aren't listed. Events not yet
@@ -334,7 +334,7 @@ async function renderTourPlan(div) {
   if (!b) {
     $("#stakes-line").innerHTML = `<b class="al">Not published yet.</b>`;
     $("#meta-line").textContent = "no bundle available";
-    el.innerHTML = `<p class="pv-intro">The tour planner's data has not been published yet; it goes up with the
+    el.innerHTML = `<p class="pv-intro">The tour planner's data hasn't been published yet; it goes up with the
       next daily refresh.</p>`;
     return;
   }

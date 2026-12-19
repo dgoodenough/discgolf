@@ -195,3 +195,15 @@ def test_write_feed_emits_the_file(tmp_path, monkeypatch):
 ])
 def test_event_names_are_shortened_like_the_app_does(raw, short):
     assert feed._short(raw) == short
+
+
+
+def test_description_carries_the_inferred_driver():
+    m = mover(driver="ratings")
+    text = items(feed.build(data(day=[m])))[0].find("description").text
+    assert "Likely driver (inferred): ratings." in text
+
+
+def test_older_movers_without_a_driver_still_build():
+    text = items(feed.build(data(day=[mover()])))[0].find("description").text
+    assert "driver" not in text

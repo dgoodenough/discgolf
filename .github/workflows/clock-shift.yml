@@ -1,0 +1,42 @@
+name: Clock-shifted tests
+
+# Tests that read the wall clock are time bombs (notes/HARDENING.md item 9):
+# test_a_staged_mvp_roster_still_admits_gmc_performers asserted something true
+# only between Sep 1 and Sep 21 and turned CI red on 2026-09-21 with nothing in
+# the code having changed. Running the suite with the process clock shifted
+# forward finds the next one before the calendar does.
+#
+# libfaketime shifts the clock for the whole process (datetime, time, the
+# lot), so no test needs to know it is being run this way. Scheduled weekly and
+# dispatchable; not a PR gate, because a failure here is a test to fix rather
+# than a change to block.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  shifted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shift: ["+7d", "+30d", "+120d"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q faketime
+          pip install -r requirements.txt pytest==9.1.1
+      - name: Run the suite at now ${{ matrix.shift }}
+        run: |
+          faketime -f "${{ matrix.shift }}" python -c 'import datetime; print("test clock:", datetime.datetime.now())'
+          faketime -f "${{ matrix.shift }}" python -m pytest tests -q -p no:cacheprovider

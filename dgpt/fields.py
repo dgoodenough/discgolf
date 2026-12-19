@@ -26,10 +26,16 @@ from . import config, live_api
 
 OVERRIDES_CSV = config.DATA_DIR / "overrides" / "fields.csv"
 
-# The 2026 European swing: European Open (major), Swedish, Ale, Heinola.
-# Grouping completed EU events separately keeps a European player's EU starts
-# from inflating their projected participation at US fall events.
-EU_TIDS = {97339, 96411, 96412, 96413}
+# The European swing. Grouping completed EU events separately keeps a
+# European player's EU starts from inflating their projected participation at
+# US fall events. A calendar-built schedule (2027 on) carries each row's group
+# in its own `group` column, from the calendar's tour; the 2026 schedule has
+# no such column and names its four European stops in the season spec
+# (European Open, Swedish, Ale, Heinola).
+def eu_tids(season: int | None = None) -> set[int]:
+    from . import season as _season
+    spec = _season.load(season or config.SEASON)
+    return set(spec.schedule.get("eu_tids") or ())
 
 EU_COUNTRIES = {
     "FI", "SE", "EE", "NO", "DK", "LV", "LT", "CZ", "IS", "GB", "DE", "NL",
@@ -47,7 +53,9 @@ def _norm_name(name: str) -> str:
 def _event_group(row: dict) -> str:
     if row["cls"] == "jomez":
         return "jomez"
-    return "eu" if row["tournament_id"] in EU_TIDS else "us"
+    if row.get("group"):
+        return row["group"]
+    return "eu" if row["tournament_id"] in eu_tids(row.get("season")) else "us"
 
 
 def load_tour_card_names(division: str) -> set[str]:
@@ -56,7 +64,9 @@ def load_tour_card_names(division: str) -> set[str]:
     Qualification, not purchase — the purchase list isn't public — but it is
     the population eligible for guaranteed entry to every Elite event.
     """
-    path = config.DATA_DIR / f"tourcard_2026_{division.lower()}.csv"
+    from . import season
+    cards = season.current().raw.get("tour_cards") or {}
+    path = config.DATA_DIR / cards.get(division, f"tourcard_{config.SEASON}_{division.lower()}.csv")
     if not path.exists():
         return set()
     with open(path, newline="", encoding="utf-8") as f:
@@ -127,11 +137,64 @@ def registered_field(tournament_id: int, division: str) -> set[int] | None:
     return set(live_api.registered_roster(tournament_id, division)) or None
 
 
-# Which registration-phase schedule governs an event, for _waves_all_open.
-PHASE_KEY_BY_TID = {config.TID_GMC: "gmc", config.TID_MVP: "mvp"}
+def _playoff_role(tid: int, sched: list[dict] | None = None) -> tuple[str | None, list[dict]]:
+    """(role, schedule) for a tid: which playoff it is, by the schedule's
+    classes and dates (season.roles), never by a hardcoded id. Raises if the
+    schedule cannot be read or does not fit the spec."""
+    from . import schedule, season
+    sched = sched if sched is not None else schedule.load()
+    return season.roles(sched).role_of(tid), sched
 
 
-def _waves_all_open(tid: int, now: dt.datetime | None = None) -> bool:
+def _completed_tids() -> set[int]:
+    """Tournament ids the committed schedule marks banked ({} if unreadable).
+
+    Unreadable reads as "nothing completed", which holds a result-gated phase
+    shut: the conservative direction, since an open phase is what lets a
+    staged roster read as final.
+    """
+    try:
+        from . import schedule  # local: schedule imports the PDGA client
+        return {r["tournament_id"] for r in schedule.load() if r["completed"]}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _phase_open(ph: dict, now: dt.datetime, completed: set[int],
+                role_tids: dict[str, int] | None = None) -> bool:
+    """A dated phase opens on its date; a result-gated one ("after_role", or
+    the older "after_event" id) opens only once that event is banked,
+    whatever the calendar says."""
+    if "after_role" in ph:
+        tid = (role_tids or {}).get(ph["after_role"])
+        return tid is not None and tid in completed
+    if "after_event" in ph:
+        return ph["after_event"] in completed
+    return dt.datetime.fromisoformat(ph["opens"].replace("Z", "+00:00")) <= now
+
+
+def _previous_event_done(tid: int, sched: list[dict], division: str | None,
+                         completed: set[int]) -> bool:
+    """The 2027 rule (owner, notes/SEASON_ROLLOVER.md §5b): a playoff field is
+    decided by the standings after the most recent points event before it, so
+    no list is final until that event is banked. Per division where one is
+    given (the USDGC precedes Ivy Hill for MPO only)."""
+    row = next((r for r in sched if r["tournament_id"] == tid), None)
+    if row is None:
+        return False
+    before = [r for r in sched
+              if r["end_date"] <= row["start_date"] and r["tournament_id"] != tid
+              and r["cls"] != "championship"
+              and (division is None or r.get(division.lower()))
+              and not (division == "FPO" and not r.get("fpo_points", True))]
+    if not before:
+        return True
+    last = max(before, key=lambda r: (r["end_date"], r["start_date"]))
+    return last["tournament_id"] in completed
+
+
+def _waves_all_open(tid: int, now: dt.datetime | None = None,
+                    completed: set[int] | None = None, division: str | None = None) -> bool:
     """Has every registration window for this event opened yet?
 
     A staged PDGA Live roster is normally the final field — but the DGPT
@@ -155,16 +218,29 @@ def _waves_all_open(tid: int, now: dt.datetime | None = None) -> bool:
     The MVP Open cannot close the same way, because its last spots are won at
     GMC rather than invited (config.REG_PHASES carries that as a phase of its
     own). Holding it open is not the general case leaking back in — it is the
-    one event whose field genuinely is not knowable yet.
+    one event whose field genuinely is not knowable yet. That phase is gated on
+    GMC's schedule row being `completed`, not on a date (`completed` overrides
+    the schedule read, for tests).
     """
-    key = PHASE_KEY_BY_TID.get(tid)
-    if key is None:
+    from . import season
+    try:
+        role, sched = _playoff_role(tid)
+    except Exception:  # noqa: BLE001 - unreadable schedule: hold every gate shut
+        return False
+    if role is None:
         return True
     now = now or dt.datetime.now(dt.timezone.utc)
-    return all(
-        dt.datetime.fromisoformat(ph["opens"].replace("Z", "+00:00")) <= now
-        for ph in config.REG_PHASES[key]
-    )
+    spec = season.current().playoff(role)
+    phases = config.REG_PHASES_BY_ROLE.get(role) or []
+    roles = season.roles(sched)
+    role_tids = {p["role"]: r["tournament_id"] for p, r in zip(season.current().playoffs, roles.playoffs)}
+    gated = spec.get("final_after") == "previous_event"
+    if completed is None and (gated or any("after_role" in ph or "after_event" in ph for ph in phases)):
+        completed = _completed_tids()
+    completed = completed or set()
+    if gated and not _previous_event_done(tid, sched, division, completed):
+        return False
+    return all(_phase_open(ph, now, completed, role_tids) for ph in phases)
 
 
 class Signups(NamedTuple):
@@ -201,7 +277,7 @@ def signed_up(tournament_id: int, division: str, players: list[int]) -> Signups 
         return None
     entries, staged = listed if listed is not None else ({}, False)
     seen = set(entries)
-    final = staged and not ov and _waves_all_open(tournament_id)
+    final = staged and not ov and _waves_all_open(tournament_id, division=division)
     return Signups({p for p in players if ov.get(p, p in seen)}, final)
 
 

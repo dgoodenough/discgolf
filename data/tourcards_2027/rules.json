@@ -1,0 +1,78 @@
+{
+  "card_season": 2027,
+  "source": "https://www.dgpt.com/news/2027-tour-card-registration/",
+  "source_title": "Everything You Need to Know about 2027 Tour Card Registration",
+  "published": "2026-12-16",
+  "checked": "2026-12-19",
+  "europe_source": "https://www.dgpt.com/full-standings/?league=dgpt-europe&division=MPO",
+  "europe_checked": "2026-12-19",
+  "statmando_lists": {
+    "MPO": "https://www.statmando.com/stats/qual-dgpt-tourcard-2027-mpo",
+    "FPO": "https://www.statmando.com/stats/qual-dgpt-tourcard-2027-fpo"
+  },
+  "routes": {
+    "world_standings": {
+      "MPO": 90,
+      "FPO": 45,
+      "label": "Top {n} in the 2026 DGPT World Standings"
+    },
+    "championship": {
+      "label": "Qualified for the {year} DGPT Championship (two-year exemption)"
+    },
+    "major": {
+      "MPO": 10,
+      "FPO": 5,
+      "label": "Top {n} at a 2026 PDGA Pro Major"
+    },
+    "plus_playoff": {
+      "MPO": 5,
+      "FPO": 3,
+      "label": "Top {n} at a 2026 DGPT+ or Playoff event"
+    },
+    "elite": {
+      "MPO": 3,
+      "FPO": 2,
+      "label": "Top {n} at a 2026 DGPT Elite Series event"
+    },
+    "europe_full": {
+      "MPO": 6,
+      "FPO": 3,
+      "label": "Top {n} in the 2026 DGPT Europe standings, after displacement"
+    },
+    "europe_card": {
+      "MPO": 24,
+      "FPO": 12,
+      "label": "European Tour Card: top {n} in the 2026 DGPT Europe standings"
+    }
+  },
+  "untracked_routes": [
+    "2026 DGPT Q-Series standings: top 5 MPO, top 3 FPO (published only on StatMando)",
+    "2026 PDGA Amateur Majors: MA1 and FA1 winners at US Amateurs and Amateur Worlds",
+    "NADGT: top 3 MA1, top 2 FA1 (Partial Tour Card)",
+    "Exemption applications (close 2027-01-03, awarded about 2027-01-08), full and partial",
+    "Partial Tour Card invites (2027-01-08); the page does not say who qualifies"
+  ],
+  "judgement": {
+    "near_world_rank": {
+      "MPO": 120,
+      "FPO": 60,
+      "label": "Just outside the top {n} of the 2026 World Standings: an exemption or partial card is plausible"
+    },
+    "held_2026_card": "Qualified for a 2026 Tour Card: an exemption (injury, travel) is plausible",
+    "europe_displacement": "Just outside the European Tour Card band: if displacement applies to it, a card passes down this far"
+  },
+  "events": {
+    "_note": "Events the 2026 bundle cannot supply. The 2026 Cup and every points event come from the bundle's own schedule.",
+    "championship_previous": {
+      "year": 2025,
+      "tid": 88302
+    },
+    "extra_majors": {
+      "MPO": [
+        97346
+      ],
+      "FPO": []
+    }
+  },
+  "statmando_lists_note": "The live qualified-player lists the DGPT page links. Cached in official_{mpo,fpo}.csv by refresh_official (every refresh, never fatal); a player on them is guaranteed."
+}

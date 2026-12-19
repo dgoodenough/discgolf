@@ -174,9 +174,15 @@ def _describe_dark(tid: int, division: str, event: dict) -> None:
         print(f"  invariant: could not describe {tid} {division}: {type(e).__name__} {e}")
 
 
-def run_checks(write_marker: bool = True) -> list[str]:
-    """Check every live points event; write the marker file (empty = clean)."""
-    violations: list[str] = []
+def live_violations() -> list[str]:
+    """The ingest checks over every live points event (no marker written).
+
+    refresh runs this BEFORE recording the day's prediction snapshot, so a
+    division failing it skips the snapshot rather than freezing a known-bad
+    state as the day of record (notes/HARDENING.md item 8). The fetches are
+    memoized per process, so running it early costs nothing extra.
+    """
+    violations: list[str] = unlinked_events()
     for row in schedule.live_events():
         for division in ("MPO", "FPO"):
             if not row[division.lower()]:
@@ -186,6 +192,54 @@ def run_checks(write_marker: bool = True) -> list[str]:
             except Exception as e:
                 # a transient fetch failure is not a data violation; just note it
                 print(f"  invariant check skipped for {row['tournament_id']} {division}: {e}")
+    return violations
+
+
+def unlinked_events(rows: list[dict] | None = None, today=None) -> list[str]:
+    """A calendar event that has reached its start date with no PDGA id.
+
+    It carries a synthetic placeholder id (season spec `placeholder_ids`),
+    which is never fetched and never banked: left alone it would be drawn as
+    still to play forever while its real results go uncounted. So it is
+    loud from the first day — the fix is its pdga_id in the calendar, or the
+    listing that links it. Two weeks out it is a warning only.
+    """
+    import datetime as dt
+    today = today or dt.date.today()
+    try:
+        rows = rows if rows is not None else schedule.load()
+    except Exception:  # noqa: BLE001 - no schedule is the build's problem, not this check's
+        return []
+    out = []
+    for r in rows:
+        if not r.get("placeholder"):
+            continue
+        start = dt.date.fromisoformat(r["start_date"])
+        if start <= today:
+            print(f"  UNLINKED: {r['name']} started {r['start_date']} with no PDGA id "
+                  f"(placeholder {r['tournament_id']}) — pin pdga_id in the calendar")
+            out += [f"{r['tournament_id']} {d} unlinked-event-started" for d in ("MPO", "FPO")
+                    if r.get(d.lower())]
+        elif (start - today).days <= 14:
+            print(f"::warning::{r['name']} starts {r['start_date']} and has no PDGA id yet")
+    return out
+
+
+def for_division(violations: list[str], division: str) -> list[str]:
+    """The keys that concern one division. Live keys read "<tid> <DIV> ...",
+    banked-points keys "banked <tid|total> <DIV> ..."."""
+    return [v for v in violations if division in v.split()[:3]]
+
+
+def run_checks(write_marker: bool = True, *, live: list[str] | None = None,
+               extra: list[str] | None = None) -> list[str]:
+    """Check every live points event; write the marker file (empty = clean).
+
+    `live` reuses violations refresh already computed with live_violations();
+    `extra` folds in other publish-gate keys (dgpt.banked) so the workflows
+    read one marker for every check.
+    """
+    violations = list(live_violations() if live is None else live) + list(extra or ())
     if write_marker:
         MARKER.parent.mkdir(parents=True, exist_ok=True)
         MARKER.write_text("".join(v + "\n" for v in sorted(violations)), encoding="utf-8")

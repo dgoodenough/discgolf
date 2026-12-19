@@ -4,25 +4,31 @@ Vanilla ES modules, no build step, no framework, no dependencies. What is in
 this directory is what GitHub Pages serves. Edit a file, reload, done.
 
 `index.html` loads `app.js` as `<script type="module">` and preloads the whole
-import graph. `how-it-works.html` is a standalone page with no JavaScript of
-its own.
+import graph. `how-it-works.html` is a standalone page whose only JavaScript
+is the theme (the inline head script and `js/theme.js`). `js/theme.js` is
+outside the import graph below: no imports, nothing imports it, each page
+loads it with its own `<script type="module">`.
 
 ## Modules
 
 `app.js` is the entry point and owns the shell — page header, freshness flag,
-tab wiring. Everything else lives in `js/`:
+season dropdown, tab wiring. Everything else lives in `js/`:
 
 | module | owns |
 |---|---|
-| `core.js` | `state`, the `$` helper, every display formatter, `loadDiv` |
+| `seasons.js` | the season manifest: which year is live (`LIVE`) and which finished seasons are archived (`ARCHIVE`); imports nothing |
+| `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), the season store (`setSeason`, `src`), `playoffNames`, and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
 | `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in |
 | `movers.js` | the biggest-movers panel |
-| `forecast.js` | the standings table, column guide, expanded row, what-if |
+| `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
+| `theme.js` | the Dark / Light control (standalone; see above) |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
 | `race.js` | the event-odds chart and table |
+| `swings.js` | the biggest single-hole swings panel on the event-odds tab (this event / season), over its own `data/swings.json` |
 | `projection.js` | the two experimental tables (2027, EuroTour) |
+| `scorecard.js` | the Scorecard tab: reliability curve and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
 | `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json` |
 | `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search` |
@@ -36,12 +42,22 @@ core <- tooltip <- cells <- sim <- movers <- {forecast, possible, race, projecti
                                                                    ^-- whatif <-'
 ```
 
+`seasons` imports nothing and is imported only by `app`, which hands
+`core.setSeason` the entry for the season on screen — so `core` still imports
+nothing.
+
 `tourplan` imports only `core`, `tooltip` and `tourplan-search`, and is
 imported only by `app`; it reads its own bundle (`dgpt/tourplan.py` writes it,
 not `export.py`) and shares nothing with the forecast. `tourplan-search`
 imports nothing and touches no DOM, because `tourplan-worker.js` (not
 preloaded, not part of the graph above) loads it off the main thread: ranking
 every home is up to a few seconds at generous settings.
+
+`swings` imports `core`, `tooltip` and `cells` and is imported only by
+`race`; it fetches `data/swings.json` itself, after the race has drawn, so a
+missing file is no panel rather than a broken tab. `scorecard` imports only
+`core` and `tooltip` and is imported only by `app`; it reads
+`data/scorecard.json` and nothing of the live bundle.
 
 `amplan` imports `core`, `tooltip` and `tourplan-search` and reads
 `data/amplan.json` (`dgpt/amplan.py`). The trip formatters both planners share
@@ -57,7 +73,29 @@ and `pendingWaves` sit in `cells` (only `playoffNote` uses them) rather than in
 `core`.
 
 Adding a module means adding a `<link rel="modulepreload">` to `index.html`, or
-its fetch waits an extra round trip behind whatever imports it.
+its fetch waits an extra round trip behind whatever imports it. It also puts
+the module in the service worker's install-time cache, which reads its file
+list off those tags.
+
+`sw.js` is the service worker (registered by `app.js`, not part of the import
+graph). It is a fallback, never a source of truth: **code is network-first**
+(online it is a pass-through, so it can never pin a reader to a stale release
+or a mix of two), and **data is fetched exactly as asked, cache-buster and
+all**, with the last good copy of each `data/*.json` kept for when the network
+fails. The one cache-first path is `archive/**`, a finished season's frozen
+files, in a cache of its own (see "Archived seasons"). Its header comment is the rationale; bump its `VERSION` when the
+caching rules change, and retire it by shipping a self-unregistering `sw.js`,
+never by deleting the file.
+
+**App state lives in the URL hash** — season, division, view, the table's
+sort and the open row: `#fpo/race`, `#mpo?sort=p_cut.asc`, the original
+player permalink `#mpo-75412` unchanged, and an archived season as a leading
+year: `#2026`, `#2026/fpo/race`, `#2026/mpo-75412`. No year means live, so
+every pre-archive link still opens the live forecast; a year that is not
+archived (the live one included) is rewritten to live, and a view the season
+lacks to the table. `core.js` documents the grammar. Tab, division and season
+changes push a history entry (Back undoes them); sorting and opening a row
+replace it. Anything that changes one of those must call `writeHash()`.
 
 ## Conventions that are load-bearing
 
@@ -77,12 +115,27 @@ its fetch waits an extra round trip behind whatever imports it.
   copy, don't edit it in place): green = positive/have/happened, red =
   negative/missing/never, yellow = pending/upcoming. `probClass()` is the one
   place that maps a probability onto that scale.
-- **Responsive columns drop by tier, not by breakpoint.** A column declares
-  `hide: "t1"`…`"t4"` and `style.css` hides `t4` first (≤940px) through `t1`
-  last (≤560px). Core columns declare no tier and never hide. The "All
-  columns" toggle overrides the lot via `.cols-all`.
+- **The forecast table never deletes a column for width.** Below 940px it
+  sits in its own scroll box (`.fc-wrap`): Player (`.c-name`) is
+  `position: sticky` on the left, everything else swipes sideways under it,
+  and the box is a viewport tall so the header stays sticky inside it. A row
+  sparkline inside that box takes `touch-action: pan-x pan-y`, or a swipe that
+  starts on one is swallowed by its probe. The column control is
+  Standard / Advanced; Advanced adds columns and breaks out to the full
+  viewport on a desktop (`.cols-all`). A new forecast column just appears —
+  no tier to choose.
+- **The secondary tables still drop by tier** (2027/EuroTour, event odds, tour
+  planner): a cell marked `t1`…`t4` is hidden `t4` first (≤940px) through `t1`
+  last (≤560px). That is legacy, not the model to copy — moving them to the
+  forecast table's scroll box is the open follow-up.
 - The page must not scroll horizontally at phone width. Wide tables and charts
-  each go in their own `.pv-scroll` container.
+  each go in their own scroll container (`.pv-scroll`, `.fc-wrap`).
+- **Both themes are first-class.** `tokens.css`'s `.ledger-light` goes on
+  `<html>` — set before first paint by an inline script in each page's head,
+  toggled and persisted (`localStorage.theme`) by `js/theme.js`, else
+  `prefers-color-scheme`. Colour only through tokens; a hard-coded hue needs a
+  `.ledger-light` counterpart (see `.rc-c*`, `.fk-c*`). Never fix a light-mode
+  problem in `tokens.css` — override in `style.css`.
 
 ## Data
 
@@ -101,9 +154,103 @@ python3 -m http.server 8099 --directory docs
 ES modules will not load over `file://`, so a server is required — opening
 `index.html` directly will fail.
 
+**Each division ships three ways** (`export.write_bundle`):
+
+| file | what | who reads it |
+|---|---|---|
+| `<div>.core.json` | everything but the heavy blocks; banked results carry no `event`/`cls`, which sit once in `event_names` | first paint |
+| `<div>.detail.json` | `cutline`, `cutline2`, and `hist` / `strokes` keyed by PDGA number, stamped with the core's `generated` | `loadDetail`, on demand |
+| `<div>.json` | the whole bundle, unchanged | the fallback; `movers.py`, `feed.py` |
+
+`loadDiv` paints from the core and rehydrates it, so no view knows the bundle
+was split. Anything that reads `d.cutline`, `p.hist` or `p.strokes` on the
+season bundle must `await loadDetail(d)` first (it resolves with the same
+object, now carrying them; one fetch per bundle). Today that is the row
+expander's what-if, the "What's left" tab, and the sparkline columns — which
+are drawn into in place by `fillSparks` once visible (which, since the table
+stopped hiding columns on phones, is straight after first paint). A detail whose stamp does not match its core (a
+refresh landed in between) is refused for the whole `<div>.json`, and a newer
+bundle found that way replaces the one on screen. A publish from before the
+split has no core: `loadDiv` falls back to `<div>.json`, which already has
+everything.
+
+**A slow or absent network paints the cached copy.** If the network has not
+answered within `GRACE_MS` (600 ms), `loadDiv` paints from the service
+worker's copy, sets `state.stale[div]`, and the header shows "Showing 8:41 PM
+— reconnecting…" (or "Offline — …" once the fetch fails); the fresh bundle
+replaces it via a `dgpt:bundle` event when it lands, keeping the open row and
+the scroll position. A fast connection never sees the copy.
+
+`players[].tour_card` (`{status, reason}`) and `meta.tour_card` (`{season,
+source, as_of, counts, untracked}`) come from `dgpt/tourcards.py`. The forecast
+table draws them as the dot before a name (`cardDot` in `cells.js`, opted into
+by passing `meta` to `nameCell`); a bundle without them draws no dot and no
+guide line.
+
+## Archived seasons
+
+The **Season** dropdown (`app.js` `buildSeasonSel`) switches the whole site
+between the live season and the finished ones `js/seasons.js` lists. An
+archive is **tracked on main**, under `docs/archive/<year>/` — unlike
+`docs/data/` it is source: written once, never regenerated — so
+`publish-site.sh`'s `add --all docs` carries it onto every `site` publish
+with no step of its own (and the script refuses to publish if a listed
+season's bundles are missing; `PUBLISH_DRY_RUN=1` lists the tree it would
+push and stops).
+
+```
+docs/archive/2026/
+  data/mpo.json fpo.json        the final published whole bundles, byte for byte
+  data/movers.json liveodds.json
+  data/scorecard.json swings.json  generated from the repo's 2026 history
+  how-it-works.html             the rules page as it stood, links pointed ../../
+```
+
+Whole bundles only (`split: false`): the loader reads `<div>.json` straight,
+which already carries the detail, so no core/detail pair is stored. They
+compress to ~65KB in git, once. An archived season shows only the views its
+entry lists (Forecast, What's left, Event odds, Scorecard); the projections,
+What if and the planners are about seasons to come and stay on the live site.
+Its header reads "Final" and "archived <date>" with no freshness flag, and a
+banner links back to live.
+
+`core.js` keeps a separate in-memory store per season (`setSeason` swaps
+`state.data`, `stale`, `movers`, `race`), and every bundle read goes through
+`src(path)`: `data/x.json?t=…` live, `archive/<year>/data/x.json?v=<rev>`
+archived. `scorecard.js` and `swings.js` key their caches by `storeKey()`. The
+service worker keeps `archive/**` **cache-first** in its own cache, keyed by
+the whole URL: those files never change, and `rev` in the manifest is the
+escape hatch if one is ever corrected.
+
+**Archiving a season** (next: 2027, after its Cup): copy the final published
+`mpo.json`, `fpo.json`, `movers.json`, `liveodds.json`, `scorecard.json` and
+`swings.json` from `origin/site` into `docs/archive/<year>/data/`, freeze
+`how-it-works.html` into `docs/archive/<year>/` (prefix its relative links with
+`../../`), add an `ARCHIVE` entry and bump `LIVE` in `js/seasons.js`.
+
+**Season-specific copy reads the bundle.** The header's year is
+`meta.season`; the playoff columns and copy take their names from
+`playoffNames(meta)` (`core.js`): `meta.playoffs` (`[{ role: "playoff1" |
+"playoff2", tid, short, name, cut, field_set }]`) when the bundle has it, else
+2026's GMC / MVP Open. Per-player playoff numbers read the flat 2026 fields
+(`p_gmc`, `p_mvp_cut`, `reg_gmc`, …) first, then `players[].playoffs[role]`
+(`{ p_field, p_cut, reg }`); a bundle with neither `gmc_tid` nor
+`meta.playoffs` drops the playoff columns.
+
 Bundle fields come from `dgpt/export.py`; that file is the schema. Code
 defensively against older bundles where a field may be missing — the site is
 served from the last published bundle, which can predate a field by a refresh
 cycle. There are several existing fallbacks of this shape (`liveThru`,
-`liveEvents`, the movers back-compat branch); follow them rather than assuming
-a field is there.
+`liveEvents`, the movers back-compat branch, the core -> whole-bundle fallback);
+follow them rather than assuming a field is there.
+
+To exercise the split locally against a published bundle that predates it,
+split it with the real code (`docs/data` stays uncommitted):
+
+```
+python3 -c "import json; from pathlib import Path; from dgpt import export
+for div in ('mpo', 'fpo'):
+    d = Path('docs/data'); core, det = export.split_bundle(json.loads((d / f'{div}.json').read_text()), div)
+    (d / f'{div}.core.json').write_text(json.dumps(core, separators=(',', ':')))
+    (d / f'{div}.detail.json').write_text(json.dumps(det, separators=(',', ':')))"
+```

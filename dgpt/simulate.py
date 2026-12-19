@@ -27,7 +27,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import asis, config, fields, live_api, points, ratings, schedule, sideodds, standings
+from . import (asis, config, fields, live_api, points, postseason, priorseason, ratings, schedule,
+               season, sideodds, standings)
 
 # Score-model constants, recalibrated against all completed 2026 rounds
 # (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
@@ -38,12 +39,63 @@ from . import asis, config, fields, live_api, points, ratings, schedule, sideodd
 # matters because the sim draws event totals in one shot).
 RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
 ROUND_SD = 4.2
-ROUNDS = {"major": 4}         # default 3 regular rounds otherwise
+
+# EXPERIMENTAL, OFF: rating-dependent noise (notes/MODEL_IDEAS.md item 1).
+# None is the published model — one ROUND_SD for everyone, and every draw
+# site below takes its original, unchanged branch. Set it to
+# SD_SHAPE_2026 to make a player's event-level SD
+#     ROUND_SD * clip(a + b * (rating - center), lo, hi)
+# i.e. the same calibrated level, reshaped so the better player is the more
+# consistent one. The shape is the full-2026 event-level linear fit
+# (`python -m dgpt.calibrate --sd-study`) divided by that fit's pooled SD, so
+# the flag changes the spread's *shape*, not its level; lo/hi clip at the fit's
+# 1st/99th-percentile ratings so nobody is extrapolated past the data.
+# Covered: singles events (pre-event and live), the Cup (season draw and
+# live, via sideodds), side events, and project.py's
+# draws. Not yet: doubles teams, the Worlds play-in, and the
+# pre-event display stats (_live_projections) — they keep ROUND_SD.
+SD_SHAPE_2026 = {
+    "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
+    "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
+}
+SD_BY_RATING: dict | None = None
+
+
+def player_sd(division: str, ratings) -> np.ndarray | None:
+    """Per-player event-level SD per sqrt(round), or None when the flag is off."""
+    if SD_BY_RATING is None:
+        return None
+    m = SD_BY_RATING[division]
+    rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
+    return ROUND_SD * rel
+ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
 
-# Powerball Cup qualification (dgpt.com playoff-qualification-update)
-STANDINGS_CUT = {"MPO": 28, "FPO": 18}
-FIELD_SIZE = {"MPO": 32, "FPO": 20}
+class _CupView(dict):
+    """{division: n} read from the live season spec on every lookup, so a
+    season switch (config.use_season) needs no re-import."""
+
+    def __init__(self, key: str):
+        super().__init__()
+        self._key = key
+
+    def __getitem__(self, division: str) -> int:
+        return int(season.current().championship[self._key][division])
+
+    def get(self, division, default=None):
+        try:
+            return self[division]
+        except KeyError:
+            return default
+
+    def __repr__(self) -> str:
+        return repr({d: self[d] for d in ("MPO", "FPO")})
+
+
+# Powerball Cup qualification: the standings cut and the field size
+# (2026: 28 / 18 and 32 / 20, dgpt.com playoff-qualification-update)
+STANDINGS_CUT = _CupView("standings_cut")
+FIELD_SIZE = _CupView("field_size")
 
 
 MAX_HIST_RANK = 50   # per-position histogram depth for the app
@@ -98,6 +150,16 @@ class SimResult:
     dbl_info: dict           # {pdga: {partner_name, team_rating}} for the doubles championship
     # the standings if the live event were called off now (asis.compute), or None
     as_is: dict | None = None
+    # The postseason by ROLE (season spec order): one dict per playoff with
+    # role/tid/short/name/cut/fill/perf_spots/completed and (n,) arrays
+    # p_cut / p_field / reg plus `final`. The p_gmc* / p_mvp* fields above are
+    # roles playoff1 / playoff2 under their 2026 names, kept for the schema.
+    playoffs: list = field(default_factory=list)
+    championship: dict = field(default_factory=dict)   # tid/short/perf_from
+    invites: dict = field(default_factory=dict)        # key -> (n,) P(invited), invitationals
+    invite_meta: dict = field(default_factory=dict)    # key -> {label, tid, unmodelled, ...}
+    preseason: bool = False                            # nothing banked yet this season
+    prior: dict = field(default_factory=dict)          # pdga -> {rank, points} last season
 
 
 def _curve_vector(division: str, cls: str, size: int) -> np.ndarray:
@@ -141,17 +203,29 @@ class _Roster:
         return len(self.table)
 
 
-def _build_roster(division: str, sched: list[dict]) -> _Roster:
-    """Standings rows with a known rating, plus registered first-timers.
+def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = None) -> _Roster:
+    """Standings rows with a known rating, plus last season's table, plus
+    registered first-timers.
 
     Players with no standings row yet but a spot on a remaining event's
     roster (or in a live field) get a zero-points row so the app can show
-    them.
+    them. So does everyone in the previous season's final standings when the
+    season spec carries one (`participation.prior_season`): that is the
+    whole preseason table, and it keeps a player who has not started yet
+    this season in the forecast. Those rows follow the current table in last
+    season's order.
     """
     table = [r for r in standings.compute(division) if r["rating"]]
 
     have = {r["pdga_number"] for r in table}
     max_rank = max((r["rank"] for r in table), default=0)
+    for r in prior or ():
+        if r["pdga_number"] in have or not r.get("rating"):
+            continue
+        have.add(r["pdga_number"])
+        max_rank += 1
+        table.append({"pdga_number": r["pdga_number"], "name": r["name"],
+                      "rating": r["rating"], "rank": max_rank, "points": 0.0, "events": []})
     upcoming_rows = [
         r for r in sched
         if not r["completed"] and r[division.lower()] and r["cls"] not in ("championship", "playoff")
@@ -198,9 +272,22 @@ class _Banked:
         return self.dgpt.shape[1]
 
 
-def _split_banked(roster: _Roster, division: str, major_tids: set[int]) -> _Banked:
+def _split_banked(roster: _Roster, division: str, major_tids: set[int],
+                  cls_by_tid: dict[int, str] | None = None) -> _Banked:
+    """Completed-event points routed to their counting pools.
+
+    `major_tids` sizes the major slots: the season's majors for this
+    division. A player cannot have banked more majors than that, but the
+    width also covers the most any player HAS banked, so a schedule that
+    grows a major the spec did not foresee (2027's USDGC) widens the array
+    rather than overflowing it (audit #32).
+    """
     n = roster.n
-    majors = np.zeros((n, len(major_tids)))
+    cls_by_tid = cls_by_tid or {}
+    width = max([len(major_tids)] + [
+        sum(1 for tid, *_ in r["events"] if points.event_pool(tid, division) == "major")
+        for r in roster.table])
+    majors = np.zeros((n, width))
     dgpt_lists: list[list[float]] = [[] for _ in range(n)]
     jomez_sum = np.zeros(n)
     playoff_sum = np.zeros(n)
@@ -227,12 +314,17 @@ def _split_banked(roster: _Roster, division: str, major_tids: set[int]) -> _Bank
         dgpt[i, : len(b)] = b
 
     # already-won a DGPT/Major singles event -> guaranteed Cup special invite.
-    # Jomez Series and the doubles championship do NOT grant the invite.
-    no_invite_tids = config.JOMEZ_TIDS | {config.TID_DOUBLES}
+    # Jomez Series and the doubles championship do NOT grant the invite. By
+    # the banked event's CLASS (the season spec's invite_exclude_classes),
+    # never by id: 2026 keyed this on TID_DOUBLES, which would have handed
+    # every 2027 doubles winner a Cup invite (audit #33).
+    excluded = set(season.current().postseason.get("invite_exclude_classes") or ())
+    excluded.add("championship")
     has_win = np.array([
-        any(place == 1 and tid not in no_invite_tids for tid, _, place, _ in r["events"])
+        any(place == 1 and cls_by_tid.get(tid, "elite") not in excluded
+            for tid, _, place, _ in r["events"])
         for r in roster.table
-    ])
+    ], dtype=bool)
     return _Banked(
         majors=majors, dgpt=dgpt, jomez_sum=jomez_sum, playoff_sum=playoff_sum,
         dgpt_tids=dgpt_tids, major_tids=major_slot_tids, has_win=has_win,
@@ -252,10 +344,46 @@ def _remaining_events(sched: list[dict], division: str) -> list[dict]:
     ]
 
 
+def _prior_rows(prior_season: int | None) -> list[dict]:
+    """Last season's points schedule, each row tagged with its season (so
+    fields._event_group reads that season's European swing)."""
+    if not prior_season:
+        return []
+    spec = season.load(prior_season)
+    import csv as _csv
+    path = config.DATA_DIR / spec.schedule["live_csv"]
+    if not path.exists():
+        return []
+    rows = []
+    with open(path, newline="", encoding="utf-8") as f:
+        for r in _csv.DictReader(f):
+            r["tournament_id"] = int(r["tournament_id"])
+            for k in ("mpo", "fpo", "fpo_points", "completed", "placeholder"):
+                if k in r:
+                    r[k] = r[k] == "True"
+            r["season"] = prior_season
+            rows.append(r)
+    return rows
+
+
 def _attendance_probs(sched: list[dict], roster: _Roster, remaining: list[dict],
-                      division: str, player_events: dict[int, set]) -> list[np.ndarray]:
-    """P(plays) per remaining event, aligned to roster.pdga_numbers."""
+                      division: str, player_events: dict[int, set],
+                      prior: list[dict] | None = None,
+                      prior_sched: list[dict] | None = None) -> list[np.ndarray]:
+    """P(plays) per remaining event, aligned to roster.pdga_numbers.
+
+    With a prior season (the season spec's `participation.prior_season`),
+    rates are measured over that season's schedule and starts as well as this
+    one's: preseason that is all there is, and through the season it keeps a
+    single start from reading as a 100% attendance rate.
+    """
     player_names = {r["pdga_number"]: r["name"] for r in roster.table}
+    if prior:
+        player_events = {p: set(t) for p, t in player_events.items()}
+        for r in prior:
+            if r["pdga_number"] in player_events:
+                player_events[r["pdga_number"]] |= {tid for tid, *_ in r["events"]}
+        sched = list(prior_sched or ()) + list(sched)
     rates = fields.participation_rates(sched, player_events, division, player_names)
     overrides = fields.load_overrides()
     out = []
@@ -295,11 +423,13 @@ def _build_doubles(remaining: list[dict], roster: _Roster,
     automatically). Registered players without a listed partner get a
     field-average partner.
     """
-    ei = next((i for i, r in enumerate(remaining) if r["tournament_id"] == config.TID_DOUBLES), None)
+    # the doubles championship by class (season.roles allows one), not by
+    # 2026's id (audit #34)
+    ei = next((i for i, r in enumerate(remaining) if r["cls"] == "doubles"), None)
     if ei is None:
         return _Doubles()
 
-    pairing = live_api.doubles_teams(config.TID_DOUBLES, division)
+    pairing = live_api.doubles_teams(remaining[ei]["tournament_id"], division)
     registered = [i for i in range(roster.n) if event_probs[ei][i] >= 0.999]
     seen: set[int] = set()
     pairs: list[tuple[int, int]] = []
@@ -325,6 +455,13 @@ def _build_doubles(remaining: list[dict], roster: _Roster,
 
     # field average over everyone actually playing (both team members),
     # not just the entrants of record — it stands in for a solo's partner
+    if not pairs and not solos:
+        # Nobody registered yet (a preseason, or before the list opens): no
+        # teams to draw, so the event falls back to the singles field on the
+        # doubles curve, team place read off it — the documented pre-pairing
+        # model. A team draw over zero teams put nobody in the field and paid
+        # the doubles points to no one.
+        return _Doubles(ei=ei)
     rtg = roster.player_ratings
     involved = sorted({i for pr in pairs for i in pr} | set(solos))
     favg_players = float(rtg[involved].mean()) if involved else 1000.0
@@ -458,6 +595,7 @@ class _Drawer:
         self.live = live
         self.rng = rng
         self.rpps = RATING_PTS_PER_STROKE[division]
+        self.sd_vec = player_sd(division, roster.player_ratings)  # None: flag off
         self.events_meta = events_meta
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
@@ -567,7 +705,10 @@ class _Drawer:
             plays = np.broadcast_to(in_field, (c, n))
             mu = (cur[None, :] - (rtg[None, :] - favg) / self.rpps * rem[None, :]
                   + self.live.tie[ev_i][None, :])
-            sd = ROUND_SD * np.sqrt(rem)
+            if self.sd_vec is None:
+                sd = ROUND_SD * np.sqrt(rem)
+            else:
+                sd = self.sd_vec * np.sqrt(rem)
             scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * sd[None, :]
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
@@ -576,7 +717,10 @@ class _Drawer:
             fcnt = plays.sum(axis=1)
             avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
             mu = -(rtg[None, :] - avg[:, None]) / self.rpps * n_rounds
-            scores = mu + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, n))
+            if self.sd_vec is None:
+                scores = mu + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, n))
+            else:
+                scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * (self.sd_vec * np.sqrt(n_rounds))[None, :]
             scores[~plays] = np.inf
         if first_chunk:
             played = np.where(plays, scores, np.nan)
@@ -602,67 +746,41 @@ class _Drawer:
         return pts, place, plays
 
 
-def _rank_of(totals: np.ndarray, rows_ix: np.ndarray, n: int) -> np.ndarray:
-    """Standings rank (1 = most points) for each sim row."""
-    order = np.argsort(-totals, axis=1)
-    r = np.empty_like(order)
-    r[rows_ix, order] = np.arange(1, n + 1)[None, :]
-    return r
-
-
-def _top_k_by_place(place: np.ndarray, eligible: np.ndarray, k: int, n: int) -> np.ndarray:
-    """Mask of the k best finishers among `eligible` — the performance paths.
-
-    Ineligible players are padded to n + 1 so they can never take a slot. When
-    fewer than k players are eligible, the k-th smallest value *is* that
-    padding, so every eligible player qualifies — which is the intended rule.
-
-    k is clamped to n because np.partition indexes into the array's own width,
-    not the eligible count. A division holding fewer players than the
-    qualification constant (FPO's MVP-performance path admits 4) used to raise
-    `IndexError: index 3 is out of bounds for axis 1 with size 0` from inside
-    numpy. At k = n the k-th smallest is the row maximum, so every eligible
-    player qualifies — the same answer the padding already gives.
-    """
-    padded = np.where(eligible, place, n + 1)
-    kth = np.partition(padded, min(k, n) - 1, axis=1)[:, min(k, n) - 1]
-    return (padded <= kth[:, None]) & eligible
+# The ranking and performance-path helpers live in dgpt.postseason, shared
+# with the projection; these names stay for their callers.
+_rank_of = postseason.rank_of
+_top_k_by_place = postseason.top_k_by_place
+_playoff_field = postseason.playoff_field
 
 
 # ------------------------------------------------------- playoff structure
 
 @dataclass
 class _Qual:
-    """Playoff/championship qualification rules and event positions."""
-    gmc_ei: int | None
-    mvp_ei: int | None
-    pre_eis: list[int]     # every non-playoff remaining event, drawn first
-    gmc_cut: int
-    gmc_fill: int
-    mvp_cut: int
-    mvp_perf: int
-    perf_champ: int        # championship spots earned on MVP performance
+    """The postseason for one run: the playoff ladder, by role, and the Cup.
+
+    `playoffs` is in season-spec order (playoff1, playoff2, ...). Each one's
+    `ei` is its index into `remaining`, or None once it is banked — and
+    "banked" is read off the schedule row (`completed`), never inferred from
+    an id that failed to match (the 2026 code's silent None, audit #35). A
+    banked playoff carries its real finishing order (`banked_place`) for
+    whatever reads its result next: the following playoff's performance path
+    and the Cup's.
+    """
+    playoffs: list[postseason.Playoff]
+    rows: list[dict]           # the schedule row behind each playoff
+    pre_eis: list[int]         # every non-playoff remaining event, drawn first
+    perf_champ: int            # Cup spots earned on the final playoff's result
+    perf_src: int | None       # which playoff (index into `playoffs`) feeds them
     standings_cut: int
     # Cup starting strokes, as bucket indices: stroke_bucket[rank - 1] is the
     # bucket a player finishing at that rank tees off in. Ranks past the end
-    # are bottom seeds (even), which the ladder's last entry already is, so
-    # the caller clamps rather than branching.
+    # are bottom seeds (even), which the ladder's last entry already is.
     stroke_values: tuple[int, ...]
     stroke_bucket: np.ndarray
-    # Published signup lists, as (n,) masks — None until a list exists. A
-    # player on one is in that field in every sim regardless of the standings;
-    # a player off one still qualifies through the gate, because the later
-    # registration waves (config.REG_PHASES) have not opened yet. Once the
-    # list is final (*_final) the gate is gone: the field is the list.
-    gmc_reg: np.ndarray | None = None
-    mvp_reg: np.ndarray | None = None
-    gmc_final: bool = False
-    mvp_final: bool = False
-    # (n,) MVP Open finishing place once it is BANKED (0 = did not finish).
-    # The MVP-performance Cup spots are awarded off that result, and once the
-    # event is no longer drawn there is no simulated place to read them from:
-    # without this every one of them vanished the moment the event banked.
-    mvp_banked_place: np.ndarray | None = None
+
+    def role(self, name: str) -> int | None:
+        return next((k for k, p in enumerate(self.playoffs) if p.role == name), None)
 
 
 def _signup_mask(tid: int, division: str, roster: _Roster) -> tuple[np.ndarray | None, bool]:
@@ -671,31 +789,6 @@ def _signup_mask(tid: int, division: str, roster: _Roster) -> tuple[np.ndarray |
         return None, False
     mask = np.array([p in signed.players for p in roster.pdga_numbers], dtype=bool)
     return mask, signed.final
-
-
-def _playoff_field(reg: np.ndarray | None, final: bool, gate: np.ndarray) -> np.ndarray:
-    """Who is in a playoff field: the signup list, the standings gate, or both.
-
-    Three states, and the middle one is the whole point of the exercise:
-
-    - no list published        -> the gate alone (how this ran all season)
-    - a list, still growing    -> the union; the waves that would reach an
-                                  unsigned contender have not opened yet, so
-                                  their absence from it means nothing
-    - a final list             -> the list alone; unioning a settled
-                                  120-player field with everyone the gate
-                                  would admit invents entrants, and GMC
-                                  points count, so it invents points too
-
-    "Final" is a staged PDGA Live roster AND every registration wave open
-    (fields._waves_all_open) — staging alone is not enough, because the DGPT
-    stages events weeks ahead of the last wave.
-    """
-    if reg is None:
-        return gate
-    if final:
-        return np.tile(reg, (gate.shape[0], 1))
-    return gate | reg[None, :]
 
 
 def _stroke_ladder(division: str) -> tuple[tuple[int, ...], np.ndarray]:
@@ -709,30 +802,62 @@ def _stroke_ladder(division: str) -> tuple[tuple[int, ...], np.ndarray]:
     return values, np.array([values.index(v) for v in ladder], dtype=np.int64)
 
 
-def _build_qual(remaining: list[dict], division: str, roster: _Roster) -> _Qual:
-    gmc_ei = next((i for i, r in enumerate(remaining) if r["tournament_id"] == config.TID_GMC), None)
-    mvp_ei = next((i for i, r in enumerate(remaining) if r["tournament_id"] == config.TID_MVP), None)
-    playoff_eis = {gmc_ei, mvp_ei} - {None}
-    gmc_reg, gmc_final = (_signup_mask(config.TID_GMC, division, roster)
-                          if gmc_ei is not None else (None, False))
-    mvp_reg, mvp_final = (_signup_mask(config.TID_MVP, division, roster)
-                          if mvp_ei is not None else (None, False))
+def _build_qual(remaining: list[dict], division: str, roster: _Roster,
+                roles: season.Roles | None = None) -> _Qual:
+    """The ladder from the season spec, matched to the schedule by role.
+
+    Raises (season.SeasonError) when the schedule does not fit: a playoff row
+    that is neither banked nor in `remaining`, or a non-playoff event still
+    to play after the first playoff — the engine draws every other event
+    before the ladder, so such an event would bank its points in the wrong
+    order.
+    """
+    spec = season.current()
+    roles = roles or season.schedule_roles()
+    index = {r["tournament_id"]: i for i, r in enumerate(remaining)}
+    playoffs: list[postseason.Playoff] = []
+    rows: list[dict] = []
+    order = {p["role"]: k for k, p in enumerate(spec.playoffs)}
+    for ps, row in zip(spec.playoffs, roles.playoffs):
+        tid = row["tournament_id"]
+        ei = index.get(tid)
+        plays_here = row.get(division.lower()) and (division == "MPO" or row.get("fpo_points", True))
+        if ei is None and not row["completed"] and plays_here:
+            raise season.SeasonError(
+                f"{division}: {ps['role']} ({row['name']}) is neither banked nor still to play")
+        reg, final = _signup_mask(tid, division, roster) if ei is not None else (None, False)
+        perf = ps.get("perf") or {}
+        # the numbers through config.PLAYOFF_QUAL (the spec's, re-exported),
+        # under the role's 2026 slot name where it has one
+        q = config.PLAYOFF_QUAL.get(ps.get("legacy")) or config.PLAYOFF_QUAL[ps["role"]]
+        playoffs.append(postseason.Playoff(
+            role=ps["role"], ei=ei,
+            cut=int(q["cut"][division]),
+            fill=int(q["fill"][division]) if "fill" in q else None,
+            perf_from=order[perf["from"]] if perf else None,
+            perf_spots=int(q["perf"][division]) if perf else 0,
+            reg=reg, final=final,
+            banked_place=_banked_place(roster, tid) if ei is None else None,
+        ))
+        rows.append(row)
+    playoff_eis = {p.ei for p in playoffs} - {None}
+    pre_eis = [i for i in range(len(remaining)) if i not in playoff_eis]
+    first = min((remaining[p.ei]["start_date"] for p in playoffs if p.ei is not None), default=None)
+    if first:
+        late = [remaining[i]["name"] for i in pre_eis if remaining[i]["start_date"] > first]
+        if late:
+            raise season.SeasonError(
+                f"{division}: {', '.join(late)} would be played after the first playoff; "
+                "the postseason engine draws every regular-season event before the ladder")
+    cup = spec.championship
+    src = cup.get("perf_from")
     stroke_values, stroke_bucket = _stroke_ladder(division)
     return _Qual(
-        gmc_ei=gmc_ei,
-        mvp_ei=mvp_ei,
-        pre_eis=[i for i in range(len(remaining)) if i not in playoff_eis],
-        gmc_cut=config.PLAYOFF_QUAL["gmc"]["cut"][division],
-        gmc_fill=config.PLAYOFF_QUAL["gmc"]["fill"][division],
-        mvp_cut=config.PLAYOFF_QUAL["mvp"]["cut"][division],
-        mvp_perf=config.PLAYOFF_QUAL["mvp"]["perf"][division],
+        playoffs=playoffs, rows=rows, pre_eis=pre_eis,
         perf_champ=FIELD_SIZE[division] - STANDINGS_CUT[division],
+        perf_src=order.get(src) if src else None,
         standings_cut=STANDINGS_CUT[division],
-        stroke_values=stroke_values,
-        stroke_bucket=stroke_bucket,
-        gmc_reg=gmc_reg, gmc_final=gmc_final,
-        mvp_reg=mvp_reg, mvp_final=mvp_final,
-        mvp_banked_place=_banked_place(roster, config.TID_MVP) if mvp_ei is None else None,
+        stroke_values=stroke_values, stroke_bucket=stroke_bucket,
     )
 
 
@@ -822,10 +947,18 @@ class _Playin:
 
 
 def _build_playin(remaining: list[dict], roster: _Roster, division: str,
-                  event_probs: list[np.ndarray]) -> _Playin | None:
-    """Read the play-in entry list, split it into rostered and everyone else."""
+                  event_probs: list[np.ndarray], worlds_tid: int | None = None) -> _Playin | None:
+    """Read the play-in entry list, split it into rostered and everyone else.
+
+    Pro Worlds is the `worlds` role (season.roles); the play-in exists only
+    where the season spec pins its id (2027: not listed yet — play-ins are
+    created late, notes/SEASON_ROLLOVER.md §5b item 18).
+    """
+    if not config.TID_WORLDS_PLAYIN:
+        return None
+    worlds_tid = worlds_tid or config.TID_WORLDS
     ei = next((i for i, r in enumerate(remaining)
-               if r["tournament_id"] == config.TID_WORLDS), None)
+               if r["tournament_id"] == worlds_tid), None)
     if ei is None:
         return None
     listed = live_api.registration_list(config.TID_WORLDS_PLAYIN, division)
@@ -908,6 +1041,116 @@ def _playin_result(division: str, roster: _Roster, entered: np.ndarray) -> np.nd
     return won
 
 
+# ---------------------------------------------------- invitational fields
+
+@dataclass
+class _Invitational:
+    """An event whose field is invited, not rate-drawn (season spec
+    `invitationals`): the USDGC (an MPO points major from 2027) and Throw
+    Pink (FPO, no points; only P(invited) is published).
+
+    A player is in by any route: exempt by name (past champions, last year's
+    top finishers), the winner of a listed event (Throw Pink: the USWDGC
+    champion — an invite that does not pass down), or the top non-exempt
+    finishers at each listed qualifier, in date order, once per player
+    ("competitors already eligible are excluded", so spots pass down the
+    results). Banked qualifiers are settled once from their real results;
+    drawn ones are settled per sim inside the event loop, which is the same
+    shape as a playoff's performance path run over a list of events. Every
+    qualified player is assumed to play. Entrants from routes the model does
+    not simulate (other A-tiers, Monday qualifying, non-pro champions) are a
+    count in `unmodelled`, not drawn.
+    """
+    key: str
+    label: str
+    points: bool
+    tid: int | None
+    ei: int | None                    # index into `remaining` (points event still to play)
+    exempt: np.ndarray                # (n,)
+    banked: np.ndarray                # (n,) qualified or invited off banked events
+    quals: dict[int, int]             # ei -> spots, remaining qualifiers before the event
+    winner_eis: set[int]              # remaining events whose winner is invited
+    unmodelled: int
+    reg: np.ndarray | None = None
+    final: bool = False
+    hits: np.ndarray | None = None
+
+    def field_now(self, q: np.ndarray) -> np.ndarray:
+        """The invited field in each sim, given the per-sim qualified mask."""
+        invited = q | self.exempt[None, :]
+        return postseason.playoff_field(self.reg, self.final, invited)
+
+
+def _norm(name: str) -> str:
+    return fields._norm_name(name)
+
+
+def _build_invitationals(spec: season.Spec, sched: list[dict], remaining: list[dict],
+                         roster: _Roster, division: str,
+                         roles: season.Roles) -> list[_Invitational]:
+    out: list[_Invitational] = []
+    index = {r["tournament_id"]: i for i, r in enumerate(remaining)}
+    by_short = {r.get("short_name"): r for r in sched if r.get("short_name")}
+    names = {_norm(r["name"] or ""): i for i, r in enumerate(roster.table)}
+    for inv in spec.invitationals:
+        if inv.get("division", division) != division:
+            continue
+        row = roles.events.get(inv["key"]) if inv.get("points_event") else None
+        if inv.get("points_event") and row is None:
+            continue   # not in this schedule (a test world, or not created)
+        if row is not None:
+            start = row["start_date"]
+        else:
+            side = next((s for s in spec.raw.get("side_events") or () if s["key"] == inv["key"]), {})
+            start = (side.get("dates") or ["9999-12-31"])[0]
+        exempt = np.zeros(roster.n, dtype=bool)
+        for e in inv.get("exempt") or ():
+            i = roster.idx.get(e.get("pdga")) if e.get("pdga") else None
+            i = i if i is not None else names.get(_norm(e["name"]))
+            if i is not None:
+                exempt[i] = True
+        banked = np.zeros(roster.n, dtype=bool)
+        quals: dict[int, int] = {}
+        spots = {q["short"]: int(q["spots"]) for q in inv.get("qualifiers") or ()}
+        winners = {w["short"] for w in inv.get("winner_of") or ()}
+        winner_eis: set[int] = set()
+        # walk the season in date order so a banked spot passes down past
+        # everyone already in, exactly as the TDs award them
+        for r in sorted(sched, key=lambda r: (r["start_date"], r["tournament_id"])):
+            short = r.get("short_name")
+            if short not in spots and short not in winners:
+                continue
+            if r["start_date"] >= start or not r.get(division.lower()):
+                continue
+            if r["tournament_id"] in index:
+                if short in spots:
+                    quals[index[r["tournament_id"]]] = spots[short]
+                if short in winners:
+                    winner_eis.add(index[r["tournament_id"]])
+                continue
+            if not r["completed"]:
+                continue
+            place = _banked_place(roster, r["tournament_id"])
+            if place is None:
+                continue
+            if short in winners:
+                banked |= place == 1
+            if short in spots:
+                elig = (place > 0) & ~exempt & ~banked
+                banked |= postseason.top_k_by_place(place[None, :], elig[None, :],
+                                                    spots[short], roster.n)[0]
+        ei = index.get(row["tournament_id"]) if row is not None else None
+        reg, final = (_signup_mask(row["tournament_id"], division, roster)
+                      if ei is not None else (None, False))
+        out.append(_Invitational(
+            key=inv["key"], label=inv.get("label") or inv["key"], points=bool(inv.get("points_event")),
+            tid=row["tournament_id"] if row is not None else None, ei=ei,
+            exempt=exempt, banked=banked, quals=quals, winner_eis=winner_eis,
+            unmodelled=sum(int(v) for v in (inv.get("unmodelled") or {}).values()),
+            reg=reg, final=final, hits=np.zeros(roster.n)))
+    return out
+
+
 # --------------------------------------------------------- the chunk loop
 
 @dataclass
@@ -920,12 +1163,9 @@ class _Totals:
     cup_win_hits: np.ndarray
     cutline: np.ndarray
     cutline2: np.ndarray
-    p_gmc_hits: np.ndarray        # rank before GMC within its points cut
-    p_mvp_hits: np.ndarray        # rank before MVP within its points cut
-    p_gmc_field_hits: np.ndarray  # actually in the GMC field (incl. fill)
-    p_mvp_field_hits: np.ndarray  # actually in the MVP field (incl. GMC-perf path)
-    p_mvp_qual_hits: np.ndarray   # earns championship via MVP performance
-    p_champ_hits: np.ndarray      # in the championship field (auto bid or MVP perf)
+    playoff_hits: postseason.Hits  # per playoff role: inside its points cut / in its field
+    p_mvp_qual_hits: np.ndarray   # earns a Cup spot on the final playoff's result
+    p_champ_hits: np.ndarray      # in the championship field (auto bid, perf path or invite)
     drop_dgpt_hits: np.ndarray    # banked DGPT slot fell outside the counted best-N
     drop_major_hits: np.ndarray   # banked major slot fell outside the counted best-N
 
@@ -966,10 +1206,12 @@ def _apply_caps(banked: _Banked, sim_major: np.ndarray, dgpt_cols: list[np.ndarr
 def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               drawer: _Drawer, event_probs: list[np.ndarray], live: _LiveState,
               qual: _Qual, rng: np.random.Generator,
-              playin: _Playin | None = None) -> _Totals:
+              playin: _Playin | None = None,
+              invitationals: list[_Invitational] | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n = roster.n
     rtg = roster.player_ratings
+    invitationals = invitationals or []
     t = _Totals(
         total_pts=np.zeros((n_sims, n)),
         total_rank=np.zeros((n_sims, n), dtype=np.int32),
@@ -978,10 +1220,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         cup_win_hits=np.zeros(n, dtype=np.int64),
         cutline=np.zeros(n_sims),
         cutline2=np.zeros(n_sims),
-        p_gmc_hits=np.zeros(n),
-        p_mvp_hits=np.zeros(n),
-        p_gmc_field_hits=np.zeros(n),
-        p_mvp_field_hits=np.zeros(n),
+        playoff_hits=postseason.Hits.zeros(len(qual.playoffs), n),
         p_mvp_qual_hits=np.zeros(n),
         p_champ_hits=np.zeros(n),
         drop_dgpt_hits=np.zeros((n, banked.max_slots)),
@@ -995,6 +1234,10 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
     cup_rng = rng.spawn(1)[0]
     stroke_vals = np.array(qual.stroke_values, dtype=float)
     cup_sd = ROUND_SD * np.sqrt(config.CUP_ROUNDS)
+    excluded = set(season.current().postseason.get("invite_exclude_classes") or ())
+
+    def draw(ev_i, plays):
+        return drawer.draw(ev_i, plays, c, rows_ix, first_chunk)
 
     done = 0
     while done < n_sims:
@@ -1002,97 +1245,77 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         rows_ix = np.arange(c)[:, None]
         first_chunk = done == 0
 
-        # -- pre-playoff events, routed to their counting pool --
+        # -- every non-playoff event, routed to its counting pool --
         sim_major = np.zeros((c, n, n_sim_majors))
         dgpt_cols, jomez_cols = [], []
         mi = 0
         sim_win = np.zeros((c, n), dtype=bool)  # won a DGPT/Major event this sim
+        inv_q = {inv.key: np.broadcast_to(inv.banked, (c, n)).copy() for inv in invitationals}
         for ev_i in qual.pre_eis:
             if ev_i in live.data:
                 drawn = np.broadcast_to(live.data[ev_i][2], (c, n))
             else:
                 drawn = rng.random((c, n)) < event_probs[ev_i]
+                for inv in invitationals:
+                    if inv.points and ev_i == inv.ei:
+                        # an invited field: everyone qualified plays, nobody else
+                        drawn = inv.field_now(inv_q[inv.key])
             if playin is not None and ev_i == playin.ei:
                 # the play-in is decided immediately before Worlds and adds
                 # its winners to that field (they are drawn with everyone else)
                 drawn = drawn | playin.advance(roster.player_ratings, c, rng)
             pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk)
+            for inv in invitationals:
+                q = inv_q[inv.key]
+                if ev_i in inv.winner_eis:
+                    q |= (place == 1) & plays
+                if ev_i in inv.quals:
+                    elig = plays & ~q & ~inv.exempt[None, :]
+                    q |= postseason.top_k_by_place(place, elig, inv.quals[ev_i], n)
+                if inv.points and ev_i == inv.ei:
+                    inv.hits += plays.sum(axis=0)
             cls = drawer.remaining[ev_i]["cls"]
             # a singles DGPT/Major win earns the Cup special invite; Jomez and
-            # the doubles championship do not
-            if cls not in ("jomez", "doubles"):
+            # the doubles championship do not (season spec invite_exclude_classes)
+            if cls not in excluded:
                 sim_win |= (place == 1) & plays
-            if cls == "major":
+            # by counting pool, never by an `else` (audit #36): a class this
+            # loop does not expect is an error, not DGPT points
+            pool = points.POOL_BY_CLS.get(cls)
+            if pool == "major":
                 sim_major[:, :, mi] = pts
                 mi += 1
-            elif cls == "jomez":
+            elif pool == "jomez":
                 jomez_cols.append(pts)
-            else:  # dgpt / dgpt+ / doubles
+            elif pool == "dgpt":
                 dgpt_cols.append(pts)
+            else:
+                raise season.SeasonError(
+                    f"{drawer.remaining[ev_i]['name']}: class {cls!r} drawn outside the playoff ladder")
+        for inv in invitationals:
+            if not inv.points:
+                inv.hits += inv.field_now(inv_q[inv.key]).sum(axis=0)
 
         base_total = _apply_caps(banked, sim_major, dgpt_cols, jomez_cols, c, n, t)
 
-        def season_totals(extra: list[np.ndarray]) -> np.ndarray:
-            # extra = playoff point columns (GMC, then MVP) — both count
-            return base_total + sum(extra, np.zeros((c, n)))
-
-        extra: list[np.ndarray] = []  # playoff point columns, added as we go
-        # -- Green Mountain: field = top gmc_fill in pre-GMC standings --
-        gmc_plays = gmc_place = None
-        if qual.gmc_ei is not None:
-            rank_pre_gmc = _rank_of(season_totals(extra), rows_ix, n)
-            t.p_gmc_hits += (rank_pre_gmc <= qual.gmc_cut).sum(axis=0)
-            # A union while signups are still open, not a race for a fixed
-            # number of slots: the DGPT sizes the field around its invitees,
-            # and a tour-card holder who entered in March never consumed one
-            # of the standings slots.
-            gmc_plays = _playoff_field(qual.gmc_reg, qual.gmc_final,
-                                       rank_pre_gmc <= qual.gmc_fill)
-            t.p_gmc_field_hits += gmc_plays.sum(axis=0)
-            gmc_pts, gmc_place, gmc_plays = drawer.draw(qual.gmc_ei, gmc_plays, c, rows_ix, first_chunk)
-            sim_win |= (gmc_place == 1) & gmc_plays
-            extra.append(gmc_pts)
-
-        # -- MVP Open: top mvp_cut in pre-MVP standings + top GMC performers --
-        mvp_plays = None
-        mvp_place = None
-        if qual.mvp_ei is not None:
-            rank_pre_mvp = _rank_of(season_totals(extra), rows_ix, n)
-            t.p_mvp_hits += (rank_pre_mvp <= qual.mvp_cut).sum(axis=0)
-            mvp_plays = _playoff_field(qual.mvp_reg, qual.mvp_final,
-                                       rank_pre_mvp <= qual.mvp_cut)
-            if qual.gmc_ei is not None and not qual.mvp_final:  # GMC top-perf finishers outside the field advance
-                # Eligible = played GMC and is not in the MVP field by any
-                # other route. Keyed off the field rather than the points cut
-                # so a signed-up player never burns one of the 8/4 spots they
-                # do not need.
-                elig = gmc_plays & ~mvp_plays
-                mvp_plays = mvp_plays | _top_k_by_place(gmc_place, elig, qual.mvp_perf, n)
-            t.p_mvp_field_hits += mvp_plays.sum(axis=0)
-            mvp_pts, mvp_place, mvp_plays = drawer.draw(qual.mvp_ei, mvp_plays, c, rows_ix, first_chunk)
-            sim_win |= (mvp_place == 1) & mvp_plays
-            extra.append(mvp_pts)
-
-        if mvp_place is None and qual.mvp_banked_place is not None:
-            # the MVP Open is played and banked: its real result, every sim
-            mvp_place = np.broadcast_to(qual.mvp_banked_place, (c, n))
-            mvp_plays = mvp_place > 0
+        # -- the playoffs, in order, each gated on the standings as they stand --
+        ladder = postseason.run_ladder(qual.playoffs, base_total, draw, rows_ix, n,
+                                       hits=t.playoff_hits)
+        sim_win |= ladder.wins
 
         cut_n = qual.standings_cut
-        totals = season_totals(extra)
+        totals = base_total + sum(ladder.extra, np.zeros((c, n)))
         ranks = _rank_of(totals, rows_ix, n)
         t.total_pts[done : done + c] = totals
         t.total_rank[done : done + c] = ranks
 
-        # -- Championship field: auto bid + MVP-performance + event-winner invite --
+        # -- Championship field: auto bid + final-playoff performance + invites --
         auto_bid = ranks <= cut_n
         champ_field = auto_bid.copy()
-        if mvp_place is not None:
-            # top perf_champ MVP finishers outside the standings cut earn a spot
-            elig = mvp_plays & ~auto_bid
-            mvp_qual = _top_k_by_place(mvp_place, elig, qual.perf_champ, n)
-            t.p_mvp_qual_hits += mvp_qual.sum(axis=0)
-            champ_field |= mvp_qual
+        perf, _ = postseason.cup_perf(ladder, qual.perf_src, auto_bid, qual.perf_champ, n)
+        if perf is not None:
+            t.p_mvp_qual_hits += perf.sum(axis=0)
+            champ_field |= perf
         # DGPT/Major winners get a special invite (bottom seed) if not already in
         champ_field |= banked.has_win[None, :] | sim_win
         t.p_champ_hits += champ_field.sum(axis=0)
@@ -1120,7 +1343,12 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
         cup_mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * config.CUP_ROUNDS
-        cup_total = cup_mu + cup_rng.normal(0.0, cup_sd, (c, n)) + stroke_vals[seed_bucket]
+        if drawer.sd_vec is None:
+            cup_total = cup_mu + cup_rng.normal(0.0, cup_sd, (c, n)) + stroke_vals[seed_bucket]
+        else:
+            cup_total = (cup_mu + cup_rng.normal(0.0, 1.0, (c, n))
+                         * (drawer.sd_vec * np.sqrt(config.CUP_ROUNDS))[None, :]
+                         + stroke_vals[seed_bucket])
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
@@ -1225,7 +1453,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
 # ------------------------------------------------------------------- run
 
 def _live_cup(division: str, roster: _Roster, sched: list[dict],
-              n_sims: int) -> "sideodds.CupLive | None":
+              n_sims: int, cup_tid: int | None = None) -> "sideodds.CupLive | None":
     """The Powerball Cup in progress, from its real scores.
 
     `_simulate` plays the Cup from scratch at the end of every simulated
@@ -1243,13 +1471,16 @@ def _live_cup(division: str, roster: _Roster, sched: list[dict],
     # Live, or finished: once it is over the scoreboard is the result, and
     # handing the column back to the season draw would republish pre-event
     # odds for a Cup somebody has already won.
+    # The Cup is the `championship` role (season.roles), not 2026's id: keyed
+    # on the id, the 2027 Cup would never have gone live (audit #39).
     live = {r["tournament_id"] for r in schedule.live_events(sched)}
-    if not any(r["tournament_id"] == config.TID_CHAMPIONSHIP and r[division.lower()]
-               and (r["tournament_id"] in live or r["completed"]) for r in sched):
+    if cup_tid is None or not any(
+            r["tournament_id"] == cup_tid and r[division.lower()]
+            and (r["tournament_id"] in live or r["completed"]) for r in sched):
         return None
     try:
         ranks = {r["pdga_number"]: r["rank"] for r in roster.table if r.get("points")}
-        cup = sideodds.cup_stats(division, ranks, n_sims=n_sims)
+        cup = sideodds.cup_stats(division, ranks, n_sims=n_sims, tid=cup_tid)
     except Exception as e:  # noqa: BLE001 - see docstring
         print(f"::warning::{division} live Cup odds skipped ({type(e).__name__}: {e})")
         return None
@@ -1261,35 +1492,56 @@ def _live_cup(division: str, roster: _Roster, sched: list[dict],
     return cup
 
 
+def _major_tids(spec: season.Spec, sched: list[dict], division: str) -> set[int]:
+    """The division's majors: the 2026 allowlist, or (calendar-built seasons)
+    every `major`-class row the division plays — four MPO in 2027 with the
+    USDGC, four FPO with the USWDGC."""
+    if spec.mode == "pdga_listing":
+        return config.MAJOR_TIDS_MPO if division == "MPO" else config.MAJOR_TIDS_FPO
+    return {r["tournament_id"] for r in sched
+            if r["cls"] == "major" and r[division.lower()]
+            and (division == "MPO" or r.get("fpo_points", True))}
+
+
 def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         chunk: int = 500) -> SimResult:
     rng = np.random.default_rng(seed)
+    spec = season.current()
     sched = schedule.load()
-    major_tids = config.MAJOR_TIDS_MPO if division == "MPO" else config.MAJOR_TIDS_FPO
+    roles = season.roles(sched)   # raises if the schedule does not fit the spec
+    major_tids = _major_tids(spec, sched, division)
+    prior_season = (spec.raw.get("participation") or {}).get("prior_season")
+    prior = priorseason.load(prior_season, division) if prior_season else []
 
-    roster = _build_roster(division, sched)
+    roster = _build_roster(division, sched, prior)
     if roster.n == 0:
         # Distinct from a small division, which simulates fine. Zero means
         # standings.compute returned nothing AND every remaining event's
-        # registration roster was empty — both sources dark at once, which is
-        # an outage rather than a season state. Fail loudly here: the
-        # alternative is publishing an empty division to a live page, and a
-        # blank forecast that looks deliberate is worse than a red run.
+        # registration roster was empty (AND there is no prior season to
+        # start from) — every source dark at once, which is an outage rather
+        # than a season state. Fail loudly here: the alternative is publishing
+        # an empty division to a live page, and a blank forecast that looks
+        # deliberate is worse than a red run.
         raise ValueError(
             f"{division}: no players with a known rating — standings are empty "
             "and no remaining event returned a registration roster"
         )
-    banked = _split_banked(roster, division, major_tids)
+    cls_by_tid = {r["tournament_id"]: r["cls"] for r in sched}
+    banked = _split_banked(roster, division, major_tids, cls_by_tid)
     remaining = _remaining_events(sched, division)
-    event_probs = _attendance_probs(sched, roster, remaining, division, banked.player_events)
+    event_probs = _attendance_probs(sched, roster, remaining, division, banked.player_events,
+                                    prior, _prior_rows(prior_season))
     curves = {row["tournament_id"]: _curve_vector(division, row["cls"], roster.n) for row in remaining}
     doubles = _build_doubles(remaining, roster, event_probs, division)
     live = _load_live_state(
         remaining, roster, {r["tournament_id"] for r in schedule.live_events(sched)},
         division, doubles,
     )
-    qual = _build_qual(remaining, division, roster)
-    playin = _build_playin(remaining, roster, division, event_probs)
+    qual = _build_qual(remaining, division, roster, roles)
+    worlds = roles.events.get("worlds")
+    playin = _build_playin(remaining, roster, division, event_probs,
+                           worlds["tournament_id"] if worlds else None)
+    invitationals = _build_invitationals(spec, sched, remaining, roster, division, roles)
 
     events_meta = [
         {
@@ -1301,15 +1553,20 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
             # plan while everything else assumed the constant, so at Pro Worlds
             # the remaining-holes model measured a five-round event and the
             # projection beside it measured a four-round one.
-            "rounds": live_api.event_rounds(row["tournament_id"]) or ROUNDS.get(row["cls"], 3),
+            "rounds": live_api.event_rounds(row["tournament_id"]) or getattr(config, "DEFAULT_ROUNDS", ROUNDS).get(row["cls"], 3),
             "is_major": row["tournament_id"] in major_tids,
             "field_avg_rating": 0.0, "opp_score_sd": 0.0, "field_size": 0.0,
+            # calendar-built seasons only: the calendar's short name, and
+            # whether the PDGA has created the event yet
+            **({"short": row["short_name"]} if row.get("short_name") else {}),
+            **({"placeholder": True} if row.get("placeholder") else {}),
         }
         for row in remaining
     ]
     drawer = _Drawer(division, roster, remaining, curves, doubles, live, rng, events_meta)
 
-    t = _simulate(n_sims, chunk, roster, banked, drawer, event_probs, live, qual, rng, playin)
+    t = _simulate(n_sims, chunk, roster, banked, drawer, event_probs, live, qual, rng, playin,
+                  invitationals)
 
     # per-banked-event P(dropped by season end); playoff/jomez never drop
     p_drop: list[dict[int, float]] = [{} for _ in range(roster.n)]
@@ -1321,13 +1578,44 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
 
     live_stats = _live_projections(drawer, roster, live, remaining, curves, division, doubles)
     p_cup_win = t.cup_win_hits / n_sims
-    cup = _live_cup(division, roster, sched, n_sims)
+    cup_tid = roles.championship["tournament_id"] if roles.championship else None
+    cup = _live_cup(division, roster, sched, n_sims, cup_tid)
     if cup is not None:
-        live_stats[config.TID_CHAMPIONSHIP] = cup.stats
+        live_stats[cup_tid] = cup.stats
         p_cup_win = np.array([cup.stats.get(p, {}).get("win", 0.0) for p in roster.pdga_numbers])
 
     cut = STANDINGS_CUT[division]
     fsz = FIELD_SIZE[division]
+    zeros = np.zeros(roster.n)
+    no_list = np.zeros(roster.n, dtype=bool)
+    playoffs = []
+    for k, (po, row, ps) in enumerate(zip(qual.playoffs, qual.rows, spec.playoffs)):
+        playoffs.append({
+            "role": po.role, "legacy": ps.get("legacy"), "tid": row["tournament_id"],
+            "name": row["name"], "short": ps.get("short") or row.get("short_name") or row["name"],
+            "start": row["start_date"], "end": row["end_date"],
+            "completed": bool(row["completed"]), "placeholder": bool(row.get("placeholder")),
+            "cut": po.cut, "fill": po.fill,
+            "perf_from": spec.playoffs[po.perf_from]["role"] if po.perf_from is not None else None,
+            "perf_spots": po.perf_spots,
+            "p_cut": t.playoff_hits.cut[k] / n_sims,
+            "p_field": t.playoff_hits.field[k] / n_sims,
+            "reg": po.reg if po.reg is not None else no_list,
+            "signups": int(po.reg.sum()) if po.reg is not None else 0,
+            "final": po.final,
+        })
+    by_legacy = {p["legacy"]: p for p in playoffs if p.get("legacy")}
+
+    def legacy(name: str, key: str, default):
+        p = by_legacy.get(name)
+        return p[key] if p is not None else default
+
+    championship = {
+        "tid": cup_tid, "name": roles.championship["name"] if roles.championship else None,
+        "short": spec.championship.get("short"),
+        "perf_from": spec.championship.get("perf_from"),
+        "cut": cut, "field_size": fsz, "rounds": config.CUP_ROUNDS,
+    }
     return SimResult(
         division=division,
         n_sims=n_sims,
@@ -1341,17 +1629,17 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         p_cut=(t.total_rank <= cut).mean(axis=0),
         p_field=(t.total_rank <= fsz).mean(axis=0),
         p_first=(t.total_rank == 1).mean(axis=0),
-        p_gmc=t.p_gmc_hits / n_sims,
-        p_mvp=t.p_mvp_hits / n_sims,
-        p_gmc_field=t.p_gmc_field_hits / n_sims,
-        p_mvp_field=t.p_mvp_field_hits / n_sims,
+        p_gmc=legacy("gmc", "p_cut", zeros),
+        p_mvp=legacy("mvp", "p_cut", zeros),
+        p_gmc_field=legacy("gmc", "p_field", zeros),
+        p_mvp_field=legacy("mvp", "p_field", zeros),
         p_mvp_qual=t.p_mvp_qual_hits / n_sims,
         p_champ=t.p_champ_hits / n_sims,
         p_playin=(playin.hits / n_sims) if playin else np.zeros(roster.n),
-        reg_gmc=qual.gmc_reg if qual.gmc_reg is not None else np.zeros(roster.n, dtype=bool),
-        reg_mvp=qual.mvp_reg if qual.mvp_reg is not None else np.zeros(roster.n, dtype=bool),
-        gmc_final=qual.gmc_final,
-        mvp_final=qual.mvp_final,
+        reg_gmc=legacy("gmc", "reg", no_list),
+        reg_mvp=legacy("mvp", "reg", no_list),
+        gmc_final=legacy("gmc", "final", False),
+        mvp_final=legacy("mvp", "final", False),
         rank_hist=t.rank_hist,
         strokes_hist=t.strokes_hist,
         stroke_values=qual.stroke_values,
@@ -1367,6 +1655,16 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         live_stats=live_stats,
         dbl_info=doubles.info,
         as_is=asis.run(division, roster.table, sched, cut, fsz),
+        playoffs=playoffs,
+        championship=championship,
+        invites={inv.key: inv.hits / n_sims for inv in invitationals},
+        invite_meta={inv.key: {"label": inv.label, "tid": inv.tid, "points": inv.points,
+                               "unmodelled": inv.unmodelled,
+                               "exempt": int(inv.exempt.sum()), "signups": int(inv.reg.sum())
+                               if inv.reg is not None else 0, "field_set": inv.final}
+                     for inv in invitationals},
+        preseason=not any(r["completed"] for r in sched if r[division.lower()]),
+        prior={r["pdga_number"]: {"rank": r["rank"], "points": r["points"]} for r in prior},
     )
 
 

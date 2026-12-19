@@ -75,8 +75,49 @@ MIN_PLACES = 3
 # stays as it is; do not "lift" it.
 REG_GATED_CLASSES = ("playoff", "championship")
 
-# Playoff events whose signup list is tracked, in the order the column reads.
-SIGNUP_TIDS = (config.TID_GMC, config.TID_MVP)
+def signup_tids(bundle: dict) -> tuple:
+    """The playoffs whose signup lists are tracked, in the order the `signed`
+    column reads: the bundle's own playoffs by role (2026 GMC / MVP, 2027
+    Ivy Hill / KC), so the panel follows the season it is reading."""
+    meta = bundle.get("meta") or {}
+    if meta.get("gmc_tid") or meta.get("mvp_tid"):
+        return (meta.get("gmc_tid"), meta.get("mvp_tid"))
+    rows = sorted((r for r in bundle.get("schedule") or () if r.get("cls") == "playoff"),
+                  key=lambda r: (r.get("start") or r.get("end") or "", r["tid"]))
+    tids = [r["tid"] for r in rows][:2]
+    return tuple(tids + [None] * (2 - len(tids)))
+
+
+# The "driver" tag (notes/MOVERS_DESIGN.md §9b): one word per row naming the
+# most likely reason it moved, picked by precedence from the context the row
+# already carries. It is an INFERENCE, labelled as one on the page — the honest
+# version replays the sim one input at a time, which this is not. Precedence is
+# by how directly each input moves a player's own season: a result in the
+# window banks points; a ratings update moves every simulated round they have
+# left; a registration change adds or removes a start; anything else is the
+# field moving around them (other players' results, sim noise).
+RATING_DRIVER_MIN = 3
+DRIVERS = ("result", "ratings", "registration", "field drift")
+
+
+def driver(m: dict, playing: bool = False) -> str:
+    """The driver tag for one mover row. `playing` = in the field of an event
+    that is live right now, which for a live window is a result in the making
+    even though nothing is banked yet."""
+    if m.get("last_result") or playing:
+        return "result"
+    if m.get("rating_delta") is not None and abs(m["rating_delta"]) >= RATING_DRIVER_MIN:
+        return "ratings"
+    if m.get("reg_added") or m.get("reg_removed"):
+        return "registration"
+    return "field drift"
+
+
+def _playing_live(bundle: dict) -> set[int]:
+    """Players in the field of an event that is live in this bundle."""
+    live = {str(s["tid"]) for s in bundle.get("schedule", []) if s.get("live")}
+    return {p["pdga"] for p in bundle.get("players", [])
+            if live & {str(t) for t in (p.get("live") or {})}}
 
 
 def _load_bundle(division: str) -> dict:
@@ -90,6 +131,7 @@ def _live_endpoint(bundle: dict) -> dict[int, dict]:
     difference from a real snapshot is that this one is current.
     """
     tids = [e["tid"] for e in bundle.get("events", [])]
+    signup = signup_tids(bundle)
     out: dict[int, dict] = {}
     for p in bundle.get("players", []):
         att = p.get("att") or []
@@ -106,7 +148,7 @@ def _live_endpoint(bundle: dict) -> dict[int, dict]:
             # a bundle predating the signup fields, which we cannot diff
             "signed": ";".join(
                 str(tid) for tid, key in
-                zip(SIGNUP_TIDS, ("reg_gmc", "reg_mvp")) if p.get(key)
+                zip(signup, ("reg_gmc", "reg_mvp")) if tid and p.get(key)
             ) or ("-" if "reg_gmc" in p else ""),
             "mean_rank": p.get("mean_rank", ""),
         }
@@ -283,6 +325,9 @@ def _division_movers(division: str, window: str, rows: list[dict], dates: list[s
     # between locked players aren't pushed off the list on busy event days
     movers.sort(key=lambda m: -(abs(m["delta"]) + 0.02 * abs(m["proj_rank_delta"] or 0.0)))
     movers = movers[:TOP_N]
+    playing = _playing_live(bundle) if live_latest else set()
+    for m in movers:
+        m["driver"] = driver(m, m["pdga"] in playing)
 
     # sparkline: p_champ across the window's horizon, forward-filled
     axis = _spark_axis(today, window)
@@ -413,6 +458,9 @@ def _season_movers(division: str, bundle: dict, rows: list[dict], dates: list[st
         })
     movers.sort(key=lambda m: -abs(m["delta"]))
     movers = movers[:TOP_N]
+    playing = _playing_live(bundle)
+    for m in movers:
+        m["driver"] = driver(m, m["pdga"] in playing)
 
     axis = _season_axis(today)
     series_by_date = {a: _rank_asof(bundle, division, a) for a in axis[:-1]}
@@ -435,7 +483,10 @@ def write_movers() -> None:
     today = dt.date.today()
     out: dict[str, dict] = {}
     for div in ("MPO", "FPO"):
-        path = config.REPO_ROOT / "predictions" / f"history_{div.lower()}.csv"
+        # this season's snapshots only (snapshot.history_path); preseason
+        # there are none, and every window reads n/a rather than last season
+        from . import snapshot
+        path = snapshot.history_path(div, base=config.REPO_ROOT / "predictions")
         if not path.exists():
             out[div.lower()] = {w: None for w in WINDOWS}
             continue

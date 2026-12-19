@@ -30,18 +30,16 @@ const DRAWS = 8000;
    most interesting thing on the tab. */
 const SLIDERS = [
   ["elite", "DGPT", "Elite Series stops"],
-  ["elite_plus", "DGPT+", "the bigger Elite Series stops, worth a third more"],
-  ["major", "Majors", "worth twice an Elite Series stop; only your best two count"],
-  ["jomez", "JomezPro", "bonus points only, and every one of them counts"],
+  ["elite_plus", "DGPT+", "bigger Elite Series stops, worth a third more"],
+  ["major", "Majors", "worth twice an Elite Series stop; best two count"],
+  ["jomez", "JomezPro", "bonus points only, all of them count"],
 ];
 
-const BANNER = `Nobody here is real. The 2027 calendar is announced, so the season
-  you are entering is — but the player entering it is one you invented, and the field
-  is <b>this season's players at this season's ratings</b>, carried forward unchanged,
-  under the assumption that 2027's points structure and playoff ladder are 2026's.
-  Then the hardest part: the field does not play you back. You are added to the
-  projected standings without taking a single point off anyone in them, so at the very
-  top you are racing a player the model still has finishing where they were.`;
+const BANNER = `Nobody here is real. The 2027 calendar is, but the player is one you
+  invent, and the field is <b>this season's players at this season's ratings</b>, under
+  2026's points structure and playoff ladder. And the field doesn't play you back: your
+  points come off nobody, so at the very top you are racing a player the model still has
+  finishing where they were.`;
 
 /* ---------- the state a reader is editing ---------- */
 
@@ -101,9 +99,9 @@ function seatText(d, rating) {
 function controlsHtml(d, prep, cfg) {
   const m = d.meta, [lo, hi] = prep.range;
   const rating = Math.min(hi, Math.max(lo, cfg.rating));
-  const ratingTip = `PDGA player rating — the model's only input for how well somebody
-    plays. About ${m.rating_pts_per_stroke} rating points are worth a stroke a round in
-    ${m.division}, which is why this slider moves the numbers below so hard.`;
+  const ratingTip = `PDGA rating, the model's only measure of skill. About
+    ${m.rating_pts_per_stroke} rating points = 1 stroke per round in ${m.division}, which is
+    why this slider moves the numbers so hard.`;
   const rows = SLIDERS.map(([key, label, note]) =>
     sliderHtml(key, label, `${label} — ${note}`, cfg[key],
       prep.plan.find((s) => s.cls === key).list.length)).join("");
@@ -122,15 +120,13 @@ function controlsHtml(d, prep, cfg) {
         </div>
       </div>
       <div class="wi-controls wi-2up">${rows}</div>
-      <p class="pv-note"><b>Which</b> events is the model's to pick — a fresh random draw
-        of that many from each class every simulated season. The two playoff events are
-        not on the list: you qualify for those on points or you do not, which is part of
-        what is being computed below, from
-        ${DRAWS.toLocaleString()} simulated seasons each time you move a slider.</p>
+      <p class="pv-note">The model picks <b>which</b> events: a fresh random draw of that
+        many from each class every simulated season. The playoffs aren't sliders: you
+        qualify on points or you don't, and that is part of what's computed below, from
+        ${DRAWS.toLocaleString()} simulated seasons per slider move.</p>
       <p class="pv-note"><button class="btn" id="wi-reset">reset to the bubble</button>
-        <span class="wi-hint">the starting position is ${cfg.who}'s projected 2027 —
-          the season the model has finishing nearest the automatic-bid cut, which is the
-          one place every column below has something to say</span></p>
+        <span class="wi-hint">starts from ${cfg.who}'s projected 2027, the one nearest the
+          automatic-bid cut, where every column below has something to say</span></p>
     </div>
   </div>`;
 }
@@ -143,16 +139,16 @@ function controlsHtml(d, prep, cfg) {
 function tiles(m) {
   const pct = (v) => `<b class="${probClass(v)}">${fmtPct(v)}</b>`;
   return [
-    ["p_champ", "Cup", `P(in the ${m.championship} field): an automatic bid, a ${m.playoff2} qualifier, or an event win`, pct, true],
-    ["p_cup_win", "Win Cup", `P(wins the ${m.championship}): the ${m.cup_rounds}-round championship played out from your seed's starting strokes. A race — the whole field's odds add to 100%`, pct, true],
-    ["p_cut", "Auto Bid", `P(finish top ${m.cut} in the 2027 standings — an automatic Cup berth)`, pct, true],
-    ["p_perf", "KCWO Bid", `P(you take one of the ${m.perf_spots} Cup places won at the ${m.playoff2}, from outside the standings cut)`, pct, false],
-    ["p_play1", m.playoff1, `P(you make the ${m.playoff1} field — top ${m.play1_cut} on points, expanding to ${m.play1_fill} if it doesn't fill)`, pct, false],
-    ["p_play2", "KCWO", `P(you make the ${m.playoff2} field — top ${m.play2_cut} on points, plus the top ${m.play2_perf} ${m.playoff1} finishers from outside it)`, pct, false],
-    ["p_first", "Wins it", "P(you finish first in the 2027 World Standings)", pct, false],
-    ["mean_pts", "Proj. pts", "The points total you finish on, averaged over every simulated season", (v) => `<b>${fmtPts(pts1(v))}</b>`, false],
-    ["mean_rank", "Proj. rank", "Your average finishing position in the projected standings", (v) => `<b>${v.toFixed(1)}</b>`, false],
-    ["exp_starts", "Proj. starts", "Events you play, the two playoff events included when you earn them", (v) => `<b>${v.toFixed(1)}</b>`, false],
+    ["p_champ", "Cup", `P(in the ${m.championship} field) by any route: automatic bid, a ${m.playoff2} finish, or a winner's invite`, pct, true],
+    ["p_cup_win", "Win Cup", `P(wins the ${m.championship}): ${m.cup_rounds} rounds played from your seed's starting strokes. A race: the field's odds sum to 100%`, pct, true],
+    ["p_cut", "Auto Bid", `P(top ${m.cut} in the 2027 standings: automatic bid)`, pct, true],
+    ["p_perf", "KCWO Bid", `P(Cup spot from a top-${m.perf_spots} ${m.playoff2} finish, from outside the cut)`, pct, false],
+    ["p_play1", m.playoff1, `P(in the ${m.playoff1} field: top ${m.play1_cut} on points, ${m.play1_fill} if it doesn't fill)`, pct, false],
+    ["p_play2", "KCWO", `P(in the ${m.playoff2} field: top ${m.play2_cut} on points, plus the top ${m.play2_perf} ${m.playoff1} finishers from outside that line)`, pct, false],
+    ["p_first", "Wins it", "P(first in the 2027 standings)", pct, false],
+    ["mean_pts", "Proj. pts", "Average season-end points across all simulated seasons", (v) => `<b>${fmtPts(pts1(v))}</b>`, false],
+    ["mean_rank", "Proj. rank", "Average final position in the projected standings", (v) => `<b>${v.toFixed(1)}</b>`, false],
+    ["exp_starts", "Proj. starts", "Events you play, including playoff events you qualify for", (v) => `<b>${v.toFixed(1)}</b>`, false],
   ];
 }
 
@@ -174,15 +170,15 @@ function distHtml(m, r) {
       <p class="band">Where you finish</p>
       ${sparkCell(me, m)}
       <p class="hint">One bar per position across all ${r.draws.toLocaleString()} seasons,
-        green inside the top ${m.cut}, a last bar for ${m.max_hist_rank}th or worse.
-        Tap or hover for the exact odds.</p>
+        green inside the top ${m.cut}, last bar ${m.max_hist_rank}th or worse. Tap or hover
+        for exact odds.</p>
     </div>
     <div>
       <p class="band">What you'd start the Cup on</p>
       ${strokesCell(me, m)}
-      <p class="hint">Your finishing position run through the seed ladder
-        (${fmtStroke(m.start_strokes.values[0])} for the No. 1 seed, E for the bottom
-        seeds), with a final bar for the seasons you never reach the field.</p>
+      <p class="hint">Your finish run through the seed ladder
+        (${fmtStroke(m.start_strokes.values[0])} for the No. 1 seed, E for bottom seeds),
+        plus a last bar for seasons you miss the field.</p>
     </div>
   </div>`;
 }
@@ -212,39 +208,32 @@ function neighboursHtml(d, r) {
     <table class="table-ledger detail-tbl"><thead><tr>
       <th>Player</th><th class="num">Proj. pts</th><th class="num">Cup</th>
     </tr></thead><tbody>${rows.join("")}</tbody></table>
-    <p class="hint">Ordered by projected points, so this is where the model would file
-      you — remembering that it has not taken those points off anybody.</p>
+    <p class="hint">By projected points — though your points came off nobody.</p>
   </div>`;
 }
 
 const NOTES = [
-  `<b>The field is frozen.</b> You are added to the 2027 standings, not swapped into
-   them: every point you win here is a point nobody else loses. That flatters you
-   most where the race is tightest, and at the very top it is stranger than
-   flattering — ask for the best rating in the field and you are racing somebody the
-   model still has winning the season.`,
-  `<b>Which events is a coin, not a plan.</b> Each simulated season draws a fresh
-   random subset of the size you asked for. A player who only enters the events that
-   suit them would do better than this; one who enters the four toughest would do
-   worse.`,
-  `<b>The doubles championship is not on the sliders.</b> It needs a partner, and 2027
-   pairings cannot be known, so it is left out of your season entirely rather than
-   guessed at.`,
-  `<b>The Cup's opponents are averages.</b> Win Cup plays the championship out against
-   the mean rating at each seed rather than against a distribution over who holds it,
-   which narrows the spread of fields you could meet there.`,
-  `<b>Everything the 2027 tab assumes, this tab assumes too</b> — the ratings, the
-   attendance model behind the field sizes, the 2026 points curves and counting caps,
-   and a roster with no 2027 rookie in it.`,
+  `<b>The field is frozen.</b> You are added to the 2027 standings, not swapped in, so
+   every point you win is one nobody else loses. That flatters you most where the race
+   is tightest; with the best rating in the field, you race someone the model still has
+   winning the season.`,
+  `<b>Which events is random, not a plan.</b> Each simulated season draws a fresh
+   subset of the size you set. Picking events that suit you would do better; entering
+   the toughest would do worse.`,
+  `<b>No doubles.</b> 2027 partners are unknown, so the doubles championship is left
+   out rather than guessed at.`,
+  `<b>The Cup's opponents are averages.</b> Win Cup plays against the mean rating at
+   each seed, not a distribution of who holds it, which narrows the range of fields you
+   could meet.`,
+  `<b>Everything the 2027 tab assumes</b>: today's ratings, the attendance model
+   behind field sizes, 2026's points curves and counting caps, and no 2027 rookies.`,
 ];
 
 const notesHtml = () => `<details class="expl">
   <summary>What this what-if assumes</summary>
   <div class="expl-body">
-    <p class="expl-lede">On top of everything the 2027 projection already assumes —
-      that list is on the 2027 tab, and the last item below is a reminder that it still
-      applies — dropping a player into that field costs the approximations here. None of
-      them is hidden in the code.</p>
+    <p class="expl-lede">Dropping a player into the 2027 projection adds these
+      approximations to its own (listed on the 2027 tab).</p>
     <ol class="expl-list">${NOTES.map((n) => `<li>${n}</li>`).join("")}</ol>
   </div>
 </details>`;
@@ -264,7 +253,7 @@ function recompute(d, cfg) {
      <p class="exact-odds">Unrounded: ${[["Cup", r.p_champ], ["Win Cup", r.p_cup_win],
        ["Auto Bid", r.p_cut], ["KCWO Bid", r.p_perf]]
        .map(([k, v]) => `${k} <b>${fmtPctExact(v)}</b>`).join(" · ")}
-       <span class="dim" ${tipAttrs(`Rounded above 10% because the model cannot resolve a tenth of a percent here: this runs ${DRAWS.toLocaleString()} seasons per move and carries about half a point of noise between runs.`)}>why these differ from the tiles</span></p>`;
+       <span class="dim" ${tipAttrs(`Rounded above 10% because the model can't resolve a tenth of a percent: ${DRAWS.toLocaleString()} seasons per move carry about half a point of noise run to run.`)}>why these differ from the tiles</span></p>`;
   wireSparkTips($("#wi-results"), m);
 }
 
@@ -306,9 +295,8 @@ async function renderWhatIf() {
   if (!d || !prep) {
     $("#stakes-line").innerHTML = `<b class="al">Not published yet.</b>`;
     $("#meta-line").textContent = "no bundle available";
-    el.innerHTML = `<p class="pv-intro">This what-if has not been generated yet. It rides
-      along with the 2027 projection on the daily refresh, and a bundle published before
-      it existed carries no field to drop into; check back after the next one.</p>`;
+    el.innerHTML = `<p class="pv-intro">This what-if hasn't been generated yet. It is
+      built with the 2027 projection on the daily refresh.</p>`;
     return;
   }
 
@@ -318,8 +306,8 @@ async function renderWhatIf() {
     const f = updatedAt(m);
     const mins = Math.max(0, Math.round((Date.now() - f.getTime()) / 60000));
     $("#meta-line").innerHTML = `field projected ${agoText(mins)} · ` +
-      `${DRAWS.toLocaleString()} seasons per move · top ${m.cut} qualify directly, ` +
-      `field of ${m.field_size}`;
+      `${DRAWS.toLocaleString()} seasons per move · top ${m.cut} of ${m.field_size} ` +
+      `qualify on points`;
   }
   $("#stakes-line").innerHTML = `<span class="exp-chip">Highly experimental</span> ` +
     `one invented ${m.division} player against ${m.roster_size} real ones`;

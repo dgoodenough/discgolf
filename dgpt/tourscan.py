@@ -64,17 +64,9 @@ def pull(years: list[int], client=None, pause: float = 0.3) -> list[dict]:
     for y in years:
         for mo in range(1, 13):
             last = calendar.monthrange(y, mo)[1]
-            offset = 0
-            while True:
-                data = client._get("event", start_date=f"{y}-{mo:02d}-01",
-                                   end_date=f"{y}-{mo:02d}-{last}", limit=200, offset=offset)
-                batch = data.get("events") or []
-                for e in batch:
-                    seen[str(e.get("tournament_id"))] = e
-                time.sleep(pause)
-                if len(batch) < 200:
-                    break
-                offset += 200
+            for e in client.events(start_date=f"{y}-{mo:02d}-01",
+                                   end_date=f"{y}-{mo:02d}-{last}", pause=pause):
+                seen[str(e.get("tournament_id"))] = e
             print(f"  {y}-{mo:02d}: {len(seen)} events so far")
     return list(seen.values())
 

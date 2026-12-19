@@ -31,6 +31,17 @@ from dataclasses import dataclass, field
 from . import config, live_api, ratings, schedule
 
 SIDE_CSV = config.DATA_DIR / f"side_events_{config.SEASON}.csv"
+
+
+def _paths() -> None:
+    from . import season
+    global SIDE_CSV
+    SIDE_CSV = config.DATA_DIR / (season.current().schedule.get("side_csv")
+                                  or f"side_events_{config.SEASON}.csv")
+
+
+_paths()
+config.on_season_change(_paths)
 FIELDS = ["key", *schedule.FIELDS]
 CLS = "odds_only"
 
@@ -83,10 +94,21 @@ def _by_name(spec: dict, listed: list[dict], client) -> dict | None:
     """
     want = spec["name"].lower()
     seen: dict[int, dict] = {}
+    dates = spec.get("dates")   # [start, end] where the season spec knows them
+
+    def near(e: dict) -> bool:
+        if not dates:
+            return True
+        import datetime as dt
+        try:
+            d = dt.date.fromisoformat(e["start_date"])
+        except (KeyError, ValueError):
+            return False
+        return abs((d - dt.date.fromisoformat(dates[0])).days) <= 4
 
     def scan(events: list[dict]) -> None:
         for e in events:
-            if want in (e.get("tournament_name") or "").lower():
+            if want in (e.get("tournament_name") or "").lower() and near(e):
                 seen.setdefault(int(e["tournament_id"]), e)
 
     scan(listed)
@@ -227,7 +249,8 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
 
     rpps = simulate.RATING_PTS_PER_STROKE[division]
     mu = cur - (rtg - rtg.mean()) / rpps * rem + tie
-    sd = simulate.ROUND_SD * np.sqrt(rem)
+    psd = simulate.player_sd(division, rtg)  # None unless SD_BY_RATING is on
+    sd = simulate.ROUND_SD * np.sqrt(rem) if psd is None else psd * np.sqrt(rem)
     n = len(pdga)
     wins = np.zeros(n, dtype=np.int64)
     place_sum = np.zeros(n)
@@ -315,7 +338,7 @@ class CupLive:
 
 
 def cup_stats(division: str, ranks: dict[int, int], n_sims: int = DEFAULT_SIMS,
-              seed: int | None = 2026) -> CupLive | None:
+              seed: int | None = 2026, tid: int | None = None) -> CupLive | None:
     """Live win odds for the Powerball Cup, starting strokes included.
 
     `ranks` is the final World Standings rank by PDGA number, which sets each
@@ -324,7 +347,12 @@ def cup_stats(division: str, ranks: dict[int, int], n_sims: int = DEFAULT_SIMS,
     """
     import numpy as np
 
-    tid = config.TID_CHAMPIONSHIP
+    if tid is None:   # the Cup by role, from the schedule on disk
+        from . import season
+        cup = season.schedule_roles().championship
+        tid = cup["tournament_id"] if cup else None
+    if tid is None:
+        return None
     state = live_api.live_field(tid, division)
     if not state:
         return None
