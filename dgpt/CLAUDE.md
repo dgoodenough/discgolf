@@ -67,6 +67,20 @@ never the points schedule, so standings, movers, the scorecard and
 gates ask `sideodds.any_live()` (points events or these). `sideodds.record`
 swallows its own failures, like `asis.run`.
 
+`tourcards.py` is the Tour Card dot beside each name: guaranteed / unknown /
+unlikely for next season's card, with a one-line reason. Deliberately not a
+model — a lookup of the DGPT's published routes
+(`data/tourcards_2027/rules.json`, with source URL and date) against frozen
+final-season facts. `python -m dgpt.tourcards build --bundle-dir DIR` (by hand,
+once the season is final) derives `facts_<div>.json` from the final bundles
+plus a few PDGA live-API calls (the previous Cup's field, majors outside the
+points schedule); the DGPT Europe standings are a hand-captured snapshot
+(`europe_standings_2026_<div>.csv`, from dgpt.com — that page needs a browser).
+"Guaranteed" only when a route is met by final data; Europe displacement is
+computed so it can only err towards "unknown". The export hook is one line,
+`tourcards.annotate(bundle, division)`, which never raises and leaves the
+fields out on failure. Next offseason: new rules file, rebuild the facts.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `points` (the 2026 rules), `calibrate` (refits the score model),

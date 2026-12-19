@@ -200,8 +200,20 @@ function liveTidSet(d) {
 }
 
 const hasWin = (p) => p.banked.some((b) => b.place === 1);
-function nameCell(p) {
-  return playerLink(p) + (hasWin(p) ? ` <span class="medal" ${tipAttrs("Won a points event this year — event winners who miss the cut get a special Championship invite as a bottom seed")}>🥇</span>` : "");
+
+/* The Tour Card dot (dgpt/tourcards.py): green guaranteed, yellow unknown,
+   red unlikely. The status is spelled out in the tip, so colour is never the
+   only signal. Nothing at all for a bundle without the field. */
+const CARD_DOT = { guaranteed: ["pos", "Tour Card guaranteed"], unknown: ["pend", "Tour Card unknown"], unlikely: ["neg", "Tour Card unlikely"] };
+function cardDot(p, meta) {
+  const dot = p.tour_card && CARD_DOT[p.tour_card.status];
+  if (!dot) return "";
+  const label = `${meta?.tour_card?.season ?? ""} ${dot[1]}`.trim();
+  return `<span class="card-dot ${dot[0]}" role="img" aria-label="${label}" ${tipAttrs(`${label}: ${p.tour_card.reason}`)}></span>`;
+}
+
+function nameCell(p, meta) {
+  return (meta ? cardDot(p, meta) : "") + playerLink(p) + (hasWin(p) ? ` <span class="medal" ${tipAttrs("Won a points event this year — event winners who miss the cut get a special Championship invite as a bottom seed")}>🥇</span>` : "");
 }
 
 /* Both row sparklines hover the same way — bucket under the pointer, label it,

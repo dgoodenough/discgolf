@@ -1,0 +1,2005 @@
+{
+"built": "2026-12-19",
+"season": 2026,
+"bundle_generated": "2026-12-18T16:43:27+00:00",
+"world_rank": {
+"3140": 280,
+"6520": 443,
+"7495": 519,
+"7992": 334,
+"8332": 38,
+"8399": 215,
+"9059": 637,
+"11534": 110,
+"13864": 70,
+"15410": 270,
+"15857": 155,
+"17295": 51,
+"17946": 487,
+"18330": 36,
+"18651": 636,
+"18824": 126,
+"22055": 316,
+"24341": 93,
+"24443": 596,
+"24712": 307,
+"25000": 262,
+"25541": 291,
+"27171": 28,
+"27276": 430,
+"27523": 49,
+"27984": 340,
+"28198": 403,
+"28560": 137,
+"28567": 533,
+"29812": 410,
+"31333": 611,
+"31509": 538,
+"31644": 31,
+"31818": 448,
+"32492": 532,
+"33705": 96,
+"33838": 134,
+"34344": 185,
+"34453": 558,
+"35070": 135,
+"35187": 154,
+"35449": 20,
+"35695": 595,
+"35798": 347,
+"35876": 95,
+"37009": 517,
+"37817": 14,
+"38008": 2,
+"38160": 651,
+"38464": 193,
+"38631": 173,
+"38737": 540,
+"39015": 140,
+"39469": 510,
+"39491": 42,
+"39562": 514,
+"40128": 521,
+"41150": 591,
+"41220": 496,
+"41760": 86,
+"41884": 142,
+"43210": 361,
+"43762": 29,
+"43834": 222,
+"44382": 8,
+"44458": 568,
+"44512": 27,
+"44782": 333,
+"44800": 216,
+"44919": 364,
+"44938": 481,
+"45319": 402,
+"45739": 211,
+"45971": 3,
+"46192": 260,
+"46234": 563,
+"46920": 289,
+"46967": 428,
+"47136": 168,
+"47472": 123,
+"47589": 530,
+"47662": 397,
+"48125": 139,
+"48346": 124,
+"48950": 97,
+"49225": 531,
+"49643": 421,
+"49865": 187,
+"49885": 147,
+"50024": 310,
+"50401": 82,
+"50670": 5,
+"50671": 11,
+"50685": 372,
+"50760": 588,
+"51685": 299,
+"51894": 356,
+"52488": 302,
+"52564": 474,
+"52785": 121,
+"53332": 511,
+"53538": 272,
+"53558": 269,
+"53565": 184,
+"53637": 479,
+"53839": 367,
+"54049": 23,
+"54106": 374,
+"54111": 459,
+"54302": 290,
+"54879": 579,
+"55820": 638,
+"56016": 282,
+"56037": 323,
+"56511": 111,
+"56555": 81,
+"56579": 156,
+"56886": 365,
+"57365": 4,
+"57366": 353,
+"57425": 278,
+"57544": 158,
+"58320": 357,
+"58367": 685,
+"58923": 17,
+"58926": 71,
+"59419": 84,
+"59613": 599,
+"59635": 35,
+"59661": 482,
+"59769": 296,
+"60259": 58,
+"60331": 571,
+"60332": 492,
+"60435": 507,
+"60436": 244,
+"60667": 614,
+"61218": 613,
+"61722": 165,
+"61977": 312,
+"62088": 518,
+"62467": 19,
+"63765": 73,
+"64554": 396,
+"64917": 116,
+"65266": 43,
+"65488": 217,
+"65504": 650,
+"65715": 513,
+"65766": 206,
+"66855": 392,
+"67172": 136,
+"68103": 204,
+"68237": 98,
+"68286": 85,
+"68357": 610,
+"68481": 455,
+"68815": 145,
+"68986": 138,
+"69287": 580,
+"69424": 68,
+"69509": 55,
+"71872": 572,
+"72131": 544,
+"72576": 203,
+"72844": 41,
+"72938": 416,
+"73855": 257,
+"74221": 186,
+"74465": 376,
+"74569": 495,
+"74823": 345,
+"75178": 336,
+"75412": 1,
+"75444": 90,
+"75590": 24,
+"76456": 66,
+"76505": 625,
+"76669": 30,
+"76789": 418,
+"76846": 144,
+"77274": 493,
+"77387": 394,
+"77589": 286,
+"77821": 314,
+"77939": 659,
+"78108": 633,
+"78268": 494,
+"78334": 687,
+"78697": 602,
+"78817": 7,
+"79004": 120,
+"79047": 10,
+"79748": 15,
+"79859": 164,
+"80054": 248,
+"80091": 627,
+"80331": 9,
+"80347": 452,
+"80454": 419,
+"80554": 266,
+"80858": 373,
+"80904": 324,
+"80907": 584,
+"80974": 166,
+"81376": 377,
+"81739": 13,
+"81781": 246,
+"82098": 107,
+"82297": 61,
+"82562": 151,
+"82877": 383,
+"83848": 454,
+"84923": 560,
+"85132": 34,
+"85850": 220,
+"86291": 522,
+"86443": 366,
+"86682": 422,
+"86957": 639,
+"87143": 92,
+"87267": 338,
+"87673": 141,
+"87790": 284,
+"87836": 431,
+"87964": 160,
+"88212": 16,
+"88278": 641,
+"88279": 306,
+"88370": 555,
+"89184": 328,
+"89334": 680,
+"89394": 40,
+"89460": 74,
+"89542": 409,
+"89959": 45,
+"90439": 77,
+"90461": 300,
+"90585": 446,
+"90740": 351,
+"91003": 434,
+"91134": 642,
+"91175": 153,
+"91249": 6,
+"91397": 48,
+"91543": 83,
+"91925": 37,
+"91946": 190,
+"92164": 380,
+"92426": 212,
+"92655": 645,
+"93197": 582,
+"93274": 386,
+"94844": 56,
+"94872": 148,
+"94883": 298,
+"95050": 438,
+"95645": 318,
+"96512": 54,
+"96832": 308,
+"97115": 210,
+"98091": 72,
+"98130": 118,
+"98161": 199,
+"98164": 512,
+"98558": 157,
+"98722": 25,
+"99092": 183,
+"99153": 197,
+"99246": 132,
+"99462": 303,
+"99648": 80,
+"99832": 400,
+"99835": 617,
+"100061": 432,
+"100497": 109,
+"100554": 682,
+"100708": 201,
+"100818": 87,
+"101197": 18,
+"101319": 658,
+"101574": 26,
+"101609": 256,
+"101781": 626,
+"101944": 226,
+"102051": 234,
+"102119": 12,
+"102180": 412,
+"102252": 408,
+"102591": 200,
+"103114": 177,
+"103148": 250,
+"103366": 655,
+"103676": 634,
+"103693": 240,
+"103705": 271,
+"103830": 460,
+"104299": 321,
+"104419": 663,
+"104894": 325,
+"106059": 105,
+"106216": 661,
+"106336": 679,
+"107056": 550,
+"107074": 326,
+"107079": 189,
+"107197": 33,
+"107518": 342,
+"107567": 59,
+"108119": 675,
+"108302": 264,
+"108560": 213,
+"108695": 104,
+"110035": 523,
+"110319": 665,
+"110462": 69,
+"110596": 194,
+"111104": 411,
+"111228": 322,
+"111336": 242,
+"111626": 129,
+"111887": 149,
+"112157": 673,
+"112414": 350,
+"113179": 163,
+"113749": 274,
+"114877": 566,
+"115165": 233,
+"115713": 359,
+"115742": 208,
+"116050": 485,
+"116137": 102,
+"116266": 254,
+"116692": 506,
+"116860": 407,
+"117119": 449,
+"117390": 360,
+"117593": 178,
+"117788": 604,
+"118010": 621,
+"118097": 170,
+"118179": 50,
+"118412": 176,
+"118426": 47,
+"118469": 539,
+"118552": 143,
+"118795": 606,
+"119504": 62,
+"119596": 231,
+"119626": 287,
+"119628": 99,
+"119794": 79,
+"120343": 444,
+"120743": 119,
+"120749": 279,
+"121715": 44,
+"121746": 447,
+"122140": 435,
+"122356": 21,
+"122655": 192,
+"123220": 354,
+"123253": 480,
+"123433": 229,
+"123741": 227,
+"124016": 202,
+"124269": 273,
+"124607": 130,
+"124993": 253,
+"125969": 179,
+"126080": 524,
+"126320": 458,
+"127048": 127,
+"127250": 554,
+"127458": 490,
+"127492": 133,
+"128050": 108,
+"128278": 309,
+"128704": 267,
+"128836": 329,
+"129061": 114,
+"129319": 686,
+"129332": 378,
+"129632": 245,
+"129933": 317,
+"129963": 39,
+"130300": 301,
+"130579": 417,
+"130709": 63,
+"130724": 76,
+"130941": 198,
+"131002": 75,
+"131056": 67,
+"131072": 581,
+"131330": 172,
+"131546": 46,
+"132195": 131,
+"132521": 32,
+"132972": 195,
+"133183": 677,
+"133499": 601,
+"134053": 472,
+"134643": 228,
+"135018": 465,
+"135125": 64,
+"135258": 159,
+"135272": 439,
+"135358": 258,
+"135467": 395,
+"136325": 57,
+"136449": 525,
+"137010": 218,
+"137292": 247,
+"137625": 398,
+"137733": 473,
+"137836": 171,
+"137902": 489,
+"137957": 399,
+"138089": 78,
+"138103": 106,
+"138269": 624,
+"138355": 363,
+"138655": 283,
+"138685": 285,
+"138760": 252,
+"138791": 499,
+"139058": 327,
+"139228": 53,
+"139649": 629,
+"140065": 358,
+"140561": 339,
+"141387": 632,
+"142224": 369,
+"143099": 497,
+"143853": 89,
+"143900": 616,
+"144592": 346,
+"144790": 631,
+"144929": 52,
+"145206": 60,
+"145623": 389,
+"145729": 241,
+"146420": 315,
+"146679": 214,
+"146804": 288,
+"146928": 564,
+"146950": 445,
+"147394": 598,
+"147951": 520,
+"148126": 570,
+"148260": 652,
+"148807": 450,
+"149546": 88,
+"150052": 344,
+"150600": 623,
+"150967": 488,
+"151146": 113,
+"152023": 505,
+"152206": 150,
+"152463": 671,
+"153211": 341,
+"153363": 22,
+"153445": 330,
+"153741": 683,
+"153763": 536,
+"154255": 424,
+"154511": 125,
+"154616": 653,
+"155087": 117,
+"155128": 385,
+"155709": 464,
+"156492": 615,
+"156874": 436,
+"157065": 349,
+"157441": 100,
+"157832": 547,
+"157945": 276,
+"158169": 263,
+"158610": 577,
+"158613": 587,
+"158615": 593,
+"158640": 65,
+"158812": 557,
+"159317": 101,
+"159691": 503,
+"161137": 647,
+"161625": 508,
+"162020": 391,
+"162085": 451,
+"162717": 251,
+"162722": 607,
+"163272": 529,
+"163350": 191,
+"163877": 236,
+"164884": 426,
+"165010": 94,
+"165105": 457,
+"165120": 393,
+"165128": 670,
+"165190": 188,
+"165222": 304,
+"165234": 534,
+"165236": 382,
+"165751": 225,
+"165807": 175,
+"165843": 277,
+"165881": 169,
+"166025": 535,
+"166089": 390,
+"167159": 249,
+"168049": 681,
+"168538": 583,
+"168660": 484,
+"168952": 690,
+"170193": 622,
+"170272": 689,
+"170839": 122,
+"171559": 501,
+"171880": 476,
+"174255": 162,
+"174343": 167,
+"174519": 182,
+"175222": 442,
+"175824": 498,
+"176145": 384,
+"176160": 502,
+"176270": 223,
+"176644": 543,
+"177134": 546,
+"177319": 666,
+"177347": 219,
+"177435": 509,
+"178069": 381,
+"178318": 332,
+"178485": 207,
+"178811": 549,
+"179094": 545,
+"179793": 470,
+"179847": 313,
+"180216": 205,
+"180447": 466,
+"180719": 375,
+"180865": 112,
+"181041": 427,
+"181675": 281,
+"182130": 174,
+"182651": 515,
+"182823": 676,
+"183213": 401,
+"183472": 352,
+"183802": 620,
+"184512": 462,
+"184699": 559,
+"184866": 429,
+"185738": 370,
+"186647": 437,
+"187215": 500,
+"187773": 387,
+"187860": 491,
+"187952": 404,
+"187956": 128,
+"188651": 275,
+"189000": 541,
+"189041": 678,
+"189384": 635,
+"189385": 644,
+"190064": 343,
+"190731": 115,
+"192715": 648,
+"193478": 209,
+"193996": 413,
+"194635": 597,
+"194840": 657,
+"194882": 574,
+"194937": 414,
+"195174": 562,
+"195493": 662,
+"195780": 643,
+"195983": 337,
+"196113": 477,
+"196220": 371,
+"196731": 221,
+"197091": 605,
+"197229": 483,
+"197577": 261,
+"198236": 196,
+"198295": 388,
+"199203": 103,
+"199449": 618,
+"200757": 576,
+"200956": 654,
+"201809": 453,
+"201845": 91,
+"202561": 504,
+"203005": 265,
+"203055": 537,
+"203331": 232,
+"203340": 152,
+"204855": 161,
+"205985": 235,
+"206380": 379,
+"208639": 630,
+"210677": 526,
+"210763": 319,
+"211071": 649,
+"211189": 600,
+"211404": 238,
+"211719": 640,
+"212280": 259,
+"212370": 552,
+"213243": 297,
+"213910": 669,
+"214285": 348,
+"214348": 586,
+"215150": 612,
+"215202": 668,
+"216148": 295,
+"216216": 528,
+"216359": 660,
+"216551": 468,
+"218255": 516,
+"218351": 592,
+"218376": 355,
+"218377": 467,
+"218452": 664,
+"218762": 569,
+"218832": 331,
+"218949": 405,
+"219458": 590,
+"219899": 573,
+"220532": 565,
+"221781": 548,
+"223025": 440,
+"223733": 684,
+"224293": 224,
+"225726": 667,
+"226506": 646,
+"226898": 578,
+"227040": 420,
+"228153": 180,
+"228600": 294,
+"228781": 672,
+"229763": 311,
+"232235": 423,
+"235369": 594,
+"235433": 619,
+"235458": 230,
+"235673": 441,
+"235882": 237,
+"238254": 556,
+"238482": 471,
+"239942": 181,
+"239943": 425,
+"240431": 268,
+"241419": 433,
+"241573": 335,
+"242013": 146,
+"242531": 585,
+"244370": 628,
+"245013": 551,
+"245305": 469,
+"245642": 293,
+"247794": 688,
+"248473": 609,
+"251455": 527,
+"253857": 292,
+"255044": 406,
+"255864": 456,
+"256251": 305,
+"258421": 542,
+"258444": 243,
+"258499": 255,
+"259323": 553,
+"261932": 368,
+"262097": 575,
+"263901": 463,
+"264796": 589,
+"266496": 461,
+"267928": 239,
+"268373": 656,
+"269600": 561,
+"270132": 674,
+"272448": 567,
+"275526": 475,
+"278808": 320,
+"278842": 415,
+"284527": 362,
+"284609": 603,
+"309736": 608,
+"319725": 486
+},
+"finishes": {
+"8332": [
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+5
+]
+],
+"18330": [
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+9
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+4
+]
+],
+"27171": [
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+1
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+4
+]
+],
+"27523": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+3
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+9
+]
+],
+"31644": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+9
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+3
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+7
+]
+],
+"35449": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+],
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+8
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+10
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+5
+]
+],
+"37817": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+3
+],
+[
+"major",
+"2026 PDGA European Open",
+5
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+1
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+]
+],
+"38008": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+1
+],
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+2
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+4
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+2
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+4
+],
+[
+"major",
+"2026 PDGA European Open",
+2
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+5
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+1
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+5
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+6
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+1
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+2
+]
+],
+"39491": [
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+10
+]
+],
+"43762": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+8
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+8
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+6
+]
+],
+"44382": [
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+3
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+5
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+7
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+5
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+8
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+7
+]
+],
+"44512": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+5
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+9
+]
+],
+"45971": [
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+5
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+4
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+2
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+1
+],
+[
+"major",
+"2026 PDGA European Open",
+5
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+2
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+2
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+2
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+6
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+6
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+9
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+4
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+1
+]
+],
+"50670": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+],
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+3
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+5
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+2
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+8
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+2
+],
+[
+"major",
+"2026 PDGA European Open",
+7
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+5
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+5
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+3
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+4
+]
+],
+"50671": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+2
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+7
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+3
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+7
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+9
+]
+],
+"54049": [
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+8
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+2
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+8
+]
+],
+"57365": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+7
+],
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+9
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+8
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+3
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+10
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+3
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+3
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+4
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+5
+]
+],
+"58923": [
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+10
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+5
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+7
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+5
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+2
+]
+],
+"59635": [
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+6
+]
+],
+"60259": [
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+5
+]
+],
+"62467": [
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+6
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+9
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+3
+]
+],
+"63765": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+]
+],
+"68237": [
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+10
+]
+],
+"69424": [
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+10
+]
+],
+"69509": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+],
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+6
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+9
+]
+],
+"72844": [
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+7
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+6
+]
+],
+"75412": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+2
+],
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+1
+],
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+1
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+2
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+1
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+4
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+2
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+1
+],
+[
+"major",
+"2026 PDGA European Open",
+1
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+5
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+1
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+2
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+2
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+8
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+1
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+2
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+7
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+2
+]
+],
+"75590": [
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+8
+]
+],
+"76456": [
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+3
+]
+],
+"76669": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+7
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+3
+]
+],
+"78817": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+5
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+5
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+5
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+3
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+4
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+2
+]
+],
+"79047": [
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+10
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+4
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+6
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+1
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+9
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+9
+]
+],
+"79748": [
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+1
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+2
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+9
+]
+],
+"80331": [
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+3
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+9
+],
+[
+"major",
+"2026 PDGA European Open",
+3
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+4
+]
+],
+"81739": [
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+6
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+8
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+5
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+9
+]
+],
+"82297": [
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+8
+]
+],
+"85132": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+4
+],
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+8
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+7
+],
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+3
+]
+],
+"88212": [
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+2
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+7
+],
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+1
+]
+],
+"89394": [
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+5
+]
+],
+"89460": [
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+8
+]
+],
+"89959": [
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+7
+]
+],
+"91249": [
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+1
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+6
+],
+[
+"major",
+"2026 PDGA European Open",
+9
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+10
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+6
+],
+[
+"playoff",
+"DGPT Playoffs - Green Mountain Championship presented by Discmania",
+6
+],
+[
+"major",
+"2026 United States Disc Golf Championship",
+4
+]
+],
+"91543": [
+[
+"major",
+"2026 United States Disc Golf Championship",
+8
+]
+],
+"96512": [
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+9
+]
+],
+"98722": [
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+4
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+8
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+3
+]
+],
+"101197": [
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+7
+],
+[
+"elite",
+"DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf",
+7
+],
+[
+"elite_plus",
+"DGPT+ / WGE - OTB Open by MVP Disc Sports",
+5
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+9
+],
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+3
+]
+],
+"101574": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+9
+],
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+2
+],
+[
+"major",
+"2026 PDGA Champions Cup Presented by Vessi",
+5
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+1
+],
+[
+"playoff",
+"DGPT Playoffs - MVP Open x OTB",
+3
+]
+],
+"102119": [
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+4
+],
+[
+"elite",
+"DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs",
+9
+],
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+6
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+10
+],
+[
+"elite_plus",
+"DGPT+ Ledgestone Open",
+1
+],
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+6
+]
+],
+"107197": [
+[
+"major",
+"2026 PDGA European Open",
+9
+]
+],
+"107567": [
+[
+"major",
+"2026 PDGA European Open",
+3
+]
+],
+"110462": [
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+8
+]
+],
+"118426": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+9
+],
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+6
+]
+],
+"122356": [
+[
+"elite",
+"DGPT - MVP Big Easy Open presented by Flight Factory",
+5
+],
+[
+"elite",
+"DGPT - Queen City Classic presented by Another Round",
+8
+]
+],
+"129061": [
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+7
+]
+],
+"129963": [
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+]
+],
+"130709": [
+[
+"elite",
+"DGPT - LWS Open at Idlewild",
+6
+]
+],
+"131002": [
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+6
+]
+],
+"131056": [
+[
+"major",
+"2026 PDGA European Open",
+8
+],
+[
+"elite",
+"DGPT - Swedish Open presented by Kastaplast",
+7
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+10
+]
+],
+"132521": [
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+5
+]
+],
+"135125": [
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+3
+]
+],
+"136325": [
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+10
+]
+],
+"139228": [
+[
+"elite",
+"DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast",
+5
+]
+],
+"144929": [
+[
+"elite_plus",
+"DGPT+ Northwest Championship Presented by Latitude 64°",
+9
+]
+],
+"153363": [
+[
+"elite_plus",
+"DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East",
+3
+],
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+10
+]
+],
+"158640": [
+[
+"major",
+"2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm",
+2
+]
+],
+"165010": [
+[
+"elite",
+"DGPT - Heinola Open presented by MVP",
+6
+]
+],
+"190731": [
+[
+"elite",
+"DGPT - Discmania Challenge presented by TruBank",
+6
+]
+],
+"201845": [
+[
+"elite",
+"DGPT - Ale Open presented by Discraft",
+9
+]
+]
+},
+"championship": {
+"2026": [
+27171,
+35449,
+37817,
+38008,
+44382,
+44512,
+45971,
+50670,
+50671,
+54049,
+57365,
+58923,
+62467,
+65266,
+72844,
+75412,
+75590,
+78817,
+79047,
+79748,
+80331,
+81739,
+88212,
+91249,
+98722,
+101197,
+101574,
+102119,
+121715,
+122356,
+135125,
+153363
+],
+"2025": [
+8332,
+18330,
+27523,
+31644,
+35449,
+37817,
+38008,
+39015,
+44382,
+44512,
+45971,
+50401,
+50670,
+50671,
+57365,
+62467,
+63765,
+72844,
+75412,
+75590,
+78817,
+79748,
+80331,
+81739,
+82297,
+85132,
+91249,
+101574,
+102119,
+110462,
+121715,
+132521,
+136325
+]
+}
+}

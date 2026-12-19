@@ -101,6 +101,12 @@ python3 -m http.server 8099 --directory docs
 ES modules will not load over `file://`, so a server is required — opening
 `index.html` directly will fail.
 
+`players[].tour_card` (`{status, reason}`) and `meta.tour_card` (`{season,
+source, as_of, counts, untracked}`) come from `dgpt/tourcards.py`. The forecast
+table draws them as the dot before a name (`cardDot` in `cells.js`, opted into
+by passing `meta` to `nameCell`); a bundle without them draws no dot and no
+guide line.
+
 Bundle fields come from `dgpt/export.py`; that file is the schema. Code
 defensively against older bundles where a field may be missing — the site is
 served from the last published bundle, which can predate a field by a refresh
