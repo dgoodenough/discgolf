@@ -92,7 +92,7 @@ def test_tiny_world_both_playoffs_banked_unchanged(tiny_world, fake_api):
     players = tiny_world.players
     for tid, field_ in ((96418, players[:24]), (96419, players[:12] + players[27:30])):
         sheet = [row(p, n, r, played=18, has_score=True, running_place=i, grand_total=200)
-                 for i, (p, n, r) in enumerate(reversed(field_), 1)]
+                 for i, (p, n, r) in enumerate(field_, 1)]
         fake_api.event(tid, event_payload("PO", 3, [("MPO", 3)], end_date="2000-01-01"))
         for rnd in (1, 2, 3):
             fake_api.round(tid, "MPO", rnd, round_payload(sheet))
