@@ -426,6 +426,8 @@ Everything below is currently filled with 2026's value, or not modelled.
 None of it should be guessed into the spec; leave `status: announced` until
 each is sourced.
 
+*Items 1–5 and 19 are answered in §5a below.*
+
 **Points**
 1. Class multipliers for 2027 — is a playoff still 250 for a win, DGPT+ 200,
    major 300? Base curves unchanged from 2025?
@@ -467,6 +469,95 @@ each is sourced.
 20. The 2027 tour-card list (for the participation cohort priors).
 21. When the live forecast should roll over (Jan 1, first Elite event, or
     when the PDGA lists the season), and what StatMando shows in between.
+
+
+### 5a. Owner answers, 2026-12-19
+
+Answers to items 1–5 and 19. Each one is a working assumption until the DGPT
+publishes the 2027 rules, so the spec should carry these as
+`status: assumed`, not `official`.
+
+| # | Answer | Spec consequence |
+|---|---|---|
+| 1 | Not published yet. **Assume 2026's multipliers** (playoff 250 for a win, DGPT+ 200, major 300) and the 2025 base curves. | Copy 2026's points block; mark it `assumed`. |
+| 2 | **Assume best 10 of the DGPT pool** (now 14 events), **both playoffs**, **best 2 majors** (MPO has four in 2027, FPO four). | Same pools as 2026; the majors pool grows to four events in both divisions. The banked-majors array must take four (audit crash item, `simulate.py:199`). |
+| 3 | The **USDGC is an MPO-only PDGA Major** (Oct 7–10, Rock Hill); the 2027 qualifying document is attached, summarised below. | Class `major` in MPO, absent from FPO. Its field needs an invitation model, not a rate-based attendance guess (below). |
+| 4 | **Keep the 20 / 10 / 5 JomezPro bonus bands** until told otherwise. **Don't rely on "JomezPro" in the PDGA name**: take which stops are JomezPro events from the DGPT's own schedule (<https://www.dgpt.com/schedule/>). | The Jomez flag becomes a per-event field in the season file, sourced from dgpt.com, not a regex over PDGA names (`schedule.py:24-33`). That page can't be reached from this session yet. |
+| 5 | **No FPO-points exemption expected.** Heinola's was a one-off for travel: most of the FPO field went from Finland to Utah for the USWDGC the next weekend. In 2027 the events around the USWDGC are in the US. | `no_fpo_points: []`. Keep the mechanism; it's cheap. |
+| 19 | **Throw Pink returns**: FPO, PDGA A-tier, same week and venue as the USDGC (Oct 7–10, Winthrop). A draft qualifying document is attached. | Stays an odds-only side event (`config.SIDE_EVENTS`), now with an invitation-based field (below). |
+
+#### USDGC 2027 field (from "2027 USDGC Qualifying Information", revised 10.28.26)
+
+The field is **invitational, not standings-gated**. A player is in by any one
+of these routes:
+
+1. **Every past USDGC champion.** In the current pro field that is Heimburg,
+   Barela, Buhr, Klein, McBeth, Dickerson, Conrad, Sexton and Koling; older
+   champions are on the list too.
+2. **The top 10 of the 2026 USDGC**, with ties (10 names): Heimburg, Wysocki,
+   Buhr, Robinson, Anttila, Ford, B. Williams, Sayer, McBeth, S. Schultz.
+3. **Champions of other events.** These are amateur, masters, junior, deaf
+   and college titles, plus the 2026 NADGT. Irrelevant to the pro standings;
+   ignore them.
+4. **Qualifying events**, the **top non-exempt finishers**, once per player
+   ("competitors who are already USDGC-eligible will be excluded from the
+   qualifying process", so spots pass down the results):
+   - **Majors, 4 spots each:** Champions Cup, Pro Worlds, European Open.
+   - **2 spots each** at DGPT, international and A-tier events. Those in our
+     2027 schedule: Supreme Flight, Big Easy, Queen City, Blue Ridge, Tulsa,
+     Austin, OTB, Cascade, European Disc Golf Festival, Eagles Crossing,
+     Ledgestone, Great Lakes, Idlewild, Greater Toronto, GMC and MVP Open,
+     plus EuroTour's RPM, Turku, European Championships and Pärnu.
+   - There are 11 more A-tiers we don't simulate: Myrtle Beach and Las Vegas
+     (both Nov 2026), La Mirada, Tallahassee, Mobile, Reidy Creek, 303, The
+     Majestic, Greater Raleigh, Keeper of the Chains and Maine State.
+5. **Monday qualifying, 5 spots** (Oct 4, at Winthrop).
+
+**Not qualifiers**, though they're in our schedule:
+- **DGPT stops:** Greater Atlanta Open, Morley Field Classic, Redwood Open,
+  the European Elite Series TBA, and Doubles.
+- **Women-only and after the USDGC:** the USWDGC, the playoffs and the Cup.
+
+**What it means for the model:**
+- **Most of the field is pre-set now.** Routes 1 and 2 are named players.
+  They are the bulk of the top of the field, and every 2027 sim gets them
+  for free.
+- **Route 4 is a sequential, per-sim draw.** After each qualifying event in a
+  simulated season, the top N finishers not already exempt or qualified earn
+  a spot. That fits the existing per-event draw loop: it is the same shape as
+  2026's GMC-performance path into the MVP Open, run over a list of events.
+- **Unsimulated A-tiers, Monday qualifying and the non-pro champions** go in
+  as a fixed count of "unknown" entrants. They fill the field but take no
+  spots from modelled players, apart from an A-tier winner who is also a
+  modelled player. Ignore that case at first.
+- **Attendance:** a qualified player is assumed to play, as with the 2026
+  playoff fields. The USDGC's 300-point major weight then lands only on the
+  invited field, which is the point: the rate-based attendance model gets
+  this event wrong in both directions (MODEL_IDEAS backlog).
+- Spot counts per event and the qualifier list go in the season file. The
+  document says "events and dates subject to change", so expect revisions.
+
+#### Throw Pink 2027 field (from the *DRAFT* qualifying document, revised 10.28.26)
+
+The same structure as the USDGC, for FPO, at half the spots:
+- Past Throw Pink champions: Gannon, Allen, Handley, Lätt.
+- The 2026 top 3: Handley, Scoggins, Salonen.
+- A set of champion invites that **do not pass down** if the winner already
+  qualified. Unlike the USDGC, this includes the **2027 U.S. Women's
+  Champion (FPO)**, a pro route that must be modelled: the USWDGC winner in
+  each sim.
+- **2 spots** each at the three majors, **1 spot** at each event on the same
+  DGPT / international / A-tier list.
+- **2** Monday qualifiers.
+
+It is an A-tier side event awarding no points, so it only moves the
+odds-only Throw Pink tab, not the standings.
+
+Sources: the two qualifying documents the owner supplied (USDGC "revised
+10.28.26"; Throw Pink "*DRAFT*", same date). They are published Google Docs
+that update in place, so check them again before the spec is filled in.
+
+**Still open:** items 6–18, 20 and 21.
 
 ---
 
