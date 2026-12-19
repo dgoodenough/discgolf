@@ -37,6 +37,10 @@ import argparse
 import csv
 import datetime as dt
 import json
+import csv
+import html
+import io
+import re
 from pathlib import Path
 from typing import Iterable
 
@@ -63,6 +67,83 @@ def _norm(name: str) -> str:
 
 
 # ---------------------------------------------------------------- inputs
+
+OFFICIAL_FIELDS = ("name", "slug", "date", "event", "method", "place", "rating")
+
+
+def official_path(division: str, directory: Path = DIR) -> Path:
+    return directory / f"official_{division.lower()}.csv"
+
+
+def load_official(division: str, directory: Path = DIR) -> dict[str, dict]:
+    """StatMando's live list of players already qualified for the card,
+    keyed by normalised name. {} when no list has been cached yet."""
+    path = official_path(division, directory)
+    if not path.exists():
+        return {}
+    with path.open(newline="", encoding="utf-8") as f:
+        return {_norm(r["name"]): r for r in csv.DictReader(f) if r.get("name")}
+
+
+def parse_official(page: str) -> list[dict]:
+    """The qualified-players table on a StatMando qual-dgpt-tourcard page:
+    one row per player, under the route StatMando credits them with."""
+    rows = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", page, flags=re.S):
+        tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, flags=re.S)
+        if len(tds) < 4:
+            continue
+        slug = re.search(r'href="[^"]*?/players?/([^"/?#]+)', tds[0])
+        cells = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", t))).strip() for t in tds]
+        cells += [""] * (6 - len(cells))
+        if not cells[0]:
+            continue
+        rows.append({"name": cells[0], "slug": slug.group(1) if slug else "",
+                     "date": cells[1], "event": cells[2], "method": cells[3],
+                     "place": cells[4], "rating": cells[5]})
+    return rows
+
+
+MIN_OFFICIAL_ROWS = 20   # a page shorter than this is a layout change, not news
+
+
+def refresh_official(rules: dict | None = None, directory: Path = DIR, fetch=None) -> str:
+    """Re-read both official lists into the tracked CSVs. Never raises: a
+    failed fetch or a page that no longer parses keeps the cached copy, so a
+    StatMando outage can't cost the forecast its dots, let alone a publish."""
+    rules = rules if rules is not None else load_rules()
+    urls = rules.get("statmando_lists") or {}
+    fetch = fetch or _fetch
+    out = []
+    for division, url in urls.items():
+        try:
+            rows = parse_official(fetch(url))
+            if len(rows) < MIN_OFFICIAL_ROWS:
+                out.append(f"{division} kept cache ({len(rows)} rows parsed)")
+                continue
+            path = official_path(division, directory)
+            old = path.read_text(encoding="utf-8") if path.exists() else None
+            buf = io.StringIO()
+            w = csv.DictWriter(buf, fieldnames=OFFICIAL_FIELDS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+            if buf.getvalue() != old:
+                path.write_text(buf.getvalue(), encoding="utf-8")
+                out.append(f"{division} {len(rows)} (updated)")
+            else:
+                out.append(f"{division} {len(rows)}")
+        except Exception as e:  # noqa: BLE001 — see docstring
+            out.append(f"{division} kept cache ({type(e).__name__})")
+    return "official tour-card lists: " + ", ".join(out or ["none configured"])
+
+
+def _fetch(url: str) -> str:
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (dgpt-forecast tour cards; github.com/dgoodenough/discgolf)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
 
 def load_rules(path: Path = RULES_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
@@ -128,7 +209,8 @@ def _performance_route(pdga: int, division: str, rules: dict, facts: dict) -> st
 
 def classify(players: Iterable[dict], division: str, *, rules: dict | None = None,
              facts: dict | None = None, europe: list[dict] | None = None,
-             prior_cards: set[str] | None = None) -> dict[int, dict]:
+             prior_cards: set[str] | None = None,
+             official: dict[str, dict] | None = None) -> dict[int, dict]:
     """{pdga: {"status", "reason"}} for every player with a PDGA number.
 
     `players` needs only "pdga" and "name". Everything else is the tracked
@@ -138,6 +220,7 @@ def classify(players: Iterable[dict], division: str, *, rules: dict | None = Non
     facts = facts if facts is not None else load_facts(division)
     europe = europe if europe is not None else load_europe(division)
     prior_cards = prior_cards if prior_cards is not None else load_prior_cards(division)
+    official = official if official is not None else load_official(division)
     routes, judge = rules["routes"], rules["judgement"]
 
     # Europe standings, with displacement: anyone already qualified another
@@ -170,6 +253,15 @@ def classify(players: Iterable[dict], division: str, *, rules: dict | None = Non
         if not pdga:
             continue
         pdga = int(pdga)
+        # StatMando's list is the DGPT's own record of who has qualified, so it
+        # outranks everything derived below (and catches the routes we can't
+        # see: Q-Series, amateur majors, exemptions as they're awarded).
+        row = official.get(_norm(p.get("name", "")))
+        if row:
+            how = row["method"] + ("" if row["event"].startswith("- No Event") or not row["event"]
+                                   else f" ({row['event']})")
+            out[pdga] = {"status": GUARANTEED, "reason": f"On the official qualified list: {how}"}
+            continue
         reason = _performance_route(pdga, division, rules, facts)
         if reason:
             out[pdga] = {"status": GUARANTEED, "reason": reason}
@@ -200,6 +292,8 @@ def classify(players: Iterable[dict], division: str, *, rules: dict | None = Non
             out[pdga] = {"status": UNKNOWN, "reason": "No 2026 DGPT results on file"}
         else:
             out[pdga] = {"status": UNLIKELY, "reason":
+                         "Not on the official qualified list, and outside every route we can check"
+                         if official else
                          "Outside every route we can check (Q-Series and exemptions are not tracked)"}
     return out
 

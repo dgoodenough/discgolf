@@ -165,3 +165,50 @@ def test_tracked_facts_classify_the_real_field():
         assert len(top) == n
         res = tourcards.classify([{"pdga": p, "name": ""} for p in top], div)
         assert all(v["status"] == GUARANTEED for v in res.values())
+
+
+# ------------------------------------------------- the official StatMando lists
+
+_PAGE = """<table><tr><th>Player</th><th>Date</th></tr>
+<tr class="font-small"><td><a href="/players/ann-arbor/profile">Ann Arbor</a></td><td>2026-08-30</td>
+<td>2026 PDGA Pro Worlds</td><td>PDGA Major - Top 10</td><td>3</td><td>1050</td></tr>
+<tr><td><a href="/players/bo-bell">Bö Bell</a></td><td></td><td>- No Event Name -</td>
+<td>2026 DGPT World Standings: 70th</td><td></td><td></td></tr>
+</table>"""
+
+
+def test_parse_official_reads_each_row():
+    rows = tourcards.parse_official(_PAGE)
+    assert [r["name"] for r in rows] == ["Ann Arbor", "Bö Bell"]
+    assert rows[0]["slug"] == "ann-arbor" and rows[0]["method"] == "PDGA Major - Top 10"
+    assert rows[1]["event"] == "- No Event Name -"
+
+
+def test_official_list_outranks_every_derived_route():
+    official = {tourcards._norm(r["name"]): r for r in tourcards.parse_official(_PAGE)}
+    players = [{"pdga": 1, "name": "Ann Arbor"}, {"pdga": 2, "name": "Bo Bell"},
+               {"pdga": 3, "name": "Cy Nobody"}]
+    rules = tourcards.load_rules()
+    out = tourcards.classify(players, "MPO", rules=rules, facts={"world_rank": {3: 400}},
+                             europe=[], prior_cards=set(), official=official)
+    assert out[1] == {"status": "guaranteed",
+                      "reason": "On the official qualified list: PDGA Major - Top 10 (2026 PDGA Pro Worlds)"}
+    # accent-folded name match, and no "(- No Event Name -)" in the reason
+    assert out[2]["status"] == "guaranteed"
+    assert out[2]["reason"] == "On the official qualified list: 2026 DGPT World Standings: 70th"
+    assert out[3]["status"] == "unlikely" and "official" in out[3]["reason"]
+
+
+def test_refresh_official_never_raises_and_keeps_the_cache(tmp_path):
+    rules = {"statmando_lists": {"MPO": "u"}}
+    good = _PAGE.replace("</table>", "".join(
+        f'<tr><td><a href="/players/p{i}">P {i}</a></td><td></td><td>E</td><td>M</td><td>1</td><td>1</td></tr>'
+        for i in range(30)) + "</table>")
+    assert "updated" in tourcards.refresh_official(rules, tmp_path, fetch=lambda u: good)
+    cached = tourcards.official_path("MPO", tmp_path).read_text(encoding="utf-8")
+
+    def boom(u):
+        raise OSError("down")
+    assert "kept cache" in tourcards.refresh_official(rules, tmp_path, fetch=boom)
+    assert "kept cache" in tourcards.refresh_official(rules, tmp_path, fetch=lambda u: "<html></html>")
+    assert tourcards.official_path("MPO", tmp_path).read_text(encoding="utf-8") == cached

@@ -135,7 +135,12 @@ once the season is final) derives `facts_<div>.json` from the final bundles
 plus a few PDGA live-API calls (the previous Cup's field, majors outside the
 points schedule); the DGPT Europe standings are a hand-captured snapshot
 (`europe_standings_2026_<div>.csv`, from dgpt.com — that page needs a browser).
-"Guaranteed" only when a route is met by final data; Europe displacement is
+**StatMando's official qualified lists come first**
+(`official_<div>.csv`, refreshed by `tourcards.refresh_official()` at the start
+of every refresh, never fatal — a failed fetch or a page that no longer parses
+keeps the cached copy): a player on them is guaranteed, with StatMando's
+route as the reason, which also covers Q-Series, amateur majors and
+exemptions as they are awarded. Otherwise "guaranteed" only when a route is met by final data; Europe displacement is
 computed so it can only err towards "unknown". The export hook is one line,
 `tourcards.annotate(bundle, division)`, which never raises and leaves the
 fields out on failure. Next offseason: new rules file, rebuild the facts.
@@ -212,7 +217,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 504 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 507 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

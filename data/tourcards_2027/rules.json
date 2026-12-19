@@ -7,8 +7,8 @@
   "europe_source": "https://www.dgpt.com/full-standings/?league=dgpt-europe&division=MPO",
   "europe_checked": "2026-12-19",
   "statmando_lists": {
-    "MPO": "https://statmando.com/stats/qual-dgpt-tourcard-2026-mpo",
-    "FPO": "https://statmando.com/stats/qual-dgpt-tourcard-2026-fpo"
+    "MPO": "https://www.statmando.com/stats/qual-dgpt-tourcard-2027-mpo",
+    "FPO": "https://www.statmando.com/stats/qual-dgpt-tourcard-2027-fpo"
   },
   "routes": {
     "world_standings": {
@@ -73,5 +73,6 @@
       ],
       "FPO": []
     }
-  }
+  },
+  "statmando_lists_note": "The live qualified-player lists the DGPT page links. Cached in official_{mpo,fpo}.csv by refresh_official (every refresh, never fatal); a player on them is guaranteed."
 }

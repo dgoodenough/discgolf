@@ -138,6 +138,11 @@ def main() -> None:
         print(f"  live now: {', '.join(r['name'][:40] for r in live)}")
 
     # Before anything is recorded: a division failing these skips its snapshot.
+    # The official tour-card lists (StatMando), before export reads them for
+    # the dots. Never fatal: a failed fetch keeps the cached copy.
+    from . import tourcards
+    print("  " + tourcards.refresh_official())
+
     ingest = ingest_checks()
     banked_violations: list[str] = []
     for division in ("MPO", "FPO"):
