@@ -162,8 +162,8 @@ def main() -> None:
               "cross-check, the rest vs StatMando) — engine drift or their site mid-update")
         sys.exit(1)
     if skipped:
-        print(f"\nvalidation passed with skips: {', '.join(skipped)} unavailable on StatMando "
-              "(table not published) — checked divisions match exactly")
+        print(f"\nvalidation passed with skips: {', '.join(skipped)} not cross-checked "
+              "(reason above) — any checked division matches exactly")
     else:
         print("\nvalidation passed: our standings match StatMando exactly")
 
