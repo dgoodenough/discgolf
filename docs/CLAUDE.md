@@ -12,11 +12,12 @@ loads it with its own `<script type="module">`.
 ## Modules
 
 `app.js` is the entry point and owns the shell — page header, freshness flag,
-tab wiring. Everything else lives in `js/`:
+season dropdown, tab wiring. Everything else lives in `js/`:
 
 | module | owns |
 |---|---|
-| `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), and the URL hash (`readHash`, `writeHash`) |
+| `seasons.js` | the season manifest: which year is live (`LIVE`) and which finished seasons are archived (`ARCHIVE`); imports nothing |
+| `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), the season store (`setSeason`, `src`), `playoffNames`, and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
 | `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in |
@@ -40,6 +41,10 @@ each layer only reaches downward:
 core <- tooltip <- cells <- sim <- movers <- {forecast, possible, race, projection} <- app
                                                                    ^-- whatif <-'
 ```
+
+`seasons` imports nothing and is imported only by `app`, which hands
+`core.setSeason` the entry for the season on screen — so `core` still imports
+nothing.
 
 `tourplan` imports only `core`, `tooltip` and `tourplan-search`, and is
 imported only by `app`; it reads its own bundle (`dgpt/tourplan.py` writes it,
@@ -77,16 +82,20 @@ graph). It is a fallback, never a source of truth: **code is network-first**
 (online it is a pass-through, so it can never pin a reader to a stale release
 or a mix of two), and **data is fetched exactly as asked, cache-buster and
 all**, with the last good copy of each `data/*.json` kept for when the network
-fails. Its header comment is the rationale; bump its `VERSION` when the
+fails. The one cache-first path is `archive/**`, a finished season's frozen
+files, in a cache of its own (see "Archived seasons"). Its header comment is the rationale; bump its `VERSION` when the
 caching rules change, and retire it by shipping a self-unregistering `sw.js`,
 never by deleting the file.
 
-**App state lives in the URL hash** — division, view, the table's sort and the
-open row: `#fpo/race`, `#mpo?sort=p_cut.asc`, and the original player
-permalink `#mpo-75412` unchanged. `core.js` documents the grammar. Tab and
-division changes push a history entry (Back undoes them); sorting and opening
-a row replace it. Anything that changes one of those four must call
-`writeHash()`.
+**App state lives in the URL hash** — season, division, view, the table's
+sort and the open row: `#fpo/race`, `#mpo?sort=p_cut.asc`, the original
+player permalink `#mpo-75412` unchanged, and an archived season as a leading
+year: `#2026`, `#2026/fpo/race`, `#2026/mpo-75412`. No year means live, so
+every pre-archive link still opens the live forecast; a year that is not
+archived (the live one included) is rewritten to live, and a view the season
+lacks to the table. `core.js` documents the grammar. Tab, division and season
+changes push a history entry (Back undoes them); sorting and opening a row
+replace it. Anything that changes one of those must call `writeHash()`.
 
 ## Conventions that are load-bearing
 
@@ -177,6 +186,56 @@ source, as_of, counts, untracked}`) come from `dgpt/tourcards.py`. The forecast
 table draws them as the dot before a name (`cardDot` in `cells.js`, opted into
 by passing `meta` to `nameCell`); a bundle without them draws no dot and no
 guide line.
+
+## Archived seasons
+
+The **Season** dropdown (`app.js` `buildSeasonSel`) switches the whole site
+between the live season and the finished ones `js/seasons.js` lists. An
+archive is **tracked on main**, under `docs/archive/<year>/` — unlike
+`docs/data/` it is source: written once, never regenerated — so
+`publish-site.sh`'s `add --all docs` carries it onto every `site` publish
+with no step of its own (and the script refuses to publish if a listed
+season's bundles are missing; `PUBLISH_DRY_RUN=1` lists the tree it would
+push and stops).
+
+```
+docs/archive/2026/
+  data/mpo.json fpo.json        the final published whole bundles, byte for byte
+  data/movers.json liveodds.json
+  data/scorecard.json swings.json  generated from the repo's 2026 history
+  how-it-works.html             the rules page as it stood, links pointed ../../
+```
+
+Whole bundles only (`split: false`): the loader reads `<div>.json` straight,
+which already carries the detail, so no core/detail pair is stored. They
+compress to ~65KB in git, once. An archived season shows only the views its
+entry lists (Forecast, What's left, Event odds, Scorecard); the projections,
+What if and the planners are about seasons to come and stay on the live site.
+Its header reads "Final" and "archived <date>" with no freshness flag, and a
+banner links back to live.
+
+`core.js` keeps a separate in-memory store per season (`setSeason` swaps
+`state.data`, `stale`, `movers`, `race`), and every bundle read goes through
+`src(path)`: `data/x.json?t=…` live, `archive/<year>/data/x.json?v=<rev>`
+archived. `scorecard.js` and `swings.js` key their caches by `storeKey()`. The
+service worker keeps `archive/**` **cache-first** in its own cache, keyed by
+the whole URL: those files never change, and `rev` in the manifest is the
+escape hatch if one is ever corrected.
+
+**Archiving a season** (next: 2027, after its Cup): copy the final published
+`mpo.json`, `fpo.json`, `movers.json`, `liveodds.json`, `scorecard.json` and
+`swings.json` from `origin/site` into `docs/archive/<year>/data/`, freeze
+`how-it-works.html` into `docs/archive/<year>/` (prefix its relative links with
+`../../`), add an `ARCHIVE` entry and bump `LIVE` in `js/seasons.js`.
+
+**Season-specific copy reads the bundle.** The header's year is
+`meta.season`; the playoff columns and copy take their names from
+`playoffNames(meta)` (`core.js`): `meta.playoffs` (`[{ role: "playoff1" |
+"playoff2", tid, short, name, cut, field_set }]`) when the bundle has it, else
+2026's GMC / MVP Open. Per-player playoff numbers read the flat 2026 fields
+(`p_gmc`, `p_mvp_cut`, `reg_gmc`, …) first, then `players[].playoffs[role]`
+(`{ p_field, p_cut, reg }`); a bundle with neither `gmc_tid` nor
+`meta.playoffs` drops the playoff columns.
 
 Bundle fields come from `dgpt/export.py`; that file is the schema. Code
 defensively against older bundles where a field may be missing — the site is

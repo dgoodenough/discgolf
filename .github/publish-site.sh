@@ -46,6 +46,12 @@ export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 
 branch="${1:-site}"
 
+# PUBLISH_DRY_RUN=1 builds the exact tree that would be published, lists what
+# is in it, and stops before the commit and the push — the way to check
+# locally that a change (an archived season, a new page) lands on `site`
+# without touching origin.
+dry_run="${PUBLISH_DRY_RUN:-}"
+
 # Refuse to publish a site with no data. main does not track docs/data any
 # more, so a fresh checkout has the static pages and nothing else — and this
 # script force-pushes, so publishing that tree would replace the live bundle
@@ -59,6 +65,21 @@ for required in docs/data/mpo.json docs/data/fpo.json; do
     echo "bundle across (see .github/workflows/publish-docs.yml)." >&2
     exit 1
   fi
+done
+
+# Archived seasons (docs/js/seasons.js) are tracked on main under
+# docs/archive/<year>/ — unlike docs/data, they are source, frozen once — so
+# `add --all` below carries them across like any page. Check each season the
+# manifest lists is actually here: publishing without one would leave the
+# dropdown offering a year whose bundles 404.
+for base in $(grep -o 'base: "archive/[^"]*"' docs/js/seasons.js | sed 's/base: "\(.*\)"/\1/'); do
+  for required in "docs/${base}data/mpo.json" "docs/${base}data/fpo.json"; do
+    if [ ! -s "$required" ]; then
+      echo "refusing to publish: $required is missing or empty, but docs/js/seasons.js" >&2
+      echo "lists that season as archived." >&2
+      exit 1
+    fi
+  done
 done
 
 index="$(mktemp -u "${TMPDIR:-/tmp}/publish-index.XXXXXX")"
@@ -76,6 +97,12 @@ GIT_INDEX_FILE="$index" git rm --cached -q --ignore-unmatch \
   'docs/CLAUDE.md' ':(glob)docs/**/CLAUDE.md'
 
 tree="$(GIT_INDEX_FILE="$index" git write-tree)"
+
+if [ -n "$dry_run" ]; then
+  echo "dry run: would publish tree $tree to $branch; nothing committed or pushed"
+  git ls-tree -r -l "$tree" | awk '{ printf "%10s  %s\n", $4, $5 }'
+  exit 0
+fi
 commit="$(git commit-tree "$tree" -m "Publish site ($(date -u +'%F %H:%MZ'))")"
 
 for backoff in 0 2 4 8 16; do

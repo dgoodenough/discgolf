@@ -684,3 +684,61 @@ scroll on Forecast, Scorecard or Event odds, reliability and Brier readouts by
 hover and by tap, market and division switching, the swings panel in both
 views, the movers driver tags and their tips, and the live default with its
 three overrides (click, permalink, `?view=`).
+
+
+## What shipped, 2026-12-19 — the season dropdown and the 2026 archive
+
+The owner's call: switch the live forecast to 2027 now, lose nothing from
+2026, and put past seasons behind "a historical tab that drops down and has
+years on it".
+
+- **A Season dropdown** leads the header controls: `2027 · live` (default) and
+  `2026 · final`. A native `<select>` rather than another segmented control —
+  it is the one control that grows every year, and the platform picker is the
+  right one on a phone. It switches the whole site, not one tab.
+- **2026 opens as it ended.** Forecast shows the final standings and the odds
+  as they closed; What's left says the season is over and where to look
+  instead; Event odds keeps every recorded race chart and the hole-swing
+  board; Scorecard grades 2026. The header says "2026 DGPT Season · Final",
+  "Who made the 2026 Powerball Cup?" and "archived Dec 18, 2026" in place of
+  the freshness flag, and a banner links back to live. The tabs about seasons
+  to come (2027, What if, EuroTour, the planners) are hidden rather than shown
+  empty, and a link into one lands on the table.
+- **Rules by season.** The live how-it-works now describes 2027: the
+  announced changes stated as fact (USDGC joins MPO points; Ivy Hill and
+  Kansas City are the playoffs; GMC and The Classic at Maple Hill are DGPT+),
+  2026's rules marked **assumed** everywhere the DGPT hasn't spoken, and the
+  2026 wave table, purse and Heinola/USDGC exceptions gone. 2026's page is
+  frozen beside its bundles and the archive links to it.
+- **Labels follow the bundle.** "GMC", "MVP", "MVP Bid" were 2026's playoff
+  names baked into column headers, the column guide, the as-is tags and the
+  What's left copy. They now come from `meta.playoffs` when the bundle carries
+  it, so a 2027 bundle reads "Ivy Hill", "KC", "KC Bid" (or whatever `short`
+  it ships) with no site change; the archive keeps 2026's words.
+- **Links.** No year in the hash means live, so every link shared before the
+  archive still opens the live forecast. `#2026`, `#2026/fpo/race`,
+  `#2026/mpo-75412` address the archive. Back and Forward walk season changes
+  like tab changes.
+- **Offline.** The service worker keeps archive files cache-first (they never
+  change), keyed by a per-season `rev`, in a cache apart from the live data,
+  so a season once opened reopens with no signal and no season's file can
+  answer for another's.
+
+Open: the **2027** tab (next-season projection) still reads "2027" while
+2027 is live; it should be rekeyed to 2028 or hidden by the pipeline's
+rollover (SEASON_ROLLOVER §4.2 step 8). A reader who is offline at rollover,
+having never loaded a 2027 bundle, still gets the cached 2026 live copy under
+an "Offline — showing …" banner (the header's year is the bundle's, so it
+reads 2026 rather than mislabelling it).
+
+Verified in Playwright (89 checks) at 1280×900 and 390×844 with touch, dark
+and light: switching seasons both ways and through the banner link; deep
+links with and without a year, a live-year and an unknown year (both
+rewritten to live), a view the archive lacks (rewritten to the table); Back
+and Forward across season changes; offline reloads of live and of 2026's
+Forecast, Event odds and Scorecard; no page-level horizontal scroll; no
+console errors beyond the blocked analytics host and the stand-in bundle's
+missing `core.json`. A hand-made 2027-shaped bundle (`meta.playoffs`, no
+`gmc_*`/`mvp_*`, `players[].playoffs`) rendered the new labels and values
+with no errors.
+

@@ -5,7 +5,7 @@
    helper belongs here when a second view needs it — `monthDay` and
    `pendingWaves` sit here only because `playoffNote` does. */
 
-import { fmtPct, fmtStroke, ordinal } from "./core.js";
+import { fmtPct, fmtStroke, ordinal, playoffNames } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 
 /* Holes played at a live event, straight from the feed.
@@ -49,13 +49,14 @@ const monthDay = (iso) => {
 function pendingWaves(m, keys) {
   const now = Date.now();
   const out = [];
-  for (const [key, label] of [["gmc", "GMC"], ["mvp", "MVP"]]) {
+  const pn = playoffNames(m);
+  for (const [key, label] of [["gmc", pn.p1], ["mvp", pn.p2]]) {
     if (!keys.includes(key)) continue;
     for (const ph of ((m.reg_phases || {})[key] || [])) {
       if (Date.parse(ph.opens) <= now) continue;
       // A `perf` wave is won, not invited: the top finishers at the previous
       // playoff event take the last spots, so it reads as a result, not a rank.
-      if (ph.perf) out.push(`${label}'s wave won at GMC (${ph.perf} spots)`);
+      if (ph.perf) out.push(`${label}'s wave won at ${pn.p1Ref} (${ph.perf} spots)`);
       else if (ph.top) out.push(`${label} top ${ph.top} on ${monthDay(ph.opens)}`);
     }
   }
@@ -66,16 +67,17 @@ function pendingWaves(m, keys) {
    exists, the qualification gate for everyone the remaining waves haven't
    reached — and, at Worlds, the play-in for the players with no other way in. */
 function playoffNote(m) {
+  const pn = playoffNames(m);   // 2026: GMC and the MVP Open
   const evs = [
-    { key: "gmc", label: "GMC", n: m.gmc_signups || 0, done: !!m.gmc_field_set },
-    { key: "mvp", label: "the MVP Open", n: m.mvp_signups || 0, done: !!m.mvp_field_set },
+    { key: "gmc", label: pn.p1Ref, n: m.gmc_signups || 0, done: !!m.gmc_field_set },
+    { key: "mvp", label: pn.p2Ref, n: m.mvp_signups || 0, done: !!m.mvp_field_set },
   ];
   const playin = !m.playin_entrants ? "" :
     ` <b>Worlds:</b> ${m.playin_entrants} player${m.playin_entrants === 1 ? "" : "s"} here can
       only get in through the one-round play-in (${m.playin_spots} spots).`;
   const listed = evs.filter((e) => e.n);
   if (!listed.length) {
-    return `<b>Playoff assumption:</b> no GMC or MVP Open signup list is out yet, so both
+    return `<b>Playoff assumption:</b> no ${pn.p1Ref} or ${pn.p2Ref.replace(/^the /, "")} signup list is out yet, so both
       fields come from the qualification rules, assuming every qualifier attends.${playin}`;
   }
   const said = listed.map((e) => e.done

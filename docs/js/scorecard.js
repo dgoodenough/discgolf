@@ -13,20 +13,21 @@
    month is thirty forecasts but one outcome, and markets too thin to say
    much (one Cup winner a year). */
 
-import { $, bust, fmtDShort, fmtPct, state } from "./core.js";
+import { $, fmtDShort, fmtPct, src, state, storeKey } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 
-let card;            // undefined = not fetched, null = unavailable
+const cards = {};     // per season (storeKey): undefined = not fetched, null = unavailable
 const picked = {};   // market per division
 
 async function loadCard() {
-  if (card === undefined) {
+  const key = storeKey();
+  if (cards[key] === undefined) {
     try {
-      const r = await fetch(bust("data/scorecard.json"));
-      card = r.ok ? await r.json() : null;
-    } catch { card = null; }
+      const r = await fetch(src("data/scorecard.json"));
+      cards[key] = r.ok ? await r.json() : null;
+    } catch { cards[key] = null; }
   }
-  return card;
+  return cards[key];
 }
 
 const b4 = (x) => x.toFixed(4);
