@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the DGPT points system works</title>
+<meta name="description" content="Plain-language guide to the DGPT points system: how events award points, what counts, and the three ways into the Powerball Cup.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How the DGPT points system works">
+<meta property="og:description" content="How events award points, what counts toward the standings, and the three ways into the Powerball Cup.">
+<meta property="og:url" content="https://dgoodenough.github.io/discgolf/how-it-works.html">
+<meta property="og:image" content="https://dgoodenough.github.io/discgolf/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<!-- the reader's theme before first paint; see js/theme.js -->
+<script>
+try { var t = localStorage.getItem("theme");
+  if (t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches)
+    document.documentElement.classList.add("ledger-light"); } catch (e) {}
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+<script data-goatcounter="https://dgoodenough.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="ledger">
+<div class="page">
+  <h1>How the DGPT points system works</h1>
+  <div class="page-top">
+    <p class="hint"><a href="index.html">← back to the forecast</a></p>
+    <div class="seg" id="theme-seg" role="group" aria-label="Colour theme">
+      <button data-theme="dark">Dark</button>
+      <button data-theme="light">Light</button>
+    </div>
+  </div>
+  <p>The <b>Powerball Cup</b> is the Disc Golf Pro Tour (<b>DGPT</b>) season-ending
+  championship. Its field comes from the <b>Powerball DGPT World Standings</b>,
+  a season-long points race kept separately for <b>MPO</b> (Mixed Pro Open) and
+  <b>FPO</b> (Female Pro Open), on results and ratings from the <b>PDGA</b> (Professional
+  Disc Golf Association). Every name the forecast uses is listed in its
+  <a href="index.html">column guide</a>, just above the table.</p>
+  <p class="assumed-note"><b>This is the 2027 season.</b> The DGPT has published the
+  2027 calendar but not its points rules, so the forecast carries 2026's forward;
+  every rule below marked <b>assumed</b> is one of them. The 2026 season, and
+  the rules it was played under, are <a href="archive/2026/how-it-works.html?v=1">archived</a>.</p>
+
+  <div class="band">1 · Points by finishing place</div>
+  <p>Every finisher at a points event scores on a fixed curve: most for the win,
+  less for each place after, and never less than 1 (reached at 50th in FPO,
+  125th in MPO). Bigger events scale the curve up (2026's values, <b>assumed</b> for 2027):</p>
+  <table class="table-ledger">
+    <thead><tr><th>Event class</th><th class="num">Win awards</th><th>Scale</th></tr></thead>
+    <tbody>
+      <tr><td>DGPT (Elite Series)</td><td class="num">150</td><td>base curve</td></tr>
+      <tr><td>DGPT+</td><td class="num">200</td><td>base × 4⁄3</td></tr>
+      <tr><td>DGPT Playoffs</td><td class="num">250</td><td>base × 5⁄3</td></tr>
+      <tr><td>PDGA Major</td><td class="num">300</td><td>base × 2</td></tr>
+      <tr><td>Doubles Championship</td><td class="num">137.5</td><td>each partner gets the average of the two singles places the team's finish spans</td></tr>
+      <tr><td>JomezPro Series</td><td class="num">20</td><td>flat bonus: 20 for a win, 10 for top 5, 5 for top 10</td></tr>
+    </tbody>
+  </table>
+  <p><b>Ties</b> split the points: two players tied for 2nd each get the average
+  of 2nd and 3rd.</p>
+  <details class="expl" id="points-table">
+    <summary>Points for every finishing place, both divisions</summary>
+    <div class="expl-body">
+      <p class="expl-lede">The divisions match through 8th; after that FPO falls
+      faster to the 1-point floor. Rows with identical values are merged, and
+      places past the last row keep its value.</p>
+      <div class="pv-scroll">
+      <table class="table-ledger" id="points-by-place">
+        <thead>
+          <tr><th rowspan="2">Place</th><th colspan="4">MPO</th><th colspan="4">FPO</th></tr>
+          <tr><th class="num">DGPT</th><th class="num">DGPT+</th><th class="num">Playoffs</th><th class="num">Major</th><th class="num">DGPT</th><th class="num">DGPT+</th><th class="num">Playoffs</th><th class="num">Major</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1st</td><td class="num">150</td><td class="num">200</td><td class="num">250</td><td class="num">300</td><td class="num">150</td><td class="num">200</td><td class="num">250</td><td class="num">300</td></tr>
+          <tr><td>2nd</td><td class="num">125</td><td class="num">166.67</td><td class="num">208.33</td><td class="num">250</td><td class="num">125</td><td class="num">166.67</td><td class="num">208.33</td><td class="num">250</td></tr>
+          <tr><td>3rd</td><td class="num">115</td><td class="num">153.33</td><td class="num">191.67</td><td class="num">230</td><td class="num">115</td><td class="num">153.33</td><td class="num">191.67</td><td class="num">230</td></tr>
+          <tr><td>4th</td><td class="num">105</td><td class="num">140</td><td class="num">175</td><td class="num">210</td><td class="num">105</td><td class="num">140</td><td class="num">175</td><td class="num">210</td></tr>
+          <tr><td>5th</td><td class="num">97</td><td class="num">129.33</td><td class="num">161.67</td><td class="num">194</td><td class="num">97</td><td class="num">129.33</td><td class="num">161.67</td><td class="num">194</td></tr>
+          <tr><td>6th</td><td class="num">91</td><td class="num">121.33</td><td class="num">151.67</td><td class="num">182</td><td class="num">91</td><td class="num">121.33</td><td class="num">151.67</td><td class="num">182</td></tr>
+          <tr><td>7th</td><td class="num">86</td><td class="num">114.67</td><td class="num">143.33</td><td class="num">172</td><td class="num">86</td><td class="num">114.67</td><td class="num">143.33</td><td class="num">172</td></tr>
+          <tr><td>8th</td><td class="num">82</td><td class="num">109.33</td><td class="num">136.67</td><td class="num">164</td><td class="num">82</td><td class="num">109.33</td><td class="num">136.67</td><td class="num">164</td></tr>
+          <tr><td>9th</td><td class="num">79</td><td class="num">105.33</td><td class="num">131.67</td><td class="num">158</td><td class="num">78</td><td class="num">104</td><td class="num">130</td><td class="num">156</td></tr>
+          <tr><td>10th</td><td class="num">76</td><td class="num">101.33</td><td class="num">126.67</td><td class="num">152</td><td class="num">75</td><td class="num">100</td><td class="num">125</td><td class="num">150</td></tr>
+          <tr><td>11th</td><td class="num">73</td><td class="num">97.33</td><td class="num">121.67</td><td class="num">146</td><td class="num">72</td><td class="num">96</td><td class="num">120</td><td class="num">144</td></tr>
+          <tr><td>12th</td><td class="num">70</td><td class="num">93.33</td><td class="num">116.67</td><td class="num">140</td><td class="num">69</td><td class="num">92</td><td class="num">115</td><td class="num">138</td></tr>
+          <tr><td>13th</td><td class="num">67</td><td class="num">89.33</td><td class="num">111.67</td><td class="num">134</td><td class="num">66</td><td class="num">88</td><td class="num">110</td><td class="num">132</td></tr>
+          <tr><td>14th</td><td class="num">64</td><td class="num">85.33</td><td class="num">106.67</td><td class="num">128</td><td class="num">63</td><td class="num">84</td><td class="num">105</td><td class="num">126</td></tr>
+          <tr><td>15th</td><td class="num">62</td><td class="num">82.67</td><td class="num">103.33</td><td class="num">124</td><td class="num">60</td><td class="num">80</td><td class="num">100</td><td class="num">120</td></tr>
+          <tr><td>16th</td><td class="num">60</td><td class="num">80</td><td class="num">100</td><td class="num">120</td><td class="num">57</td><td class="num">76</td><td class="num">95</td><td class="num">114</td></tr>
+          <tr><td>17th</td><td class="num">58</td><td class="num">77.33</td><td class="num">96.67</td><td class="num">116</td><td class="num">54</td><td class="num">72</td><td class="num">90</td><td class="num">108</td></tr>
+          <tr><td>18th</td><td class="num">56</td><td class="num">74.67</td><td class="num">93.33</td><td class="num">112</td><td class="num">51</td><td class="num">68</td><td class="num">85</td><td class="num">102</td></tr>
+          <tr><td>19th</td><td class="num">54</td><td class="num">72</td><td class="num">90</td><td class="num">108</td><td class="num">48</td><td class="num">64</td><td class="num">80</td><td class="num">96</td></tr>
+          <tr><td>20th</td><td class="num">52</td><td class="num">69.33</td><td class="num">86.67</td><td class="num">104</td><td class="num">45</td><td class="num">60</td><td class="num">75</td><td class="num">90</td></tr>
+          <tr><td>21st</td><td class="num">50</td><td class="num">66.67</td><td class="num">83.33</td><td class="num">100</td><td class="num">43.5</td><td class="num">58</td><td class="num">72.5</td><td class="num">87</td></tr>
+          <tr><td>22nd</td><td class="num">48</td><td class="num">64</td><td class="num">80</td><td class="num">96</td><td class="num">42</td><td class="num">56</td><td class="num">70</td><td class="num">84</td></tr>
+          <tr><td>23rd</td><td class="num">46</td><td class="num">61.33</td><td class="num">76.67</td><td class="num">92</td><td class="num">40.5</td><td class="num">54</td><td class="num">67.5</td><td class="num">81</td></tr>
+          <tr><td>24th</td><td class="num">44</td><td class="num">58.67</td><td class="num">73.33</td><td class="num">88</td><td class="num">39</td><td class="num">52</td><td class="num">65</td><td class="num">78</td></tr>
+          <tr><td>25th</td><td class="num">42</td><td class="num">56</td><td class="num">70</td><td class="num">84</td><td class="num">37.5</td><td class="num">50</td><td class="num">62.5</td><td class="num">75</td></tr>
+          <tr><td>26th</td><td class="num">40</td><td class="num">53.33</td><td class="num">66.67</td><td class="num">80</td><td class="num">36</td><td class="num">48</td><td class="num">60</td><td class="num">72</td></tr>
+          <tr><td>27th</td><td class="num">39</td><td class="num">52</td><td class="num">65</td><td class="num">78</td><td class="num">34.5</td><td class="num">46</td><td class="num">57.5</td><td class="num">69</td></tr>
+          <tr><td>28th</td><td class="num">38</td><td class="num">50.67</td><td class="num">63.33</td><td class="num">76</td><td class="num">33</td><td class="num">44</td><td class="num">55</td><td class="num">66</td></tr>
+          <tr><td>29th</td><td class="num">37</td><td class="num">49.33</td><td class="num">61.67</td><td class="num">74</td><td class="num">31.5</td><td class="num">42</td><td class="num">52.5</td><td class="num">63</td></tr>
+          <tr><td>30th</td><td class="num">36</td><td class="num">48</td><td class="num">60</td><td class="num">72</td><td class="num">30</td><td class="num">40</td><td class="num">50</td><td class="num">60</td></tr>
+          <tr><td>31st</td><td class="num">35</td><td class="num">46.67</td><td class="num">58.33</td><td class="num">70</td><td class="num">28.5</td><td class="num">38</td><td class="num">47.5</td><td class="num">57</td></tr>
+          <tr><td>32nd</td><td class="num">34</td><td class="num">45.33</td><td class="num">56.67</td><td class="num">68</td><td class="num">27</td><td class="num">36</td><td class="num">45</td><td class="num">54</td></tr>
+          <tr><td>33rd</td><td class="num">33</td><td class="num">44</td><td class="num">55</td><td class="num">66</td><td class="num">25.5</td><td class="num">34</td><td class="num">42.5</td><td class="num">51</td></tr>
+          <tr><td>34th</td><td class="num">32</td><td class="num">42.67</td><td class="num">53.33</td><td class="num">64</td><td class="num">24</td><td class="num">32</td><td class="num">40</td><td class="num">48</td></tr>
+          <tr><td>35th</td><td class="num">31</td><td class="num">41.33</td><td class="num">51.67</td><td class="num">62</td><td class="num">22.5</td><td class="num">30</td><td class="num">37.5</td><td class="num">45</td></tr>
+          <tr><td>36th</td><td class="num">30</td><td class="num">40</td><td class="num">50</td><td class="num">60</td><td class="num">21</td><td class="num">28</td><td class="num">35</td><td class="num">42</td></tr>
+          <tr><td>37th</td><td class="num">29</td><td class="num">38.67</td><td class="num">48.33</td><td class="num">58</td><td class="num">19.5</td><td class="num">26</td><td class="num">32.5</td><td class="num">39</td></tr>
+          <tr><td>38th</td><td class="num">28</td><td class="num">37.33</td><td class="num">46.67</td><td class="num">56</td><td class="num">18</td><td class="num">24</td><td class="num">30</td><td class="num">36</td></tr>
+          <tr><td>39th</td><td class="num">27</td><td class="num">36</td><td class="num">45</td><td class="num">54</td><td class="num">16.5</td><td class="num">22</td><td class="num">27.5</td><td class="num">33</td></tr>
+          <tr><td>40th</td><td class="num">26</td><td class="num">34.67</td><td class="num">43.33</td><td class="num">52</td><td class="num">15</td><td class="num">20</td><td class="num">25</td><td class="num">30</td></tr>
+          <tr><td>41st</td><td class="num">25</td><td class="num">33.33</td><td class="num">41.67</td><td class="num">50</td><td class="num">13.5</td><td class="num">18</td><td class="num">22.5</td><td class="num">27</td></tr>
+          <tr><td>42nd</td><td class="num">24</td><td class="num">32</td><td class="num">40</td><td class="num">48</td><td class="num">12</td><td class="num">16</td><td class="num">20</td><td class="num">24</td></tr>
+          <tr><td>43rd</td><td class="num">23</td><td class="num">30.67</td><td class="num">38.33</td><td class="num">46</td><td class="num">10.5</td><td class="num">14</td><td class="num">17.5</td><td class="num">21</td></tr>
+          <tr><td>44th</td><td class="num">22</td><td class="num">29.33</td><td class="num">36.67</td><td class="num">44</td><td class="num">9</td><td class="num">12</td><td class="num">15</td><td class="num">18</td></tr>
+          <tr><td>45th</td><td class="num">21</td><td class="num">28</td><td class="num">35</td><td class="num">42</td><td class="num">7.5</td><td class="num">10</td><td class="num">12.5</td><td class="num">15</td></tr>
+          <tr><td>46th</td><td class="num">20</td><td class="num">26.67</td><td class="num">33.33</td><td class="num">40</td><td class="num">6</td><td class="num">8</td><td class="num">10</td><td class="num">12</td></tr>
+          <tr><td>47th</td><td class="num">19</td><td class="num">25.33</td><td class="num">31.67</td><td class="num">38</td><td class="num">4.5</td><td class="num">6</td><td class="num">7.5</td><td class="num">9</td></tr>
+          <tr><td>48th</td><td class="num">19</td><td class="num">25.33</td><td class="num">31.67</td><td class="num">38</td><td class="num">3</td><td class="num">4</td><td class="num">5</td><td class="num">6</td></tr>
+          <tr><td>49th</td><td class="num">18</td><td class="num">24</td><td class="num">30</td><td class="num">36</td><td class="num">2</td><td class="num">2.67</td><td class="num">3.33</td><td class="num">4</td></tr>
+          <tr><td>50th</td><td class="num">18</td><td class="num">24</td><td class="num">30</td><td class="num">36</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>51st–52nd</td><td class="num">17</td><td class="num">22.67</td><td class="num">28.33</td><td class="num">34</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>53rd–54th</td><td class="num">16</td><td class="num">21.33</td><td class="num">26.67</td><td class="num">32</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>55th–56th</td><td class="num">15</td><td class="num">20</td><td class="num">25</td><td class="num">30</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>57th–58th</td><td class="num">14</td><td class="num">18.67</td><td class="num">23.33</td><td class="num">28</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>59th–60th</td><td class="num">13</td><td class="num">17.33</td><td class="num">21.67</td><td class="num">26</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>61st–62nd</td><td class="num">12</td><td class="num">16</td><td class="num">20</td><td class="num">24</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>63rd–64th</td><td class="num">11</td><td class="num">14.67</td><td class="num">18.33</td><td class="num">22</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>65th–68th</td><td class="num">10</td><td class="num">13.33</td><td class="num">16.67</td><td class="num">20</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>69th–72nd</td><td class="num">9</td><td class="num">12</td><td class="num">15</td><td class="num">18</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>73rd–76th</td><td class="num">8</td><td class="num">10.67</td><td class="num">13.33</td><td class="num">16</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>77th–80th</td><td class="num">7</td><td class="num">9.33</td><td class="num">11.67</td><td class="num">14</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>81st–84th</td><td class="num">6</td><td class="num">8</td><td class="num">10</td><td class="num">12</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>85th–88th</td><td class="num">5</td><td class="num">6.67</td><td class="num">8.33</td><td class="num">10</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>89th–96th</td><td class="num">4</td><td class="num">5.33</td><td class="num">6.67</td><td class="num">8</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>97th–108th</td><td class="num">3</td><td class="num">4</td><td class="num">5</td><td class="num">6</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>109th–124th</td><td class="num">2</td><td class="num">2.67</td><td class="num">3.33</td><td class="num">4</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+          <tr><td>125th+</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td><td class="num">1</td><td class="num">1.33</td><td class="num">1.67</td><td class="num">2</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="expl-note">Rounded to two decimals, as the official standings
+      show them. Doubles has no column: a team finishing <i>n</i>th gives each
+      partner the average of DGPT places 2<i>n</i>−1 and 2<i>n</i>
+      (1st = (150 + 125) ⁄ 2 = 137.5).</p>
+    </div>
+  </details>
+
+  <div class="band">2 · Which finishes count</div>
+  <p>Each event class has its own cap, so a skipped or bad event eventually
+  stops hurting (2026's caps, <b>assumed</b>):</p>
+  <table class="table-ledger">
+    <thead><tr><th>Class</th><th>What counts</th></tr></thead>
+    <tbody>
+      <tr><td>DGPT + DGPT+ (incl. doubles)</td><td>best <b>10</b> finishes</td></tr>
+      <tr><td>Playoffs: Ivy Hill and the Kansas City Wide Open</td><td><b>both</b>, always</td></tr>
+      <tr><td>Majors</td><td>best <b>2</b> — of 4 in each division</td></tr>
+      <tr><td>JomezPro bonus</td><td>all of it, on top</td></tr>
+    </tbody>
+  </table>
+  <p>That is 14 counted finishes plus bonus: a maximum of <b>2,800 points</b>.
+  Three changes from 2026, all announced: the <b>United States Disc Golf
+  Championship (USDGC)</b> now awards MPO points as a major, the last before the
+  playoffs, so MPO has four majors like FPO; the <b>Green Mountain
+  Championship</b> and <b>The Classic at Maple Hill</b> (formerly the MVP Open),
+  2026's playoffs, are DGPT+ events; and the playoffs are now <b>Ivy Hill</b>
+  and the <b>Kansas City Wide Open</b>. In an expanded player row, finishes that
+  don't count are struck through.</p>
+
+  <div class="band">3 · Three ways into the Cup</div>
+  <p>The Cup field is <b>32 MPO / 20 FPO</b> (<b>assumed</b>, as is everything in
+  this section — 2026's rules, with the new playoffs in the old ones' places):</p>
+  <ul>
+    <li><b>Automatic bid</b> — finish the season top <b>28</b> MPO / <b>18</b> FPO in the standings.</li>
+    <li><b>Playoff bid</b> — the top <b>4</b> MPO / <b>2</b> FPO finishers at the
+    Kansas City Wide Open, the last playoff, from outside the cut take the last
+    spots. (In 2026 this was the MVP Bid, won at the MVP Open.)</li>
+    <li><b>Winner's invite</b> — win any DGPT Elite Series or Major singles event. You join as a bottom seed without bumping anyone; doubles and JomezPro wins don't count.</li>
+  </ul>
+  <p>Each playoff is gated by the standings after the event before it. <b>Ivy
+  Hill</b> takes the top 100 MPO / 50 FPO (120/60 if it doesn't fill), on the
+  standings after the USDGC for MPO and after the last FPO points event for
+  FPO. The <b>Kansas City Wide Open</b> takes the top 72/36 on the standings
+  after Ivy Hill, plus the top 8/4 Ivy Hill finishers from outside that line —
+  so a hot October can carry a player from 90th into the Cup.</p>
+  <p>The forecast <b>takes signup lists literally</b>: a player who has entered is
+  in that field in every simulated season, wherever they finish in the
+  standings. Everyone else qualifies on points or doesn't. The DGPT has in past
+  seasons let players inside a line sign up early, before the real cutoff; that
+  almost never changes who ends up in the field, so it isn't modelled.</p>
+
+  <div class="band">4 · What a seed is worth</div>
+  <p>The standings also set where each qualifier starts. The Cup is four rounds
+  of stroke play in <b>Austin</b>, Texas, Nov 4–7, and each player tees off on
+  <b>starting strokes set by their standings rank</b> (2026's ladder,
+  <b>assumed</b>):</p>
+  <table class="table-ledger">
+    <thead><tr><th>Starts at</th><th>MPO standings rank</th><th>FPO standings rank</th></tr></thead>
+    <tbody>
+      <tr><td><b>−7</b></td><td>1st</td><td class="dim">—</td></tr>
+      <tr><td><b>−6</b></td><td>2nd</td><td>1st</td></tr>
+      <tr><td><b>−5</b></td><td>3rd–4th</td><td>2nd</td></tr>
+      <tr><td><b>−4</b></td><td>5th–8th</td><td>3rd–4th</td></tr>
+      <tr><td><b>−3</b></td><td>9th–12th</td><td>5th–8th</td></tr>
+      <tr><td><b>−2</b></td><td>13th–16th</td><td>9th–12th</td></tr>
+      <tr><td><b>−1</b></td><td>17th–24th</td><td>13th–16th</td></tr>
+      <tr><td><b>even</b></td><td>25th–28th, plus wildcards</td><td>17th–18th, plus wildcards</td></tr>
+    </tbody>
+  </table>
+  <p>FPO's ladder runs one stroke shallower. Everyone from outside the cut
+  starts <b>even</b> as a bottom seed: the 4 MPO / 2 FPO playoff bids and any
+  winner's invite.</p>
+  <p>The forecast's <b>Starting strokes</b> column runs each simulated finish
+  through this ladder, with a last bar for the seasons a player misses the
+  field: qualification and seeding in one picture. The finish-distribution
+  sparkline it replaced is still under <b>Advanced</b>.</p>
+  <p><b>Win Cup</b> plays the Cup itself: in every season a player qualifies,
+  their four rounds are drawn from their rating like any other event, their
+  starting strokes are added, and the low total wins. <b>Cup</b> asks whether
+  you are there, so all 32 qualifiers can sit at 100%; Win Cup is a race, so the
+  field's odds sum to 100%. It counts a stroke of seeding as exactly a stroke,
+  rather than assuming the best player wins.</p>
+  <p>So a seeding battle between two players already locked in still matters,
+  and <b>Biggest movers</b> tracks projected seed beside Cup odds.</p>
+
+  <div class="band">5 · Play-ins</div>
+  <p>Some events leave a few spots for a <b>one-day play-in</b> the week of the
+  event; at 2026's Pro Worlds the top <b>6 MPO</b> and <b>2 FPO</b> advanced. A
+  play-in awards no points, so it has no schedule row, but it is a door into the
+  event it feeds. Entrants who missed direct qualification carry a <b>play-in</b>
+  flag on that event's row, showing how often they win a spot, raced against the
+  whole entry list so the spots are as scarce in the model as on the course.
+  2027's play-ins are created late; the forecast models each one once the PDGA
+  lists it.</p>
+
+  <div class="band">6 · How the forecast works</div>
+  <p>The forecast simulates the rest of the season 100,000 times. Scores are
+  drawn from PDGA ratings. Fields come from registration lists, or from past
+  attendance where registration isn't open, or from the qualification rules
+  where a field is invited. Live events are projected from the holes left. Every
+  rule above applies in every simulated season, and each percentage is how
+  often that outcome happened. Methodology and source:
+  <a href="https://github.com/dgoodenough/discgolf">github.com/dgoodenough/discgolf</a>.</p>
+
+  <div class="band" id="experimental">7 · The experimental tabs: 2027, What if, and the EuroTour</div>
+  <p>The <b>2027</b> and <b>EuroTour</b> tabs project seasons that haven't
+  started, from schedule announcements rather than results. <b>What if</b> drops
+  an invented player into the 2027 field. All three are labelled experimental;
+  here is what is fact and what is assumed.</p>
+
+  <p><b>Fact.</b> The 2027 calendar: every event, its designation, host city and
+  dates. Round counts come from the dates — a three-day stop plays three
+  rounds, Pro Worlds' five-day window five — the rule every 2026 event follows.
+  Three structural changes: the <b>USDGC</b> joins the MPO points race as a
+  fourth major, with the postseason after it; the playoffs move to <b>Ivy
+  Hill</b> and the <b>Kansas City Wide Open</b>, with the Cup in Austin; and the
+  JomezPro Series grows from three stops to <b>seven</b>, making its uncapped
+  bonus one of the bigger parts of a season total.</p>
+
+  <p><b>Assumed on the 2027 tab.</b> The 2026 points structure carries over:
+  curves, class multipliers, counting caps (best 10 DGPT, both playoffs, best 2
+  majors, all JomezPro bonus), playoff qualification and the seed ladder, with
+  Ivy Hill taking the Green Mountain Championship's rules and the Kansas City
+  Wide Open the MVP Open's. Ratings stay as they are today. Each player plays
+  the same <i>share</i> of US, European and JomezPro stops as this year, so a
+  bigger calendar means more starts. The weakest assumption is the USDGC: its
+  2027 invitation rules aren't published, so it is modelled as an ordinary US
+  stop.</p>
+
+  <p><b>EuroTour scoring is published and used as is:</b> eight events in three
+  categories, each with a fixed win value and number of counted results:</p>
+
+  <table class="table-ledger">
+    <thead><tr><th>Cat.</th><th>Win</th><th>Events</th><th class="num">Counted</th><th class="num">Max</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>250</td><td>European Disc Golf Championships, European Open</td><td class="num">best 1 of 2</td><td class="num">250</td></tr>
+      <tr><td>2</td><td>200</td><td>both European Elite Series stops, the Pärnu Open</td><td class="num">best 2 of 3</td><td class="num">400</td></tr>
+      <tr><td>3</td><td>150</td><td>RPM Open, Turku Open, your National Championship</td><td class="num">all 3</td><td class="num">450</td></tr>
+    </tbody>
+  </table>
+
+  <p>Six counted results and 1,100 points for a perfect season, matching the
+  DGPT's own figure. Category 1 is the only place to bank 250, and only once:
+  winning both the European Championships and the European Open is worth no
+  more than winning one. Category 3 drops nothing, a floor for a player who
+  can't travel. The 2028 cards are published too: a Full Tour Card to the top 6
+  MPO / 3 FPO, a EuroTour Card through 24th / 12th.</p>
+
+  <p><b>Assumed on the EuroTour tab.</b> Only each category's win value is
+  published, so the rest of the curve is ours: the DGPT per-place curve, scaled
+  so first pays the category's number. That puts category 3 exactly on the
+  Elite Series curve and categories 2 and 1 on the DGPT+ and Playoff
+  multipliers — a good sign, but still an inference. The national championship
+  weekend is modelled as parallel single-country fields (entry by citizenship
+  or residence, one championship per player), with the smallest federations
+  pooled into one regional championship so a lone entrant can't win a national
+  title unopposed every season.</p>
+
+  <p><b>The EuroTour tab's real blind spot is its roster.</b> It holds only
+  players in the 2026 DGPT World Standings, the source of its ratings and
+  attendance rates. Europeans who play only domestic events are missing, and a
+  real EuroTour would have plenty of them. At the three stops open to the whole
+  tour — the European Open and both European Elite Series events — the model
+  adds an outside field drawn from the rest of the standings; nowhere else can
+  it. Read the table as how the players we can see would fare, not as the
+  field.</p>
+
+  <p><b>Displacement is not modelled.</b> A European who already holds a Full
+  Tour Card through the DGPT standings passes their EuroTour Card down, and a
+  Full Tour Card winner may take a EuroTour Card instead. Both only push cards
+  <i>further down</i>, so for a player just outside a band these odds are a
+  floor.</p>
+
+  <p><b>What if runs the 2027 projection backwards.</b> Set a rating and a number
+  of DGPT, DGPT+, major and JomezPro starts, and it reports every 2027-table
+  column for a player who doesn't exist. It runs in your browser, 8,000
+  simulated seasons per slider move, against a summary the daily refresh ships:
+  the season totals at each standings position, the two playoff qualification
+  lines, the Cup odds for each playoff finish, and the ratings at each Cup
+  seed.</p>
+
+  <p><b>Its extra assumptions</b>, which the tab also lists: the field is
+  <i>frozen</i> — you are added to the standings, not swapped in, so your points
+  cost nobody anything. That flatters you most where the race is tightest, and
+  at the top you are racing a player the model still has winning. Which events
+  you play is a fresh random draw from each class every season, so a player who
+  picks the events that suit them would do better. Doubles is left out, since
+  2027 partners are unknown. The Cup is played against the mean rating at each
+  seed, not a distribution of who holds it. The playoffs are deliberately not
+  sliders: you qualify on points or you don't, and watching that happen is most
+  of the point.</p>
+
+  <p>The 2027 and EuroTour tables are rebuilt daily from the current standings
+  at 20,000 simulated seasons, not 100,000 — the assumptions carry far more
+  uncertainty than extra runs would remove. What if reads the same daily
+  bundle.</p>
+
+  <div class="band">Changelog</div>
+  <table class="table-ledger">
+    <tbody>
+      <tr><td class="changelog-date">Dec 19</td><td><b>The forecast moves to 2027, and 2026 is archived.</b> A <b>Season</b> dropdown in the header switches the whole site between the live season and finished ones. 2026 opens as it ended — final standings, the closing odds, every event's odds chart and the scorecard — with its own copy of <a href="archive/2026/how-it-works.html?v=1">this page</a>. Old links still open the live forecast; a 2026 link reads <code>#2026/fpo/race</code>. This page now describes 2027: the announced changes (the USDGC joins MPO points; Ivy Hill and Kansas City are the playoffs; GMC and The Classic at Maple Hill become DGPT+), and 2026's rules, marked <b>assumed</b>, everywhere the DGPT has not yet said.</td></tr>
+      <tr><td class="changelog-date">Sep 27</td><td><b>The MVP Open can finish on Monday.</b> The DGPT pre-authorized a Monday return to finish round 3 or settle a tie for the win or a Cup spot. PDGA still lists a Sunday finish, and the forecast treated the day after an event's end date as final, so a Monday finish would have been banked from Sunday's unfinished scores. The event now stays live, unbanked, until the scoreboard says it is done, and a tie for first doesn't count until the playoff is played. Also fixed: once the MVP Open banked, its 4 MPO / 2 FPO MVP Bids dropped out of the Cup odds; they now come from the result. And if the final round moves to a shortened 13- or 9-hole layout, the live odds count the holes actually left.</td></tr>
+      <tr><td class="changelog-date">Sep 26</td><td><b>New column: If over now.</b> While an event is live, where each player would finish the standings if play stopped now and the event went final — one answer, not a forecast. It is scored like a called-off event, not off the live leaderboard: completed rounds count in full, and a round in progress only on holes <b>every</b> player has finished (if early cards are through 18 and late ones through 9, holes 1–9 count and the rest are dropped). At the MVP Open, the last event before the Cup, it also settles the Cup field: green inside it, red for a contender who would miss, with <b>MVP</b> and <b>inv</b> marking MVP Bids and winner's invites. ▲▼ is the move from the pre-event standings. Tap a rank for the points and starting strokes.</td></tr>
+      <tr><td class="changelog-date">Sep 23</td><td><b>The full points table is published</b> in section 1, under <a href="#points-table">Points for every finishing place</a>. It is generated from the curve the forecast scores with, and a test keeps the two in step.</td></tr>
+      <tr><td class="changelog-date">Sep 22</td><td><b>Cutline gaps priced as finishes, and a head-to-head panel.</b> On What's left, the cutline chart adds its 10th and 90th percentiles beside the median, and a table prices each as a <b>finishing place at the last event on the calendar</b>: the worst place that still clears it. The same gap can cost two players different finishes because of the counting caps — a result is only worth what it beats. <b>Head to head</b> takes two contenders and walks the leader's weekend down the points curve, giving the finish the chaser needs at each step and the margin in places; against a lead too big to close, it says so. Both are exact arithmetic on the curve, not simulation: what has to happen, not how likely it is.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Event odds now show who went out and who came back.</b> Under the win-probability chart, a <b>skull</b> marks each player who, at that moment, won none of the 10,000 simulated tournaments — the model's resolution floor. Climbing back above 0.1%, the tab's meaning of alive, earns a <b>phoenix</b>. The gap between the two thresholds stops a player on the floor from flickering: across the races on file, at most two deaths for any player and about one phoenix an event. The table now lists <b>the whole field</b> — the living first, then the fallen, most recently out on top — with a new <b>Out</b> column for when each went. A player never above the floor reads "never". The thresholds are each player's own odds, not the fork chart's score lines.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Fixed: event-odds charts were unreachable past halfway on a phone.</b> The charts keep a minimum width, so on a 390px screen over half sits off the side of its scroll box, and the tap readout had claimed the horizontal drag. A sideways swipe now scrolls and a tap still reads out. Mouse unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 20</td><td><b>Event-odds charts no longer spend most of their width on nobody playing.</b> On a wall-clock axis, overnight gaps took <b>69% to 81%</b> of the width across the four races on file. Any gap over 25 minutes is now drawn as 25, with a break mark on the axis. Nothing is hidden: a block is only recorded when scoring moves, so every line crossed those gaps as one straight segment anyway, and spacing within a round is unchanged. Runs of play are labelled by day, and <b>a new picker crops both charts to one day</b>. Neither changes a number. There is no drag-to-zoom: horizontal drag is how these charts are read on a phone.</td></tr>
+      <tr><td class="changelog-date">Sep 19</td><td><b>The fork chart's lines are now set by risk.</b> They were cut on each player's own win probability (the worst score still above 10%, 1%, …), which looks calibrated but isn't: across this season's updates the "10%" line had a median 13% chance of being wrong, and 47% at worst. The lines are now quantiles of the winner's score: walk down from the leader adding up win probability, stop at 80%, 95% or 99.5%, and label each line by what is left — <b>1 in 5</b>, <b>1 in 20</b>, <b>1 in 200</b>. Checked once an event over a 24-event season, 1 in 20 is wrong about once a season and 1 in 200 about once a decade. The readout also counts the players still in at each line. The guarantee still runs downward only; no projected number changed.</td></tr>
+      <tr><td class="changelog-date">Sep 18</td><td><b>New on Event odds: the fork chart.</b> From the Upshot podcast's question: "at what line can you stick a fork in them, cause they're done?" The race chart asks who is winning; this one asks how far back the tournament is still live. Each line is a score — the worst on the board still holding better than 10%, 1%, 0.1%, or any chance at all — on the same axis as the race chart, so a vertical slice is the same moment in both. Below a line nobody has better odds; above it nothing is promised, so each band is a ceiling, not a guarantee. Tap or drag for the whole ladder and who holds each line. A second reading of the same live odds; no projected number changed.</td></tr>
+      <tr><td class="changelog-date">Sep 17</td><td><b>New tab: What if.</b> Set a rating and how many DGPT, DGPT+, major and JomezPro events you would enter, and every 2027-table column is computed for a player who doesn't exist: projected points and rank; odds of an automatic bid, a Kansas City Wide Open bid, either playoff field, winning the standings, reaching the Cup and winning it; and the finish and starting-strokes distributions. It runs in the browser — 8,000 simulated seasons per slider move — against a summary of the daily projection. Two stated limits: the field is frozen, so your points come off nobody, and <i>which</i> events you play is a random draw, not a plan. The playoffs aren't sliders: you earn those on points. Nothing else changed.</td></tr>
+      <tr><td class="changelog-date">Sep 9</td><td><b>Two experimental tabs: 2027 and the EuroTour.</b> The DGPT published its 2027 schedule, so next season is projected: every announced event, round counts from the dates, this year's ratings and attendance rates, and 2026's points structure, playoff ladder and seed ladder carried over. It includes the new postseason: the USDGC joins the MPO points race as a fourth major, then the playoffs at Ivy Hill and the Kansas City Wide Open before the Cup in Austin. The <b>EuroTour</b> tab races for 2028 Tour Cards under its published scoring: three categories paying 250 / 200 / 150 for a win, best six results, 1,100 for a perfect season. Its weakness is the field: only Europeans in the 2026 DGPT World Standings. Both tabs list their assumptions; <a href="#experimental">section 7</a> separates fact from assumption. The 2026 forecast is unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Every explanation now works on a phone.</b> Column definitions, sparkline odds and the event-odds readout were mouse-hover only. Charts and sparklines now read out on a tap or drag (the page still scrolls vertically), marks like 🥇 open on tap, and a new <b>What do these columns mean?</b> panel above the table defines every column and the names they use — MPO, GMC, MVP Open. Mouse unchanged.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Percentages above 10% are now whole numbers.</b> 41.3% claimed a precision the model doesn't have: its score spread is one pooled number for every player, and the what-if replay moves about half a point run to run. Below 10% the tenth stays. The unrounded figures are the first line of any expanded row, to two decimals.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Rows open from the keyboard, and Biggest movers has an RSS feed.</b> Rows take Tab and Enter and announce whether they are open. The movers are published as a <a href="data/movers.xml">feed</a> for any reader to watch Cup-odds swings; a player's daily entry updates in place during a tournament rather than notifying every five minutes.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>The what-if cutline is weighted correctly.</b> An expanded row replays the player's season against 25,000 recorded cutlines. The line they must beat is made of <i>other</i> players: the 28th-place total in seasons they missed the cut, the 29th in seasons they made it. The two were averaged and the total tested against the average, so a total landing between them counted as a certain miss — exactly where a bubble player sits. It now weights the two outcomes instead. Today the difference is below the replay's own noise; it grows in a one-event-left finish. Still approximate: a player who wins takes points from the players the cutline is made of, and a row expander can't re-run the whole field.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Win Cup.</b> With the seed ladder known, the Cup itself is simulated: four rounds drawn from ratings like any other event, starting strokes added, low score wins. Cup asks "are you there?", and every qualifier can read 100%; Win Cup asks "do you win it?", and the field sums to 100%.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>Fixed: the GMC route into the MVP Open had closed.</b> The last MVP Open spots go to the top 8 MPO / 4 FPO GMC finishers not already qualified on points. PDGA Live stages the MVP Open weeks early, and after the final invite wave opened on Sep 1 the model read that staged roster as the finished field — closing the GMC route and zeroing the MVP odds of everyone not yet entered, points leaders included. The field now stays open until GMC is played. Playoff and Cup odds rise for everyone on that route.</td></tr>
+      <tr><td class="changelog-date">Sep 4</td><td><b>New column: Starting strokes.</b> The DGPT published the Cup seed table, so the forecast now shows what score a player would start the Cup on: each simulated finish run through the ladder, with a last bar for missing the field. It replaces the finish-distribution sparkline, which moves to <b>Advanced</b>. Everything else in the announcement was already modelled, down to the three players holding a winner's invite. Corrected on this page: the MVP Open's points cut is read after Worlds, not after GMC.</td></tr>
+      <tr><td class="changelog-date">Aug 29</td><td><b>New Event odds tab.</b> The live event's win probabilities, which drive the Cup odds, were only ever a snapshot. They are now kept as a series and drawn hole by hole, so you can see who was in it and where it turned. Below the chart: everyone above 0.1%, and what a win would do to their Cup odds.</td></tr>
+      <tr><td class="changelog-date">Aug 19</td><td><b>Playoff signups are taken literally.</b> GMC and MVP Open registration opened, so anyone entered is in that field in every simulation; only players the later waves haven't reached are modelled on points. The <b>Worlds play-in</b> is modelled too: 6 MPO / 2 FPO spots over one round, the only way into Worlds for entrants who missed direct qualification.</td></tr>
+      <tr><td class="changelog-date">Aug 12</td><td>Behind the scenes: the simulation was reorganized with identical output, run for run; the published data moved off the main branch; and two latent crash paths were closed. No visible change.</td></tr>
+      <tr><td class="changelog-date">Aug 10</td><td><b>The header shows how old the numbers are</b>, and flags a publish later than the refresh cadence allows. Also fixed: a Sunday final round running past 00:00 UTC read as over, so live scores stopped and the page could freeze mid-round.</td></tr>
+      <tr><td class="changelog-date">Aug 9</td><td>An event is no longer complete while its final round is still to come. The StatMando cross-check now runs as soon as an event banks, not only on the weekly refresh.</td></tr>
+      <tr><td class="changelog-date">Aug 7</td><td>A sudden-death playoff no longer counts as a round the field played.</td></tr>
+      <tr><td class="changelog-date">Aug 6</td><td>The full refresh now runs daily, so a withdrawal or late entry shows up within a day.</td></tr>
+      <tr><td class="changelog-date">Aug 3</td><td>Finishers past the end of the published points table now earn the curve's floor instead of nothing. Biggest movers gained a projected-seed column, and a move in projected rank now qualifies on its own. Live coverage survives a Sunday-night UTC rollover.</td></tr>
+      <tr><td class="changelog-date">Jul 31</td><td>Ledgestone plays four rounds, not three: events with a Finals round had been under-projected. The day tracker follows the live event rather than replaying the last completed one.</td></tr>
+      <tr><td class="changelog-date">Jul 29</td><td><b>Biggest movers rebuilt around day, week and season tabs</b>, each with a sparkline: Cup odds through the week, standings rank across the season.</td></tr>
+      <tr><td class="changelog-date">Jul 27</td><td>Live totals are summed from each round's score rather than a running total that can drift between sheets. Doubles teams pair from the roster's Teammates data, which had been collapsing most teams into solo entries and halving the field.</td></tr>
+      <tr><td class="changelog-date">Jul 22</td><td>Doubles win odds projected against the real team field.</td></tr>
+      <tr><td class="changelog-date">Jul 20</td><td>The page always fetches the newest data instead of a cached copy. Biggest movers gained a rating-change column.</td></tr>
+      <tr><td class="changelog-date">Jul 16</td><td>Live scores read correctly at events that publish only per-round scores (USWDGC), and the live field is built from every round sheet, so a weather delay no longer drops players from it.</td></tr>
+      <tr><td class="changelog-date">Jul 15</td><td><b>Event finishes are projected against the real field, player by player</b>, not a one-number summary of it. The old approach broke on wide-open fields: at the USWDGC, club-level entrants stretched the spread so far that the favorites' win odds were cut several times over. Monthly PDGA ratings updates are now picked up automatically.</td></tr>
+      <tr><td class="changelog-date">Jul 13</td><td>The site rides out a StatMando mid-update instead of going stale, and dropped events are styled quietly.</td></tr>
+      <tr><td class="changelog-date">Jul 10</td><td>Players yet to tee off stay in a live event's field instead of vanishing and handing the early starters all the win probability. The live refresh sets its own cadence during play.</td></tr>
+      <tr><td class="changelog-date">Jul 9</td><td><b>Model recalibrated on all 6,667 completed 2026 player-rounds.</b> The round-noise constant inherited from 2021 was nearly double the real spread; scores now track ratings more tightly (≈6 rating points per stroke in MPO as before, ≈7.3 in FPO). Odds sharpened, most for high-rated part-timers. The standings are now auto-validated against StatMando after every weekly refresh.</td></tr>
+      <tr><td class="changelog-date">Jul 8</td><td>Advanced view: projected remaining starts, projected dropped points, and the playoff points-cut odds. Every banked finish shows its odds of being dropped by season's end.</td></tr>
+      <tr><td class="changelog-date">Jul 7</td><td>Counting fixed to per-class caps (best 10 DGPT, both playoffs, best 2 majors). Doubles teams pulled from registration, with team-level projections. Rows for every registrant, dates and places throughout, a weekly movers panel, and this page.</td></tr>
+      <tr><td class="changelog-date">Jul 5</td><td>Ale Open banked the moment it finished. GMC/MVP columns now mean "makes the field". Winner's invites folded into Cup odds (100% for winners).</td></tr>
+      <tr><td class="changelog-date">Jul 4</td><td>Live events: results feed in near real time (15-minute refresh during play), and events in progress are projected from the holes left. Prediction snapshots recorded for end-of-season scoring.</td></tr>
+      <tr><td class="changelog-date">Jul 3</td><td>Launch: 100,000-season forecast, sortable table with finish-distribution sparklines, inline what-if, playoff-field odds, dark Ledger theme.</td></tr>
+      <tr><td class="changelog-date">Jul 2</td><td>Points engine validated exactly against the official StatMando standings (0 diffs, both divisions).</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    <p>Event and player data © <a href="https://www.pdga.com">PDGA</a> · PDGA Authorized Developer</p>
+    <p><a href="index.html">← back to the forecast</a></p>
+  </footer>
+</div>
+<script type="module" src="js/theme.js"></script>
+</body>
+</html>

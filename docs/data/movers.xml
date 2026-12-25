@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>DGPT Standings Forecast — biggest movers</title>
+<link>https://dgoodenough.github.io/discgolf/</link>
+<description>Players whose Powerball Cup odds moved most, from a 100,000-run simulation of the 2027 DGPT season. Updated within minutes of a scoring change during live play.</description>
+<language>en-us</language>
+<lastBuildDate>Fri, 25 Dec 2026 12:00:00 +0000</lastBuildDate>
+<atom:link href="https://dgoodenough.github.io/discgolf/data/movers.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>MPO · Rainers Balodis: Cup odds 29% → 28% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#mpo-158640</link>
+<guid isPermaLink="false">mpo-158640-week-2026-12-25</guid>
+<pubDate>Fri, 25 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 29% to 28% this week. Now 65th in the MPO standings. Likely driver (inferred): field drift.</description>
+</item>
+</channel>
+</rss>
