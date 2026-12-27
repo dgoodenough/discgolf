@@ -19,12 +19,13 @@ run; everything else happens within one refresh.
 ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
               PDGA event pages (signups)   Disc Golf Scene (doubles, 2026 only)
               StatMando (rankings, card lists)   pdga.com/news, Nominatim, OSRM (by hand)
-              people: DGPT announcements, owner edits, browser captures, credentials
+              people: DGPT announcements, owner edits, browser captures, credentials,
+              Ultiworld's Pro Worlds age list (pasted in by hand)
                  |
 KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcard_2026_<div>.csv, known_fields.json, flagged_snapshots.csv,
               tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
-              docs/js/seasons.js, docs/archive/2026/
+              docs/js/seasons.js, docs/archive/2026/, player_ages.csv
                  |
 FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)
@@ -39,12 +40,14 @@ COMBINED      points engine, fields, standings.compute, banked, postseason ladde
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)
                  |
-WRITTEN       export  snapshot.record  liveodds.record  countries.backfill  capture
+WRITTEN       export  snapshot.record  liveodds.record  countries.backfill
+              capture (ratings archive, round quality, round archive)
               invariants  validate  tourplan.export  amplan.build
                  |
 RECORDED      docs/data/<div>{,.core,.detail}.json, dgpt_/et_<div>.json,
               tourplan.json, amplan.json  | predictions/history_*, data/live_odds.csv,
-              ratings_archive.csv, round_quality.csv  | cache/invariant_violations.txt
+              ratings_archive.csv, round_quality.csv, data/archive/<season>/
+              | cache/invariant_violations.txt
                  |
 RE-READ       movers -> feed   liveodds.write_json   swings   scorecard
                  |
@@ -65,8 +68,8 @@ The forecast's data meets in one place, `simulate.run`. The planners
 
 | how long it lives | what |
 |---|---|
-| tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `predictions/outcomes.json` |
-| tracked on main, frozen or kept by hand | everything under *kept by hand* above, plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
+| tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds}.csv`, `predictions/outcomes.json` |
+| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv`), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | `RATING_PTS_PER_STROKE`, `ROUND_SD` (copied in from `calibrate`), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |
@@ -235,7 +238,9 @@ captured for the SD fit, is also read only by tests, and `calibrate`'s only
 input is the evictable sheet cache.
 
 *Suggested:* point `ratingdrift` at the CSV and wire `round_quality` into
-`calibrate`, or stop capturing them.
+`calibrate`, or stop capturing them. Since 2026-12-27 the round archive
+(`data/archive/<season>/`, `dgpt/archive.py`) is the durable copy of every
+banked event's sheets, so `calibrate` should read it rather than the cache.
 
 ### Tidy — dead weight and loose ends
 

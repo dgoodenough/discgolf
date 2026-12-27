@@ -54,11 +54,13 @@ CHUNK = 5_000
 
 # ------------------------------------------------------------------- rows
 
-def load() -> list[dict]:
-    """The odds-only events on disk (empty before the first build)."""
-    if not SIDE_CSV.exists():
+def load(path=None) -> list[dict]:
+    """The odds-only events on disk (empty before the first build): the live
+    season's, or the file at `path`."""
+    path = path or SIDE_CSV
+    if not path.exists():
         return []
-    with open(SIDE_CSV, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8") as f:
         out = []
         for r in csv.DictReader(f):
             r["tournament_id"] = int(r["tournament_id"])

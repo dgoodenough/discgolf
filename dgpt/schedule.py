@@ -313,8 +313,9 @@ def live_events(rows: list[dict] | None = None) -> list[dict]:
     return out
 
 
-def load() -> list[dict]:
-    with open(SCHEDULE_CSV, newline="", encoding="utf-8") as f:
+def load(path=None) -> list[dict]:
+    """The points schedule on disk: the live season's, or the file at `path`."""
+    with open(path or SCHEDULE_CSV, newline="", encoding="utf-8") as f:
         rows = []
         for r in csv.DictReader(f):
             r["tournament_id"] = int(r["tournament_id"])

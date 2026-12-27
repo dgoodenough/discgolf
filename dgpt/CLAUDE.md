@@ -59,8 +59,9 @@ standings.compute()     per division, from banked results
 movers / feed / liveodds.write_json()
 swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
 scorecard.write_json()  predictions/outcomes.json + docs/data/scorecard.json, never fatal
-capture()               data/ratings_archive.csv, data/round_quality.csv:
-                        append-only offseason records, never fatal
+capture()               data/ratings_archive.csv, data/round_quality.csv,
+                        data/archive/<season>/: append-only research records,
+                        never fatal
 tourplan.export()       docs/data/tourplan.json, offline, never fatal
 amplan.build()          docs/data/amplan.json: every sanctioned amateur event
                         from the PDGA API (~1 min), never fatal, daily only
@@ -150,6 +151,18 @@ simulation, refresh asks the PDGA player search (200 numbers a request) for
 roster players it cannot place, records what comes back, and writes a dated
 blank for a private location (asked again after 90 days). Never fatal.
 
+`archive.py` is the research record: every banked event-division's cards,
+hole by hole, written once to `data/archive/<season>/` (`events.csv`,
+`layouts.csv` with par and length per hole and the scratch scoring average,
+`rounds.csv` with each card's hole scores, round rating, layout, card and tee
+time). Nothing in the refresh reads it back; it exists so model research does
+not depend on the evictable results cache. A few event-divisions per refresh
+(`refresh.capture`); a past season by hand, `python -m dgpt.archive --season
+2026`, since live scoring still serves finished events. `ages.py` reads
+`data/player_ages.csv` (ages as a published list printed them on a date, matched
+to PDGA numbers by exact name through the archive); a player not on it has no
+known age, and `ages.age_on` returns None.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `season` + `points` (the season's rules), `postseason` (the
@@ -215,6 +228,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
   `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `predictions/history_*.csv`,
+  `data/archive/<season>/*.csv`, `data/player_ages.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/final_<season>_<div>.json`,
   `predictions/flagged_snapshots.csv` and `predictions/outcomes.json` are read
   back on the next run and stay in git.
@@ -222,7 +236,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 513 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 522 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

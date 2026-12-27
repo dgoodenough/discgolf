@@ -97,12 +97,14 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
 
 def capture() -> None:
     """Additive, append-only records for the offseason model work: the dated
-    ratings archive and the per-round withdrawal summary of banked events
-    (notes/MODEL_IDEAS.md items 1 and 2). Never fatal — losing a day of
-    capture must not cost the forecast its publish."""
-    from . import ratings, roundquality
+    ratings archive, the per-round withdrawal summary of banked events
+    (notes/MODEL_IDEAS.md items 1 and 2) and the round archive (dgpt/archive.py).
+    Never fatal — losing a day of capture must not cost the forecast its
+    publish."""
+    from . import archive, ratings, roundquality
     for label, fn in (("ratings archive", ratings.archive),
-                      ("round quality", roundquality.record)):
+                      ("round quality", roundquality.record),
+                      ("round archive", archive.record)):
         try:
             print("  " + fn())
         except Exception as e:  # noqa: BLE001 - capture never fails the run

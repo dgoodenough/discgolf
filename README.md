@@ -182,6 +182,8 @@ model from cached rounds.
   EuroTour), transcribed by hand into `data/schedule_2027.csv` — it is the
   only source the experimental tabs have
 - [StatMando](https://statmando.com/rankings/dgpt/mpo) for validation only
+- [Ultiworld Disc Golf](https://discgolf.ultiworld.com/2026/08/25/how-old-are-the-competitors-at-the-pdga-pro-world-championships-2026-update/)
+  for player ages (`data/player_ages.csv`), research only for now
 
 Styled with [Ledger](https://github.com/dgoodenough/style). Inspired by
 FiveThirtyEight's sports forecasts.
