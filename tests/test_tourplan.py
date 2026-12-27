@@ -112,6 +112,8 @@ def test_tracked_data_exports():
     assert {e["cat"] for e in b["events"]} == {"elite", "major", "a"}
     assert all(m >= 0 for m in b["minutes"])
     assert b["likely"] == [] and not any(v.get("est") for v in b["venues"])
+    # the page's custom-home estimate: a short-leg fit cheaper to start than the long one
+    assert b["meta"]["near"]["a"] < b["meta"]["drive"]["a"] and 0.5 < b["meta"]["near"]["b"] < 1.5
 
 
 @pytest.mark.parametrize("loc,want", [

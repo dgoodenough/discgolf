@@ -114,6 +114,17 @@ venue on straight-line times. The finished years they need are pulled once
 each by `amplan.build` into `data/cache/events_<year>.json`; a year that
 can't be had means no likely rows, never a failed run.
 
+`geodata.py` is the planners' map and home finder, built by hand like
+`tourplan.py`'s network half and never by the refresh: `python -m
+dgpt.geodata` fetches four npm packages at pinned versions (refusing any
+whose sha512 differs from the pin), and writes `docs/geo/outline.json`
+(Natural Earth states, provinces, Mexico and lakes, projected and
+simplified), `towns.json` (GeoNames, with population) and `zips.json` (the
+Census ZCTA gazetteer). Those are tracked static source, like
+`docs/archive/`. The projection's parameters travel inside `outline.json`
+so the page projects its pins with exactly the builder's numbers;
+`tests/test_geodata.py` holds the files to that and to size limits.
+
 `whatif.py` is a summary of a projection rather than a stage of one: it rides
 along with `project.run` and reduces the 2027 DGPT standings ladder, both
 playoff gates and the Cup seed profile to a ~25 KB block in `meta.whatif`, so
@@ -241,7 +252,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 513 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 565 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

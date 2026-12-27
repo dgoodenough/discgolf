@@ -495,6 +495,8 @@ def ensure_matrix(rows: list[dict], venues: dict[str, dict], force: bool = False
 # routed town is placed at that town; any other gets a venue of its own with
 # estimated road times, marked `est` in the bundle.
 LIKELY_SNAP_KM = 15
+# The page's custom home hops to a routed town on a fit of legs this short.
+NEAR_KM = 150
 API_COUNTRY = {"United States": "USA", "Canada": "Canada", "Mexico": "Mexico"}
 
 
@@ -614,6 +616,17 @@ def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list 
     likely_ev, new = place_likely(likely or [], keys, venues)
     out_venues += new
     flat = extend_minutes(flat, [(v["lat"], v["lon"]) for v in out_venues], n)
+    # The straight-line fits the page estimates with, for a home that is not
+    # a routed town: `drive` for a whole leg, `near` (legs under 150 km) for
+    # its hop to the nearest routed towns. Optional: the page has defaults.
+    fits = {}
+    try:
+        from .tourscan import calibrate
+        a, b_, _ = calibrate()
+        na, nb, _ = calibrate(max_km=NEAR_KM)
+        fits = {"drive": {"a": round(a, 2), "b": round(b_, 5)}, "near": {"a": round(na, 2), "b": round(nb, 5)}}
+    except Exception:  # noqa: BLE001 - a fit is a nicety, never a failed export
+        pass
     return {
         "meta": {
             "season": SEASON,
@@ -624,6 +637,7 @@ def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list 
             "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             "n_venues": len(out_venues),
             "n_routed": n,
+            **fits,
             "likely": {"n": len(likely_ev), "held": sorted({y for e in likely_ev for y in e["held"]}),
                        "rule": "A-tiers held the two previous years that are not on the 2027 schedule yet; "
                                "dates are last year's moved to the same weekend"},

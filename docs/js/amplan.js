@@ -27,6 +27,9 @@
 
 import { $, bust, dateRange, esc, hm, hrs, plural } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
+import { km } from "./geo.js";
+import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
+import { drawMap, resetView } from "./planmap.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, maxFit, tripsFrom } from "./tourplan-search.js";
 
 const K_NEAREST = 10;
@@ -64,13 +67,6 @@ async function loadAm() {
 const iso = (day) => new Date(day * 864e5).toISOString().slice(0, 10);
 const tierGroups = (t) => [...new Set(String(t).toUpperCase().split("/").map((x) =>
   x.startsWith("X") ? "X" : x.trim()))];
-
-function km(lat1, lon1, lat2, lon2) {
-  const r = Math.PI / 180;
-  const h = Math.sin((lat2 - lat1) * r / 2) ** 2 +
-    Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
 
 /* Estimated road minutes. Same town (under a km) is no drive at all, not the
    fit's intercept — two events at one park shouldn't cost an hour. */
@@ -172,7 +168,7 @@ function rangeHtml(id, label, unit, tip) {
     <output class="tp-n-out" id="${id}-out"></output><span class="tp-unit">${unit}</span></div>`;
 }
 
-function controlsHtml(b, all, places, likely) {
+function controlsHtml(b, all, likely) {
   const years = b.meta.years.map((y) => {
     const n = all.filter((e) => e.year === y).length, m = likely.filter((e) => e.year === y).length;
     return [y, `${y}`, `${n.toLocaleString()} events sanctioned${m ? `, ${m.toLocaleString()} likely repeats` : ""}`];
@@ -180,11 +176,8 @@ function controlsHtml(b, all, places, likely) {
   return `<div class="pv-panel">
     <div class="pv-head"><h2>Plan a season</h2><span class="pv-form">${all.length.toLocaleString()} amateur events · alpha</span></div>
     <div class="pv-body tp-controls">
-      <div class="tp-row"><label class="tp-label" for="am-home">Home</label>
-        <input id="am-home" class="am-home" list="am-places" placeholder="Type a town: Emporia, KS"
-          value="${cfg.home ? esc(cfg.home.label) : ""}" autocomplete="off">
-        <datalist id="am-places">${places.map((p) => `<option value="${esc(p.label)}">`).join("")}</datalist>
-        <button type="button" class="tp-max" id="am-locate">Use my location</button></div>
+      <div class="tp-row tp-home-row-ctl"><label class="tp-label" for="am-home">Home</label>
+        ${finderHtml("am-home", cfg.home ? cfg.home.label : "", "ZIP code, town or address: 66801, Emporia KS")}</div>
       <div class="tp-row"><span class="tp-label">Season</span>${segHtml("year", years, cfg.year)}</div>
       ${likely.length ? `<div class="tp-row"><span class="tp-label">Calendar</span>${segHtml("likely", CALS, cfg.likely ? "1" : "0")}
         <span id="am-cal-note" class="tp-unit"></span></div>` : ""}
@@ -283,7 +276,7 @@ function syncSliders(span, weeks, n, fitMax) {
 function update(b, backToBack = false) {
   const el = $("#am-results");
   if (!cfg.home) {
-    el.innerHTML = `<p class="pv-intro">Choose a home above — any town from the list, or your location — to see your trips.</p>`;
+    el.innerHTML = `<p class="pv-intro">Choose a home above (a ZIP code, a town, an address or your location) to see your trips.</p>`;
     return;
   }
   if (!cfg.tiers.size) {
@@ -322,8 +315,39 @@ function update(b, backToBack = false) {
   el.innerHTML = `<div class="pv-panel" id="am-itin">
     <div class="pv-head"><h2>From ${esc(cfg.home.label)}</h2>
       <span class="pv-form">${cfg.n} events in ≤${cfg.weeks} weekends · ${cfg.style === "hub" ? "home between events" : "road trip"}</span></div>
-    <div class="pv-body">${head}${alts.length ? itineraryHtml(b, P, alts)
+    <div class="pv-body">${head}<div class="pm-host" id="am-map"></div>${alts.length ? itineraryHtml(b, P, alts)
       : `<p class="pv-lede"><b>No trip fits.</b> Try more weekends, fewer events, more tiers${cfg.style === "hub" ? " or Road trip" : ""}.</p>`}</div></div>`;
+  mapTrip(b, P, alts, 0);
+  el.querySelectorAll(".tp-trip-block").forEach((d, k) => d.addEventListener("toggle", () => {
+    if (d.open) mapTrip(b, P, alts, k);
+  }));
+}
+
+/* The map above the itinerary: trip `k` (the open one) and every event the
+   search considered (the nearest few each weekend) as dots. "Set home on
+   map" drops the home where the next tap lands. */
+function mapTrip(b, P, alts, k) {
+  const host = $("#am-map");
+  if (!host) return;
+  const t = alts[k];
+  drawMap(host, {
+    home: cfg.home,
+    stops: t ? t.path.map((i) => {
+      const e = P.ev[i];
+      return { lat: e.lat, lon: e.lon, name: e.name, when: dateRange(iso(e.s), iso(e.f)), at: e.place, likely: !!e.likely };
+    }) : [],
+    style: cfg.style,
+    dots: P.ev.map((e) => ({ lat: e.lat, lon: e.lon, likely: !!e.likely })),
+    label: `Map of the trip from ${cfg.home.label}`,
+    keyText: "numbered: this trip's events in order · dots: the events the search weighed (the nearest each weekend)",
+    onPick: async (lat, lon) => {
+      saveHome({ label: await pointLabel(lat, lon), lat, lon });
+      const input = $("#am-home");
+      if (input) input.value = cfg.home.label;
+      resetView(host);
+      update(b);
+    },
+  });
 }
 
 async function renderAmPlan() {
@@ -353,9 +377,9 @@ async function renderAmPlan() {
   $("#stakes-line").innerHTML = `<b class="lk">${all.length.toLocaleString()}</b> sanctioned amateur events in ` +
     `${b.meta.years.join(" and ")} · US and Canada`;
   $("#meta-line").innerHTML = `events: PDGA · drive times: estimated`;
-  $("#pdga-attribution").innerHTML = `Event data © PDGA · PDGA Authorized Developer`;
+  $("#pdga-attribution").innerHTML = `Event data © PDGA · PDGA Authorized Developer · places © <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>), ZIP codes: US Census, map: <a href="https://www.naturalearthdata.com">Natural Earth</a>`;
 
-  el.innerHTML = notesHtml(b) + controlsHtml(b, all, places, likely) + `<div id="am-results"></div>`;
+  el.innerHTML = notesHtml(b) + controlsHtml(b, all, likely) + `<div id="am-results"></div>`;
   const go = (b2b = false) => update(b, b2b);
 
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
@@ -381,19 +405,15 @@ async function renderAmPlan() {
   el.querySelector("#am-b2b").addEventListener("click", () => { cfg.weeks = cfg.n; go(true); });
   el.querySelector("#am-any").addEventListener("click", () => { cfg.weeks = Infinity; go(); });
   el.querySelector("#am-fill").addEventListener("click", () => { cfg.n = Infinity; go(); });
-  const homeIn = el.querySelector("#am-home");
-  homeIn.addEventListener("change", () => {
-    const p = places.find((x) => x.label.toLowerCase() === homeIn.value.trim().toLowerCase());
-    if (p) { saveHome(p); go(); }
-  });
-  el.querySelector("#am-locate").addEventListener("click", () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((pos) => {
-      const { latitude: lat, longitude: lon } = pos.coords;
-      saveHome({ label: "your location", lat, lon });
-      homeIn.value = "your location";
+  wireFinder(el, "am-home", {
+    places: () => places.map((p) => ({ ...p, kind: "place", sub: "event town" })),
+    onPick: (h) => {
+      if (!h) return;   // a cleared box keeps the last home until another is picked
+      saveHome({ label: h.label, lat: h.lat, lon: h.lon });
+      const host = $("#am-map");
+      if (host) resetView(host);
       go();
-    }, () => { homeIn.placeholder = "Location unavailable — type a town"; });
+    },
   });
   go();
 }

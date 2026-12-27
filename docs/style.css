@@ -884,9 +884,58 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 #tp-results.tp-busy { opacity: .45; transition: opacity .15s; }
 #tp-results.tp-busy::before { content: "Working…"; display: block; font-size: var(--fs-small); color: var(--ink-2); margin-bottom: 6px; }
 
-/* ---------- amateur planner ---------- */
-.am-home { font: inherit; font-size: var(--fs-small); padding: 3px 6px; flex: 1 1 200px; max-width: 280px;
+/* ---------- the home finder (js/homefind.js), both planners ---------- */
+.hf { position: relative; flex: 1 1 220px; max-width: 340px; }
+.hf-in { font: inherit; font-size: var(--fs-small); padding: 4px 6px; width: 100%; box-sizing: border-box;
   border: 1px solid var(--grid-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+.hf-in:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.hf-list { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 2px 0;
+  list-style: none; background: var(--paper); border: 1px solid var(--grid-strong); border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 30%); max-height: 300px; overflow-y: auto; }
+.hf-list li { padding: 6px 8px; font-size: var(--fs-small); color: var(--ink); cursor: pointer; }
+.hf-list li[aria-selected="true"], .hf-list li:hover { background: var(--pend-fill); color: var(--pend-fill-ink); }
+.hf-list .hf-hint { color: var(--ink-3); cursor: default; font-style: italic; }
+.hf-list .hf-hint:hover { background: none; color: var(--ink-3); }
+.hf-sub { color: var(--ink-3); font-size: var(--fs-caption); }
+.hf-list li[aria-selected="true"] .hf-sub, .hf-list li:hover .hf-sub { color: inherit; }
+.hf-note { flex-basis: 100%; padding-left: 86px; margin-top: -4px; }
+@media (max-width: 560px) { .hf-note { padding-left: 0; } .hf { max-width: none; } }
+
+/* ---------- the planners' map (js/planmap.js) ----------
+   Water is the app chrome, land the data sheet, the trip the interactive
+   accent; a likely repeat keeps the planners' pending yellow. Strokes don't
+   scale with the zoom, so borders stay a hairline at every view. */
+.pm-host { margin: 4px 0 14px; }
+.pm-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pm-frame { border: 1px solid var(--grid-strong); border-radius: var(--radius); overflow: hidden; }
+.pm-svg { display: block; width: 100%; }
+.pm-labels text { fill: var(--ink-3); text-anchor: middle; dominant-baseline: middle; font-family: var(--font);
+  font-weight: 700; letter-spacing: .04em; opacity: .7; pointer-events: none; }
+.pm-picking .pm-svg { cursor: crosshair; }
+.pm-picking { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.pm-sea { fill: var(--chrome); }
+.pm-land path { fill: var(--paper-2); stroke: var(--grid-strong); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.pm-other path { fill: var(--paper); stroke: var(--grid); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.pm-lakes path { fill: var(--chrome); stroke: var(--grid); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.pm-dot { fill: var(--ink-3); opacity: .75; }
+.pm-dot.lk { fill: none; stroke: var(--pend); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pm-route line, .pm-route polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke;
+  stroke-linejoin: round; stroke-linecap: round; }
+.pm-route.hub line { stroke-dasharray: 5 4; }
+.pm-stop circle { fill: var(--accent); stroke: var(--chrome); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pm-stop.lk circle { fill: var(--pend-solid); }
+.pm-stop text, .pm-base text { text-anchor: middle; font-family: var(--font); font-weight: 700; }
+.pm-stop text { fill: var(--chrome); pointer-events: none; }
+.pm-stop { cursor: pointer; }
+.pm-base circle { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pm-base text { fill: var(--ink-2); pointer-events: none; }
+.pm-base { cursor: pointer; }
+.pm-base:hover circle, .pm-base:focus-visible circle { stroke: var(--accent); stroke-width: 2; }
+.pm-base:focus-visible { outline: none; }
+.pm-home path { fill: var(--ink); stroke: var(--chrome); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pm-key { margin: 4px 0 0; font-size: var(--fs-caption); color: var(--ink-3); }
+
+/* ---------- amateur planner ---------- */
 .am-tiers { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .am-tier { font-size: var(--fs-small); color: var(--ink-2); white-space: nowrap; cursor: pointer; }
 .am-tier input { accent-color: var(--accent); vertical-align: -2px; }
