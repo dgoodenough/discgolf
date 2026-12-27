@@ -185,7 +185,7 @@ roster's (`dgpt/simulate.py:243`); the play-in builder repeats it
 *Suggested:* one `ratings.resolve(pdga, fallback)` with the order written down
 once.
 
-#### 6. The schedule CSV is the bus between stages
+#### 6. The schedule CSV is the bus between stages *(fixed 2026-12-27: the run context)*
 
 `schedule.build` returns its rows, but 15 modules call `schedule.load()` again
 (18 call sites); `points` keeps a class cache that must be cleared by hand
@@ -197,7 +197,7 @@ parsed by two loaders (`schedule.load_calendar`, `schedule.py:133`, and
 *Suggested:* build a run context once per refresh — schedule rows, roles,
 ratings, standings — and pass it down; keep one reader per file.
 
-#### 7. Standings are computed twice per division in every refresh
+#### 7. Standings are computed twice per division in every refresh *(fixed 2026-12-27)*
 
 `refresh` computes the table and hands it to `banked` (`dgpt/refresh.py:150`);
 `simulate._build_roster` calls `standings.compute` again
@@ -206,6 +206,17 @@ pairings again. `validate` and `banked.run_checks` compute their own copy,
 which is right for checks meant to stand apart.
 
 *Suggested:* pass the refresh's table into `simulate.run`.
+
+*Done (with item 6):* `dgpt/context.py`. refresh builds one `Context` after
+`schedule.build` (the schedule as written, the odds-only events, the live
+sets, the roles, each division's standings table, computed once) and passes
+it to every stage; a stage called alone builds one from disk. Measured on one
+refresh: live-schedule reads 22 → 2 (the build's own, the context's), odds-only
+reads 7 → 2, standings computes 6 → 2, and every published file, projection
+CSV and tracked-state row identical to the run before it, timestamps aside.
+`simulate._prior_rows` now uses `schedule.load(path)`, though the frozen 2026
+schedule is still read once per use (six times a refresh); season2027.load still
+parses `schedule_2027.csv` on its own.
 
 #### 8. Two playoff schemas ride in every bundle and in the history
 
@@ -300,7 +311,7 @@ refresh has decided to run. When a refresh fails, the loop restores only
 *Suggested:* hash the file as it stands in the gate, and leave the sweep to
 refresh.
 
-#### 17. Season and run state live in mutable globals
+#### 17. Season and run state live in mutable globals *(JOMEZ_TIDS deleted 2026-12-27; the rest open)*
 
 `config.use_season` rewrites about 30 module globals and re-runs hooks that
 move module-level paths (`dgpt/config.py:120`). `schedule.build` fills

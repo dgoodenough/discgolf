@@ -95,8 +95,8 @@ the source note too.
 - [x] **Scorecard ignores flagged days** *(fix first: changes what the site shows)* — `scorecard.grade` should apply evaluate's `--exclude-flagged` logic (2026-07-24..26). (source: notes/LINEAGE.md §3) — Owner: agent — **Done 2026-12-27:** left out and listed on the tab; archived 2026 card regenerated.
 - [ ] **Join players on PDGA numbers, not names** — tour-card list, StatMando card lists, validate, invitational fallback. (source: notes/LINEAGE.md §4) — Owner: unassigned
 - [ ] **One rating resolver** — standings, roster and play-in each pick between four rating sources. (source: notes/LINEAGE.md §5) — Owner: unassigned
-- [ ] **Run context instead of re-reading the schedule CSV** — 18 `schedule.load()` calls; `schedule_2027.csv` has two loaders, and `simulate._prior_rows` re-implements the schedule parser. (source: notes/LINEAGE.md §6) — Owner: unassigned
-- [ ] **Compute standings once per refresh** — `simulate.run` recomputes the table refresh already has. (source: notes/LINEAGE.md §7) — Owner: unassigned
+- [x] **Run context instead of re-reading the schedule CSV** — 18 `schedule.load()` calls; `schedule_2027.csv` has two loaders, and `simulate._prior_rows` re-implements the schedule parser. (source: notes/LINEAGE.md §6) — Owner: agent — **Done 2026-12-27:** `dgpt/context.py`; live-schedule reads per refresh 22 → 2, output identical.
+- [x] **Compute standings once per refresh** — `simulate.run` recomputes the table refresh already has. (source: notes/LINEAGE.md §7) — Owner: agent — **Done 2026-12-27:** 6 → 2 per refresh (one per division).
 - [ ] **Retire the flat 2026 playoff fields** — after item 1; readers move to `meta.playoffs` / `players[].playoffs[role]`. (source: notes/LINEAGE.md §8) — Owner: unassigned
 - [ ] **One snapshot-row builder** — `movers._live_endpoint` duplicates `snapshot._rows`. (source: notes/LINEAGE.md §9) — Owner: unassigned
 - [ ] **Pass the bundle in memory to movers / feed / scorecard** — instead of re-reading `docs/data/<div>.json`. (source: notes/LINEAGE.md §10) — Owner: unassigned
@@ -106,7 +106,7 @@ the source note too.
 - [ ] **One points-curve builder** — `simulate._curve_vector` and `export.curve_vector` from `points.event_curve`. (source: notes/LINEAGE.md §14) — Owner: unassigned
 - [ ] **Move amplan off the tourscan prototype** — shared pull, drive fit and weekend rule. (source: notes/LINEAGE.md §15) — Owner: unassigned
 - [ ] **Make livecheck read-only** — its ratings call can sweep the API and rewrite `current_ratings.json`. (source: notes/LINEAGE.md §16) — Owner: unassigned
-- [ ] **Delete `config.JOMEZ_TIDS`** — written in three places, read nowhere. (source: notes/LINEAGE.md §17) — Owner: unassigned
+- [x] **Delete `config.JOMEZ_TIDS`** — written in three places, read nowhere. (source: notes/LINEAGE.md §17) — Owner: agent — **Done 2026-12-27.**
 - [ ] **One field-overrides file** — `overrides/fields.csv` (missing) and `known_fields.json` (2026 only) have opposite precedence. (source: notes/LINEAGE.md §18) — Owner: unassigned
 - [ ] **PDGA ids in the tour planner's events** — `events_2027.csv` has no id to link to the forecast or the PDGA. (source: notes/LINEAGE.md §19) — Owner: unassigned
 - [ ] **Post-rollover name sweep** — stale docstrings, hardcoded `tourcards_2027/` and `tourcard_2026_*` paths, `cup_stats` in sideodds. (source: notes/LINEAGE.md §20) — Owner: unassigned

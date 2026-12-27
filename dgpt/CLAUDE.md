@@ -42,6 +42,9 @@ name `history_<div>.csv`, later seasons are `history_<div>_<season>.csv`.
 
 ```
 schedule.build()        the season's points events (spec mode: PDGA listing / DGPT calendar)
+  -> Context            dgpt/context.py: the schedule, odds-only events, live sets,
+                        roles and per-division standings, read once and passed to
+                        every stage below as `ctx`
   -> points.refresh_classes()
 invariants.live_violations()   ingest checks, early: they gate the snapshot
 standings.compute()     per division, from banked results
@@ -163,6 +166,11 @@ not depend on the evictable results cache. A few event-divisions per refresh
 to PDGA numbers by exact name through the archive); a player not on it has no
 known age, and `ages.age_on` returns None.
 
+`context.py` is the refresh's shared view: a stage that takes `ctx` reads
+the schedule and standings from it, and a stage called on its own (a test, a
+CLI) builds one from disk with `Context.from_disk()`. Add a new stage's reads
+there rather than calling `schedule.load()` again.
+
 Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 (public live scoring, no auth), `ratings`, `fields` (who plays what),
 `config` + `season` + `points` (the season's rules), `postseason` (the
@@ -236,7 +244,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 524 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 527 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
