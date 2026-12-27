@@ -35,7 +35,7 @@ the source note too.
 - [ ] **2027 doubles registration URL** — ask the owner once the PDGA creates the 2027 Doubles event (it always appears before the registration). (source: notes/SEASON_ROLLOVER.md §5b item 17) — Owner: needs you, later
 - [ ] **Play-in seats from signup placeholders** — check signup lists weekly for placeholder entries naming a qualification spot, and feed them to the participation model as seats not yet assigned. (source: notes/SEASON_ROLLOVER.md §5b item 18) — Owner: rollover
 - [ ] **Backfill 2027 PDGA ids** — 3 of 29 points events known (Cherry Blossom 109873, Blue Ridge 109368, Tulsa 109619; the rest aren't on the PDGA yet, 2026-12-19); re-search as the PDGA creates events. (source: notes/SEASON_ROLLOVER.md §5b item 16) — Owner: rollover
-- [ ] **Confirm five age-list names** — `data/player_ages.csv` leaves Rainers Bolodis, Kona Montgomery, Anniken Steen and Ben Callaway unmatched with a suggested entrant in `note`, and KJ Nybo with none; fill `pdga_number` by hand, then `python -m dgpt.ages --match`. Two exact matches (Joshua Anthon, Linus Carlsson) were outside the archived Worlds field and are noted for a check. — Owner: needs you
+- [x] **Confirm five age-list names** — Rainers Bolodis, Kona Montgomery, Anniken Steen, Ben Callaway (spelled differently in the archive) and KJ Nybo (retired, PDGA 28903) had no exact match; Joshua Anthon and Linus Carlsson matched outside the archived Worlds field. — Owner: needs you — **Done 2026-12-27:** all seven confirmed by the owner and noted in `note`; all 116 rows carry a PDGA number.
 - [ ] **EuroTour Tour Card displacement** — resolve the ET card race jointly with 2028 Full Tour Card qualification. Parked: high coupling for a one-or-two-spot payoff. (source: notes/MODEL_IDEAS.md §Backlog) — Owner: needs you
 
 ## Pipeline & hardening
@@ -126,7 +126,7 @@ the source note too.
 ## Also done this offseason (not on the original list)
 
 - [x] **Round archive** — every banked event-division's cards, hole by hole, in `data/archive/<season>/` (events, layouts with par and length per hole and SSA, rounds with hole scores, round rating, card and tee time). 2026 backfilled: 51 event-divisions, 13,117 player-rounds; every scored card's holes sum to its round score. (`dgpt/archive.py`, notes/LINEAGE.md)
-- [x] **Player ages** — `data/player_ages.csv` from Ultiworld's 2026 Pro Worlds list (ages as of 2026-08-25), 111 of 116 matched to PDGA numbers by exact name; players not on it have no known age. (`dgpt/ages.py`)
+- [x] **Player ages** — `data/player_ages.csv` from Ultiworld's 2026 Pro Worlds list (ages as of 2026-08-25), all 116 matched to PDGA numbers (111 by exact name, 5 confirmed by hand); players not on it have no known age. (`dgpt/ages.py`)
 
 - [x] **Live forecast rolled to 2027** — season specs (`data/seasons/<year>.json`), events found by role, Ivy Hill / KC Wide Open playoffs, USDGC as an MPO major, per-season history; merged in #89 and live since 2026-12-19 (notes/SEASON_ROLLOVER.md).
 - [x] **2026 archived, season dropdown** — `docs/archive/2026/`, `#2026/...` links.
