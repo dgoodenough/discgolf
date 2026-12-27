@@ -21,7 +21,14 @@ When it runs. refresh.capture() archives every event-division the schedule has
 banked and the archive does not hold yet, a few per run. A past season is
 backfilled by hand, since live scoring still serves finished events:
 
-    python -m dgpt.archive --season 2026
+    python -m dgpt.archive --season 2026              # a season the pipeline ran
+    python -m dgpt.archive --season 2025 --discover   # one it never did
+
+A season the pipeline never ran has no schedule file and no season spec, so
+`--discover` builds its event list from PDGA's public event search (Elite
+Series, majors, the USDGC), classifies each event by name, takes its dates and
+divisions from live scoring, and writes data/archive/<season>/schedule.csv,
+which the archive reads from then on.
 
 Additive capture: a failure never costs the forecast its publish, and an
 event-division whose sheets cannot all be read is skipped whole and retried on
@@ -91,10 +98,17 @@ def archived(year: int) -> set[tuple[int, str]]:
 
 
 def season_events(year: int, ctx=None) -> list[dict]:
-    """A season's points events and odds-only events, as its schedule files say."""
+    """A season's points events and odds-only events, as its schedule files say.
+
+    A season with no spec (one the pipeline never ran) is read from its own
+    discovered list, data/archive/<season>/schedule.csv (see discover)."""
     if year == config.SEASON:
         return (ctx.schedule + ctx.side) if ctx else schedule.load() + sideodds.load()
-    spec = season.load(year)
+    try:
+        spec = season.load(year)
+    except season.SeasonError:
+        own = season_dir(year) / "schedule.csv"
+        return schedule.load(own) if own.exists() else []
     rows = schedule.load(config.DATA_DIR / spec.schedule["live_csv"])
     side_csv = spec.schedule.get("side_csv")
     if side_csv:
@@ -289,13 +303,110 @@ def _archive(year: int, today: str, max_events: int | None, ctx=None) -> str:
             + (f", {left} left" if left > 0 else ""))
 
 
+# ------------------------------------------------- a season the pipeline never ran
+
+SEARCH = ("https://www.pdga.com/tour/search?date_filter%5Bmin%5D%5Bdate%5D={y}-01-01"
+          "&date_filter%5Bmax%5D%5Bdate%5D={y}-12-31&Tier%5B%5D={tier}&page={page}")
+SEARCH_TIERS = ("ES", "M", "XM")
+# Pro events only: these never belong in a pro season's archive
+SKIP_NAMES = ("Match Play", "Masters", "Amateur", "Junior", "Collegiate")
+
+
+def classify(name: str, tier: str) -> str | None:
+    """A searched event's class, by its name (the 2026 pdga_listing rules), or
+    None to leave it out. The USDGC carried no DGPT points before 2027."""
+    if any(s in name for s in SKIP_NAMES):
+        return None
+    if tier == "XM":
+        return "odds_only" if "United States Disc Golf Championship" in name else None
+    if tier == "M":
+        return "major"
+    if "Doubles" in name:
+        return "doubles"
+    if "Pro Tour Championship" in name or "Powerball Cup" in name:
+        return "championship"
+    if name.startswith("DGPT Playoffs"):
+        return "playoff"
+    if name.startswith("DGPT+") or name.startswith("DGPT +"):
+        return "elite_plus"
+    return "elite" if name.startswith("DGPT") else None
+
+
+def _search(year: int, tier: str) -> list[tuple[int, str, str]]:
+    """(tournament id, name, class) rows of PDGA's public event search."""
+    import html
+    import re
+    out, seen = [], set()
+    for page in range(5):
+        raw = live_api._fetch_page(SEARCH.format(y=year, tier=tier, page=page))
+        found = 0
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", raw, re.S):
+            m = re.search(r'href="/tour/event/(\d+)">([^<]+)</a>', row)
+            if not m or int(m.group(1)) in seen:
+                continue
+            cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+                     for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+            seen.add(int(m.group(1)))
+            found += 1
+            out.append((int(m.group(1)), html.unescape(m.group(2)).strip(),
+                        next((c for c in cells if c in ("Pro", "Pro-Am", "Am")), "")))
+        if not found:
+            break
+    return out
+
+
+def discover(year: int) -> list[dict]:
+    """Build and write data/archive/<year>/schedule.csv; returns its rows.
+
+    Dates and divisions come from live scoring, the source the cards will be
+    read from; an event live scoring does not have is left out and named.
+    """
+    rows = []
+    for tier in SEARCH_TIERS:
+        for tid, name, klass in _search(year, tier):
+            cls = classify(name, tier)
+            if cls is None or klass == "Am":
+                continue
+            try:
+                ev = live_api.fetch_event(tid, cache=True)
+            except Exception as e:  # noqa: BLE001 - say which, keep going
+                print(f"  {tid} {name}: not on live scoring ({type(e).__name__}), left out")
+                continue
+            divs = {d.get("Division") for d in ev.get("Divisions") or []}
+            if cls != "doubles" and "MPO" in divs:
+                # a team event that is not named as one would be graded as singles
+                first = live_api.fetch_round(tid, "MPO", 1, cache=True).get("scores") or []
+                if any(s.get("Teammates") for s in first):
+                    cls = "doubles"
+            rows.append({
+                "tournament_id": tid, "name": name, "cls": cls,
+                "start_date": ev.get("StartDate"), "end_date": ev.get("EndDate"),
+                "mpo": "MPO" in divs, "fpo": "FPO" in divs,
+                "fpo_points": "FPO" in divs and cls not in ("odds_only",),
+                "completed": True,
+            })
+    rows.sort(key=lambda r: (r["start_date"], r["tournament_id"]))
+    path = season_dir(year) / "schedule.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=schedule.FIELDS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    return rows
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Archive banked events' round sheets.")
     ap.add_argument("--season", type=int, default=config.SEASON,
                     help="the season to archive (default: the live one)")
     ap.add_argument("--max", type=int, default=None,
                     help="stop after this many event-divisions (default: all)")
+    ap.add_argument("--discover", action="store_true",
+                    help="first build the season's event list from PDGA's public search")
     args = ap.parse_args()
+    if args.discover:
+        found = discover(args.season)
+        print(f"discovered {len(found)} events -> {season_dir(args.season) / 'schedule.csv'}")
     print(backfill(args.season, args.max))
 
 

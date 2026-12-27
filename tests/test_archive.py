@@ -113,3 +113,44 @@ def test_the_refresh_archives_a_bounded_number_per_run(tiny_world, fake_api, mon
     monkeypatch.setattr(archive, "MAX_EVENTS_PER_RUN", 1)
     assert archive.record("2026-12-27").endswith("left")
     assert len(_read(archive.season_dir(config.SEASON) / "events.csv")) == 1
+
+
+# --------------------------------------------------- a season the pipeline never ran
+
+def test_classify_reads_the_class_from_the_name():
+    assert archive.classify("DGPT - Ale Open presented by Discraft", "ES") == "elite"
+    assert archive.classify("DGPT+ Discraft Ledgestone Open", "ES") == "elite_plus"
+    assert archive.classify("DGPT Playoffs - Green Mountain Championship", "ES") == "playoff"
+    assert archive.classify("DGPT Playoffs - The 10th Disc Golf Pro Tour Championship", "ES") == "championship"
+    assert archive.classify("2026 DGPT Doubles Championship at The Preserve", "ES") == "doubles"
+    assert archive.classify("DGPT Match Play Championship presented by Pound", "ES") is None
+    assert archive.classify("2025 PDGA Professional World Championships", "M") == "major"
+    assert archive.classify("2025 PDGA Professional Masters World Championships", "M") is None
+    assert archive.classify("2025 United States Disc Golf Championship", "XM") == "odds_only"
+    assert archive.classify("2025 Collegiate Disc Golf National Championships", "XM") is None
+
+
+def _search_page(rows):
+    return "".join(f'<tr><td><a href="/tour/event/{tid}">{name}</a></td><td>{klass}</td></tr>'
+                   for tid, name, klass in rows)
+
+
+def test_discover_writes_a_season_list_the_archive_then_reads(fake_api, fake_pages):
+    fake_pages.pages[archive.SEARCH.format(y=2025, tier="ES", page=0)] = _search_page([
+        (701, "DGPT - Test Open", "Pro"), (702, "DGPT Match Play Championship", "Pro"),
+        (703, "DGPT - Hidden Doubles", "Pro")])
+    fake_pages.pages[archive.SEARCH.format(y=2025, tier="M", page=0)] = _search_page([
+        (704, "2025 PDGA Champions Cup", "Pro"), (705, "2025 Amateur Worlds", "Am")])
+    for tid, start in ((701, "2025-03-01"), (703, "2025-06-01"), (704, "2025-05-01")):
+        fake_api.event(tid, {"StartDate": start, "EndDate": start[:-2] + "03",
+                             "Divisions": [{"Division": "MPO"}, {"Division": "FPO"}]})
+        teams = [{"PDGANum": 2}] if tid == 703 else []
+        fake_api.round(tid, "MPO", 1, round_payload([{**row(1, "A"), "Teammates": teams}]))
+
+    rows = archive.discover(2025)
+    assert [(r["tournament_id"], r["cls"]) for r in rows] == [
+        (701, "elite"), (704, "major"), (703, "doubles")]   # by date; a team sheet is doubles
+    assert (archive.season_dir(2025) / "schedule.csv").exists()
+    back = archive.season_events(2025)          # 2025 has no season spec: the list is read
+    assert [r["tournament_id"] for r in back] == [701, 704, 703]
+    assert all(r["completed"] and r["mpo"] and r["fpo"] for r in back)
