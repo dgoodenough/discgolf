@@ -687,7 +687,10 @@ schedule's names:
 
 `tests/test_project_2027.py` follows these names. `data/tourplan/events_2027.csv`
 still carries the PDGA scrape's old names; it is rebuilt by
-`python -m dgpt.tourplan`, so it has been left alone. **Added 2026-12-20 (owner):**
+`python -m dgpt.tourplan`, so it has been left alone. (Since 2026-12-27 the
+Tour planner takes its DGPT stops and majors from `schedule_2027.csv` itself
+and only its other A-tiers from the scrape, so these names no longer reach
+the page.) **Added 2026-12-20 (owner):**
 the Latvian Open (270035, Riga, Sep 3–5) as a EuroTour A-tier, category 3
 (150 for a win), and the European Open's location as Nol, Sweden. The
 announcement counts three EuroTour A-tiers; with Latvia the DGPT page shows

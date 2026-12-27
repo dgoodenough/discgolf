@@ -30,8 +30,8 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `projection.js` | the two experimental tables (2027, EuroTour) |
 | `scorecard.js` | the Scorecard tab: reliability curve and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
-| `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json` |
-| `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search` |
+| `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json`; the "+ Likely repeats" mode plays its `likely` events |
+| `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search`; the "+ Likely repeats" mode adds its `likely` rows |
 | `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js` |
 
 **The import graph is layered and must stay acyclic.** `core` imports nothing;
@@ -62,6 +62,13 @@ missing file is no panel rather than a broken tab. `scorecard` imports only
 `amplan` imports `core`, `tooltip` and `tourplan-search` and reads
 `data/amplan.json` (`dgpt/amplan.py`). The trip formatters both planners share
 (`dateRange`, `hm`, `hrs`, `esc`, `plural`) live in `core`.
+
+Both planners mark a likely repeat (`dgpt/repeats.py`: held the last two
+years, not listed yet) the same way: a dashed yellow `.tp-likely` tag, "≈"
+before its dates, and its name linked to the last edition's PDGA page. A
+Tour planner venue marked `est` has no OSRM times; `isHome` in
+`tourplan-search` keeps it out of the home bases unless likely repeats are in
+play, so the sanctioned ranking never sees it, and its legs show "~".
 
 `whatif` sits one layer above `projection` because it reuses `loadProj` — the
 two tabs read the same 2027 bundle, and fetching it twice would be a second

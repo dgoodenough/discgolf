@@ -16,7 +16,14 @@
                   found the exact best trip for every home tested.
 
    After pruning it is the Tour planner's own search (tourplan-search.js) on
-   a few hundred events: a few milliseconds, so no worker. */
+   a few hundred events: a few milliseconds, so no worker.
+
+   One alternate mode: "+ Likely repeats" adds the bundle's `likely` rows,
+   events held the two previous years that aren't sanctioned for the year
+   yet (dgpt/repeats.py). Next season's B and C-tiers are sanctioned through
+   the winter, so in December most of what a reader will actually play next
+   summer is only in this mode. Each is marked, dated "≈", and linked to its
+   last edition. */
 
 import { $, bust, dateRange, esc, hm, hrs, plural } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
@@ -33,9 +40,13 @@ const STYLES = [
   ["hub", "Home base", "Drive home after every event, and out again to the next"],
   ["road", "Road trip", "Drive event to event; home only at the start and the end"],
 ];
+const CALS = [
+  ["0", "Sanctioned", "Only events sanctioned so far"],
+  ["1", "+ Likely repeats", "Also events held the last two years that aren't sanctioned for this season yet"],
+];
 const HOME_KEY = "amplan.home";
 
-const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null };
+const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false };
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadAm() {
@@ -78,6 +89,18 @@ function rows(b) {
   }));
 }
 
+/* The likely repeats, in the same shape; absent from bundles before them. */
+function likelyRows(b) {
+  if (!b.likely || !b.meta.likely_fields) return [];
+  const F = Object.fromEntries(b.meta.likely_fields.map((f, i) => [f, i]));
+  return b.likely.map((r) => ({
+    id: r[F.id], name: r[F.name], tier: r[F.tier], amOnly: r[F.am_only] === 1,
+    s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
+    place: b.places[r[F.place]], reg: "", held: r[F.held], likely: true,
+    year: Number(iso(r[F.start]).slice(0, 4)),
+  }));
+}
+
 /* Distinct places with a coordinate each, for the home picker. */
 function placeList(all) {
   const m = new Map();
@@ -88,8 +111,9 @@ function placeList(all) {
 /* The search problem for one home: the year's events in the chosen tiers,
    pruned to the K nearest home each weekend, with a small distance matrix
    over them (home at index 0) in the shape tourplan-search expects. */
-function problem(b, all, home) {
-  const pool = all.filter((e) => e.year === cfg.year && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
+function problem(b, all, home, likely = []) {
+  const src = cfg.likely ? all.concat(likely) : all;
+  const pool = src.filter((e) => e.year === cfg.year && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
   const byWk = new Map();
   for (const e of pool) {
     const d = driveMin(b, home.lat, home.lon, e.lat, e.lon);
@@ -148,8 +172,11 @@ function rangeHtml(id, label, unit, tip) {
     <output class="tp-n-out" id="${id}-out"></output><span class="tp-unit">${unit}</span></div>`;
 }
 
-function controlsHtml(b, all, places) {
-  const years = b.meta.years.map((y) => [y, `${y}`, `${all.filter((e) => e.year === y).length} events`]);
+function controlsHtml(b, all, places, likely) {
+  const years = b.meta.years.map((y) => {
+    const n = all.filter((e) => e.year === y).length, m = likely.filter((e) => e.year === y).length;
+    return [y, `${y}`, `${n.toLocaleString()} events sanctioned${m ? `, ${m.toLocaleString()} likely repeats` : ""}`];
+  });
   return `<div class="pv-panel">
     <div class="pv-head"><h2>Plan a season</h2><span class="pv-form">${all.length.toLocaleString()} amateur events · alpha</span></div>
     <div class="pv-body tp-controls">
@@ -159,6 +186,8 @@ function controlsHtml(b, all, places) {
         <datalist id="am-places">${places.map((p) => `<option value="${esc(p.label)}">`).join("")}</datalist>
         <button type="button" class="tp-max" id="am-locate">Use my location</button></div>
       <div class="tp-row"><span class="tp-label">Season</span>${segHtml("year", years, cfg.year)}</div>
+      ${likely.length ? `<div class="tp-row"><span class="tp-label">Calendar</span>${segHtml("likely", CALS, cfg.likely ? "1" : "0")}
+        <span id="am-cal-note" class="tp-unit"></span></div>` : ""}
       <div class="tp-row"><span class="tp-label">Tiers</span><div class="am-tiers">${TIERS.map(([t, label, tip]) =>
         `<label class="am-tier" ${tip ? tipAttrs(tip) : ""}><input type="checkbox" value="${t}" ${cfg.tiers.has(t) ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
       <div class="tp-row"><span class="tp-label">Style</span>${segHtml("style", STYLES, cfg.style)}</div>
@@ -174,7 +203,10 @@ function controlsHtml(b, all, places) {
     </div></div>`;
 }
 
-const eventLink = (e) => `<a href="https://www.pdga.com/tour/event/${e.id}" target="_blank" rel="noopener">${esc(e.name)}</a>`;
+const eventLink = (e) => `<a href="https://www.pdga.com/tour/event/${e.id}" target="_blank" rel="noopener"${e.likely
+  ? ` ${tipAttrs(`Links to the ${e.held[e.held.length - 1]} edition`)}` : ""}>${esc(e.name)}</a>`;
+const likelyTag = (e) => (e.likely ? ` <span class="tp-likely" ${tipAttrs(`Likely repeat: held in ${e.held.join(" and ")}, ` +
+  "not sanctioned for this season yet. Dates are last year's, moved to the same weekend.")}>likely</span>` : "");
 
 function itineraryHtml(b, P, trips) {
   const hub = cfg.style === "hub";
@@ -191,16 +223,17 @@ function itineraryHtml(b, P, trips) {
       const gap = x > 0 ? l.e.wk - legs[x - 1].e.wk - 1 : 0;
       const drive = hub ? l.there + l.back : l.there;
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
-        `<tr><td class="tp-when">${dateRange(iso(l.e.s), iso(l.e.f))}</td>
-          <td><span class="tp-cat">${esc(l.e.tier)}</span> ${eventLink(l.e)}
+        `<tr${l.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${l.e.likely ? "≈ " : ""}${dateRange(iso(l.e.s), iso(l.e.f))}</td>
+          <td><span class="tp-cat">${esc(l.e.tier)}</span> ${eventLink(l.e)}${likelyTag(l.e)}
             <span class="tp-at">${esc(l.e.place)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}</span></td>
           <td class="num tp-drive">${drive ? "~" + hm(drive) : "—"}</td></tr>`;
     }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}</td>
         <td class="num tp-drive">${homeLeg ? "~" + hm(homeLeg) : "—"}</td></tr>`);
+    const nLk = S.filter((e) => e.likely).length;
     return `<details class="tp-trip-block"${k === 0 ? " open" : ""}>
       <summary class="tp-trip-head"><b>${k === 0 ? "Best trip" : `Option ${k + 1}`}</b> ·
         ${dateRange(iso(S[0].s), iso(S[S.length - 1].f))} · ${plural(S.length, "event")} over ${plural(weeks, "weekend")}${off ? ` (${off} off)` : ""} ·
-        <b>~${hrs(t.total)}</b> driving · longest leg ~${hm(longest)}</summary>
+        <b>~${hrs(t.total)}</b> driving · longest leg ~${hm(longest)}${nLk ? ` · <span class="tp-likely">${nLk} likely</span>` : ""}</summary>
       <div class="pv-scroll"><table class="table-ledger pv-tbl tp-legs">
         <thead><tr><th>Dates</th><th>Event</th><th class="num">${hub ? "Round trip" : "Drive there"}</th></tr></thead>
         <tbody>${rowsHtml}</tbody></table></div></details>`;
@@ -224,13 +257,16 @@ function notesHtml(b) {
         day.</li>
       <li>Events are PDGA-sanctioned, open to amateurs (Am or Pro-Am), not cancelled, not leagues. Divisions aren't
         checked: an event listed Pro-Am may not offer yours.</li>
-      <li>Next season fills in as events are sanctioned — B and C-tier dates are approved through the winter.</li>
+      <li>Next season fills in as events are sanctioned — B and C-tier dates are approved through the winter.${b.meta.likely && b.meta.likely.n
+        ? ` <i>+ Likely repeats</i> fills the gap with events held each of the last two years that aren't sanctioned yet,
+        matched year to year by name, place and weekend. They're a guess, not a schedule: dates are last year's moved
+        to the same weekend, and each links to its last edition, not a registration page.` : ""}</li>
     </ul></details>`;
 }
 
 /* ---------- the run ---------- */
 
-let all = null, places = null;
+let all = null, places = null, likely = null;
 
 function syncSliders(span, weeks, n, fitMax) {
   const w = $("#am-w"), nn = $("#am-n");
@@ -254,9 +290,15 @@ function update(b, backToBack = false) {
     el.innerHTML = `<p class="pv-intro">Tick at least one tier.</p>`;
     return;
   }
+  const calNote = $("#am-cal-note");
+  if (calNote) {
+    const n = all.filter((e) => e.year === cfg.year).length, m = likely.filter((e) => e.year === cfg.year).length;
+    calNote.textContent = m ? `${n.toLocaleString()} sanctioned + ${m.toLocaleString()} likely in ${cfg.year}`
+      : `no likely repeats for ${cfg.year}`;
+  }
   let P, fitMax;
   for (let guard = 0; guard < 60; guard++) {
-    P = problem(b, all, cfg.home);
+    P = problem(b, all, cfg.home, likely);
     cfg.weeks = Math.max(MIN_LEN, Math.min(cfg.weeks, P.span));
     fitMax = maxFit(P.ev, P.M, P.nv, cfg.weeks);
     cfg.n = Math.max(Math.min(cfg.n, fitMax, cfg.weeks), Math.min(MIN_LEN, fitMax));
@@ -264,9 +306,10 @@ function update(b, backToBack = false) {
     cfg.weeks = cfg.n;
   }
   syncSliders(P.span, cfg.weeks, cfg.n, fitMax);
-  const near = P.pool.filter((e) => driveMin(b, cfg.home.lat, cfg.home.lon, e.lat, e.lon) <= 180).length;
-  const head = `<p class="pv-lede">${near.toLocaleString()} of ${P.pool.length.toLocaleString()} matching ${cfg.year}
-    events are within about 3 hours of ${esc(cfg.home.label)}.</p>`;
+  const nearby = P.pool.filter((e) => driveMin(b, cfg.home.lat, cfg.home.lon, e.lat, e.lon) <= 180);
+  const nearLk = nearby.filter((e) => e.likely).length;
+  const head = `<p class="pv-lede">${nearby.length.toLocaleString()} of ${P.pool.length.toLocaleString()} matching ${cfg.year}
+    events${nearLk ? ` (${nearLk.toLocaleString()} of them likely repeats)` : ""} are within about 3 hours of ${esc(cfg.home.label)}.</p>`;
   const trips = cfg.n >= MIN_LEN ? tripsFrom(0, P.ev, P.M, P.nv, cfg.n, cfg.weeks, cfg.style) : [];
   const seen = new Set(), alts = [];
   for (const t of trips) {
@@ -299,7 +342,8 @@ async function renderAmPlan() {
     return;
   }
   all ||= rows(b);
-  places ||= placeList(all);
+  likely ||= likelyRows(b);
+  places ||= placeList(all.concat(likely));
   if (cfg.year == null) {
     // next season once it has enough of a calendar to plan around
     const [y0, y1] = b.meta.years;
@@ -311,13 +355,13 @@ async function renderAmPlan() {
   $("#meta-line").innerHTML = `events: PDGA · drive times: estimated`;
   $("#pdga-attribution").innerHTML = `Event data © PDGA · PDGA Authorized Developer`;
 
-  el.innerHTML = notesHtml(b) + controlsHtml(b, all, places) + `<div id="am-results"></div>`;
+  el.innerHTML = notesHtml(b) + controlsHtml(b, all, places, likely) + `<div id="am-results"></div>`;
   const go = (b2b = false) => update(b, b2b);
 
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
     btn.addEventListener("click", () => {
       const k = seg.dataset.key;
-      cfg[k] = k === "year" ? +btn.dataset.v : btn.dataset.v;
+      cfg[k] = k === "year" ? +btn.dataset.v : k === "likely" ? btn.dataset.v === "1" : btn.dataset.v;
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === btn));
       go();
     })));
@@ -354,4 +398,4 @@ async function renderAmPlan() {
   go();
 }
 
-export { renderAmPlan, tierGroups, problem, rows };
+export { renderAmPlan, tierGroups, problem, rows, likelyRows };

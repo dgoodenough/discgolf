@@ -867,6 +867,12 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 .tp-cat { display: inline-block; min-width: 3.6em; text-align: center; font-size: var(--fs-caption);
   border: 1px solid var(--grid-strong); border-radius: var(--radius); padding: 0 4px; color: var(--ink-2); }
 .tp-elite, .tp-major { color: var(--ink); font-weight: 700; }
+/* Likely repeats (both planners): yellow is "pending" in the palette —
+   predicted, not sanctioned. Dashed so it reads apart from a category box. */
+.tp-likely { display: inline-block; font-size: var(--fs-caption); color: var(--pend);
+  border: 1px dashed var(--pend); border-radius: var(--radius); padding: 0 4px; }
+.tp-lk-row .tp-when { color: var(--pend); }
+.tp-lk-name { font-style: italic; }
 @media (max-width: 560px) { .tp-label { flex-basis: 100%; } }
 .tp-range { flex: 1 1 160px; max-width: 320px; }
 .tp-n-out { min-width: 2ch; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
