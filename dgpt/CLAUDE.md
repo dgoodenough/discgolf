@@ -222,7 +222,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 513 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 514 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
@@ -233,3 +233,7 @@ holds captured PDGA payloads (the regression corpus from
 `notes/HARDENING.md` item 1); `tests/fixtures/capture.py` adds new ones. When a
 live-API shape change bites, the fix is a fixture plus a test, not just a
 patch — that file has already changed shape six times this season.
+A new module-level path into `docs/data/` or `data/cache/` (an output
+bundle, a cache file) goes in `tests/conftest.py`'s `REPO_OUTPUTS`, which
+re-roots it at `tmp_path` for every test; `tests/test_isolation.py` fails
+until it is listed, and the suite fails if it changed either directory.
