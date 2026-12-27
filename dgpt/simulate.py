@@ -68,6 +68,30 @@ def player_sd(division: str, ratings) -> np.ndarray | None:
     m = SD_BY_RATING[division]
     rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
     return ROUND_SD * rel
+
+
+# Each player's record against their rating (dgpt/record.py), the model lab's
+# biggest gain in both divisions (notes/MODEL_IDEAS.md §3). None is off; set
+# it to record.WEIGHT ({division: share of the record that carries}) to switch
+# it on. On, the score model draws every player at their *model rating*, the
+# official rating shifted by their record, and reads it wherever it read the
+# rating: the field average, the spread under SD_BY_RATING, doubles teams, the
+# play-in, the Cup, the pre-event display stats, side events (sideodds) and
+# project.py. The official rating stays what is shown and recorded; the
+# bundle gains players[].model_rating and meta.rating_record. Off, nothing
+# reads the archive and every number is unchanged.
+RATING_RECORD: dict | None = None
+
+
+def draw_ratings(division: str, pdga_numbers, ratings) -> np.ndarray:
+    """The ratings the score model draws with: `ratings` as given while
+    RATING_RECORD is off, else each shifted by the player's record."""
+    ratings = np.asarray(ratings, dtype=float)
+    if RATING_RECORD is None:
+        return ratings
+    from . import record
+    return record.model_ratings(division, pdga_numbers, ratings, RATING_RECORD[division],
+                                RATING_PTS_PER_STROKE[division])
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
 
@@ -160,6 +184,7 @@ class SimResult:
     invite_meta: dict = field(default_factory=dict)    # key -> {label, tid, unmodelled, ...}
     preseason: bool = False                            # nothing banked yet this season
     prior: dict = field(default_factory=dict)          # pdga -> {rank, points} last season
+    model_ratings: list | None = None                  # drawn-with ratings, RATING_RECORD on
 
 
 def _curve_vector(division: str, cls: str, size: int) -> np.ndarray:
@@ -197,6 +222,13 @@ class _Roster:
     pdga_numbers: list[int]
     player_ratings: np.ndarray     # (n,) official rating per table position
     idx: dict[int, int]            # pdga number -> table position
+    # (n,) the rating each player is drawn at: player_ratings, or the model
+    # rating while RATING_RECORD is on (draw_ratings)
+    draw_ratings: np.ndarray | None = None
+
+    def __post_init__(self):
+        if self.draw_ratings is None:
+            self.draw_ratings = self.player_ratings
 
     @property
     def n(self) -> int:
@@ -248,11 +280,13 @@ def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = N
             })
 
     pdga_numbers = [r["pdga_number"] for r in table]
+    player_ratings = np.array([float(r["rating"]) for r in table])
     return _Roster(
         table=table,
         pdga_numbers=pdga_numbers,
-        player_ratings=np.array([float(r["rating"]) for r in table]),
+        player_ratings=player_ratings,
         idx={p: i for i, p in enumerate(pdga_numbers)},
+        draw_ratings=draw_ratings(division, pdga_numbers, player_ratings),
     )
 
 
@@ -457,7 +491,7 @@ def _build_doubles(remaining: list[dict], roster: _Roster,
         # model. A team draw over zero teams put nobody in the field and paid
         # the doubles points to no one.
         return _Doubles(ei=ei)
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     involved = sorted({i for pr in pairs for i in pr} | set(solos))
     favg_players = float(rtg[involved].mean()) if involved else 1000.0
     team_ratings = np.array(
@@ -556,7 +590,7 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
                 thru_now[j] = int(info.get("thru") or 0)
         if ev_i == doubles.ei and doubles.staged:
             _share_team_state(cur, rem, in_field, place_now, thru_now, doubles.pairs)
-        favg = float(roster.player_ratings[in_field].mean()) if in_field.any() else 1000.0
+        favg = float(roster.draw_ratings[in_field].mean()) if in_field.any() else 1000.0
         tie = np.zeros(n)
         for j, standing in place_now.items():
             tie[j] = TIE_EPS * standing
@@ -590,7 +624,7 @@ class _Drawer:
         self.live = live
         self.rng = rng
         self.rpps = RATING_PTS_PER_STROKE[division]
-        self.sd_vec = player_sd(division, roster.player_ratings)  # None: flag off
+        self.sd_vec = player_sd(division, roster.draw_ratings)  # None: flag off
         self.events_meta = events_meta
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
@@ -692,7 +726,7 @@ class _Drawer:
     def _draw_singles(self, ev_i: int, plays: np.ndarray, c: int, rows_ix: np.ndarray,
                       first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         n = self.roster.n
-        rtg = self.roster.player_ratings
+        rtg = self.roster.draw_ratings
         row = self.remaining[ev_i]
         if ev_i in self.live.data:
             # in progress: lock in the score so far, project the holes left
@@ -975,6 +1009,7 @@ def _build_playin(remaining: list[dict], roster: _Roster, division: str,
     already_in = event_probs[ei] >= 0.999   # qualified for Worlds directly
     entered = np.zeros(roster.n, dtype=bool)
     others: list[float] = []
+    others_pdga: list[int] = []
     for pdga, info in entries.items():
         i = roster.idx.get(pdga)
         if i is not None:
@@ -987,10 +1022,11 @@ def _build_playin(remaining: list[dict], roster: _Roster, division: str,
         rtg = official.get(pdga) or info.get("rating")
         if rtg:
             others.append(float(rtg))
+            others_pdga.append(pdga)
     if not entered.any():
         return None
     return _Playin(
-        ei=ei, entered=entered, other_ratings=np.array(others, dtype=float),
+        ei=ei, entered=entered, other_ratings=draw_ratings(division, others_pdga, others),
         spots=config.WORLDS_PLAYIN_SPOTS[division],
         rpps=RATING_PTS_PER_STROKE[division], hits=np.zeros(roster.n),
         decided=_playin_result(division, roster, entered),
@@ -1206,7 +1242,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               invitationals: list[_Invitational] | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n = roster.n
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     invitationals = invitationals or []
     t = _Totals(
         total_pts=np.zeros((n_sims, n)),
@@ -1259,7 +1295,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
             if playin is not None and ev_i == playin.ei:
                 # the play-in is decided immediately before Worlds and adds
                 # its winners to that field (they are drawn with everyone else)
-                drawn = drawn | playin.advance(roster.player_ratings, c, rng)
+                drawn = drawn | playin.advance(roster.draw_ratings, c, rng)
             pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk)
             for inv in invitationals:
                 q = inv_q[inv.key]
@@ -1374,7 +1410,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
                       division: str, doubles: _Doubles) -> dict[int, dict]:
     """Per-player finish + points distribution for each event in progress."""
     rpps = RATING_PTS_PER_STROKE[division]
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     live_stats: dict[int, dict] = {}
     places = np.arange(1, LIVE_CAP + 1)
     PRE_DRAWS = 4000
@@ -1666,6 +1702,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
                      for inv in invitationals},
         preseason=not any(r["completed"] for r in sched if r[division.lower()]),
         prior={r["pdga_number"]: {"rank": r["rank"], "points": r["points"]} for r in prior},
+        model_ratings=list(roster.draw_ratings) if RATING_RECORD is not None else None,
     )
 
 

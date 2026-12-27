@@ -37,6 +37,7 @@ BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
               CI cache (evictable): results/, live/, flight/, amplan_events.json
                  |
 COMBINED      points engine, fields, standings.compute, banked, postseason ladder,
+              record (data/archive/ -> model ratings, only while RATING_RECORD is on),
               asis, Cup live model, tourcards.annotate
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)

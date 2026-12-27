@@ -249,7 +249,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     # is what an unrated entrant at an elite event usually is.
     floor = min(known) if known else 1000.0
     unrated = [state[p].get("name") or str(p) for p in pdga if not rated[p]]
-    rtg = np.array([float(rated[p] or floor) for p in pdga])
+    rtg = simulate.draw_ratings(division, pdga, [float(rated[p] or floor) for p in pdga])
     cur = np.array([float(state[p]["cur"]) + head.get(p, 0.0) for p in pdga])
     rem = np.array([float(state[p]["rem"]) for p in pdga])
     tie = np.array([simulate.TIE_EPS * (state[p].get("place") or 0) for p in pdga])

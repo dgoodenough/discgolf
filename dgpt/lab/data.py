@@ -98,12 +98,17 @@ def seasons() -> list[int]:
                   if p.name.isdigit() and (p / "events.csv").exists())
 
 
-def load(years: int | list[int] | None = None) -> list[Event]:
+def load(years: int | list[int] | None = None, features: bool = True) -> list[Event]:
     """Every singles event-division of the given seasons (default: every
-    archived one), in start order, with features from everything before."""
+    archived one), in start order, with features from everything before.
+
+    features=False skips the features: just the events and their holes, which
+    is all dgpt/record.py needs."""
     years = seasons() if years is None else [years] if isinstance(years, int) else list(years)
     out = [e for y in years for e in _load_season(y)]
     out.sort(key=lambda e: (e.start, e.tid, e.division))
+    if not features:
+        return out
     add_features(out)
     from . import holes
     holes.add_skills(out)

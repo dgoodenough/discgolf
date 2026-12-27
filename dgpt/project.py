@@ -110,6 +110,8 @@ class ProjResult:
     # The drop-in what-if's summary of this run (see whatif.py). None on a
     # tour with no postseason, which is the only shape that tab describes.
     kit: dict | None = None
+    # the ratings drawn with, while simulate.RATING_RECORD is on; else None
+    model_ratings: np.ndarray | None = None
 
 
 # ----------------------------------------------------------------- roster
@@ -210,7 +212,8 @@ def _curve_vector(division: str, ev: season2027.Event, tour: str, n: int) -> np.
 def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
                     roster: list[dict], table: list[dict],
                     rates: dict[int, dict[str, float]],
-                    countries: dict[int, str]) -> dict[int, tuple[np.ndarray, np.ndarray]]:
+                    countries: dict[int, str], division: str,
+                    ) -> dict[int, tuple[np.ndarray, np.ndarray]]:
     """Opponents who contest an event but have no row in this table.
 
     Only the EuroTour needs this, and only at its three DGPT-calendar stops:
@@ -230,7 +233,8 @@ def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
     pool = [r for r in table if r.get("rating") and r["pdga_number"] not in listed]
     if not pool:
         return {}
-    rtg = np.array([float(r["rating"]) for r in pool])
+    rtg = simulate.draw_ratings(division, [r["pdga_number"] for r in pool],
+                                [float(r["rating"]) for r in pool])
     prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0), 0.0), 1.0)
                      for r in pool])
     keep = prob > 0.0
@@ -494,6 +498,9 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         raise ValueError(f"{spec.label} {division}: nobody eligible for the table")
 
     rtg = np.array([float(r["rating"]) for r in roster])
+    # what the score model draws with: the rating, or the model rating while
+    # simulate.RATING_RECORD is on (the drift paths start from it too)
+    draw_rtg = simulate.draw_ratings(division, [r["pdga_number"] for r in roster], rtg)
     rng = np.random.default_rng(seed)
 
     # participation measured over the WHOLE 2026 table, then indexed — the
@@ -519,8 +526,8 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     groups = _national_fields(roster, countries) if any(e.cls == "et_nat" for e in evs) else None
 
     att = _attendance(spec, evs, roster, rates, countries)
-    outside = _outside_fields(spec, evs, roster, table, rates, countries)
-    drawer = _Drawer(division, evs, spec.tour, rtg, rng, groups, events_meta, outside)
+    outside = _outside_fields(spec, evs, roster, table, rates, countries, division)
+    drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, groups, events_meta, outside)
 
     post = _Postseason.build(spec, evs, division) if spec.championship else None
     cards = season2027.ET_CARDS.get(division, {"full": 0, "card_through": 0})
@@ -541,7 +548,7 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         rows_ix = np.arange(c)[:, None]
         first = done == 0
         if drift is not None:
-            _drift_chunk(drawer, rtg, c, *drift)
+            _drift_chunk(drawer, draw_rtg, c, *drift)
         _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit)
         done += c
 
@@ -798,6 +805,7 @@ def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
         pdga_numbers=[r["pdga_number"] for r in roster],
         countries=[countries.get(r["pdga_number"], "") for r in roster],
         ratings=rtg,
+        model_ratings=drawer.rtg if simulate.RATING_RECORD is not None else None,
         rank_2026=[r["rank"] for r in roster],
         points_2026=[r["points"] for r in roster],
         mean_points=acc.total_pts / n_sims,
@@ -831,7 +839,14 @@ def _experimental_notes() -> list[str]:
     if simulate.SD_BY_RATING is not None:
         out.append("Round-to-round spread depends on rating: the higher a player's "
                    "rating, the more consistent their scores, as fitted on 2026's rounds.")
+    if simulate.RATING_RECORD is not None:
+        out.append(RECORD_NOTE)
     return out
+
+
+RECORD_NOTE = ("Each player is simulated at a model rating: their rating, moved by about "
+               "half of how far they have beaten or trailed it on every hole of the "
+               "2025-2026 archive. The rating shown is the official one.")
 
 def _base_season() -> int:
     from . import season
@@ -875,6 +890,8 @@ def export(res: ProjResult) -> None:
                 "p_card": round(float(res.p_card[i]), 5),
                 "p_any": round(float(res.p_full[i] + res.p_card[i]), 5),
             })
+        if res.model_ratings is not None:
+            p["model_rating"] = round(float(res.model_ratings[i]), 1)
         players.append(p)
 
     key = "p_champ" if spec.championship else "p_any" if spec.cards else "mean_pts"

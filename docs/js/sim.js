@@ -16,6 +16,11 @@
 
 import { POOL_BY_CLS } from "./cells.js";
 
+/* The rating the forecast drew a player at: the model rating while the
+   pipeline's record-against-rating switch is on (dgpt/record.py), else the
+   official one. Shown ratings stay p.rating. */
+export const drawRating = (p) => p.model_rating ?? p.rating;
+
 /* projection of a player's finish if they played event e; live events use the
    sim's remaining-holes result, future events a quick from-scratch Monte Carlo.
    Returns { win, p10, p50, p90 } points percentiles + win probability. */
@@ -25,7 +30,7 @@ function eventProj(d, p, e) {
     return { win: l.win, p10: l.p10, p50: l.p50, p90: l.p90, pl50: Math.round(l.mean_place), live: l };
   }
   // doubles: project the TEAM (avg rating) against the team field
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : p.rating;
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
   return projectPoints(d, p, e, 2500, rating);
 }
 
@@ -56,7 +61,7 @@ function eventField(d, e, selfPdga) {
     return out;
   }
   for (const q of d.players) {
-    if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) out.push({ r: q.rating, a: q.att[ei] });
+    if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) out.push({ r: drawRating(q), a: q.att[ei] });
   }
   return out;
 }
@@ -80,7 +85,7 @@ function drawPlace(d, e, rating, field) {
   return 1 + beat;
 }
 
-function projectPoints(d, p, e, draws = 2500, rating = p.rating) {
+function projectPoints(d, p, e, draws = 2500, rating = drawRating(p)) {
   // Draw against the real field (players, or TEAMS for the doubles
   // championship — its curve is team-place indexed and drawPlace ranks the
   // team rating against the other teams). Fall back to the one-Gaussian
@@ -156,7 +161,7 @@ function seasonTotal(pools, meta) {
    Factored out of replay() so the leverage grid can pre-sample an event once
    and reuse it across its nine conditional runs instead of redrawing per run. */
 function samplePoints(d, p, e, n) {
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : p.rating;
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
   const field = eventField(d, e, p.pdga);
   const arr = new Float64Array(n);
   for (let i = 0; i < n; i++) {

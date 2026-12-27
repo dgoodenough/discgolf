@@ -14,7 +14,7 @@
 import { $, agoText, fmtPct, fmtPctExact, fmtPts, fmtStroke, ordinal, state, updatedAt } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { playerLink, probClass, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
-import { DROP_CLASSES, dropIn, dropInPrep } from "./sim.js";
+import { DROP_CLASSES, drawRating, dropIn, dropInPrep } from "./sim.js";
 import { loadProj } from "./projection.js";
 
 /* Simulated seasons per slider move. 8,000 costs ~50ms on a laptop and lands
@@ -54,7 +54,9 @@ function bubbleCfg(d) {
     if (Math.abs(p.mean_rank - cut) < Math.abs(who.mean_rank - cut)) who = p;
   }
   const clsOf = new Map(d.schedule.filter((e) => e.ei != null).map((e) => [e.ei, e.cls]));
-  const cfg = { rating: who.rating, who: who.name };
+  // the template is drawn where the forecast drew them: the model rating,
+  // while the pipeline's record switch is on (sim.js drawRating)
+  const cfg = { rating: Math.round(drawRating(who)), who: who.name };
   for (const cls of DROP_CLASSES) cfg[cls] = 0;
   who.att.forEach((a, ei) => {
     const cls = clsOf.get(ei);

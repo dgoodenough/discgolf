@@ -702,9 +702,20 @@ Next, in order of what each would buy:
 
 1. **Decide on spread by rating**, the one candidate that is clear in both
    divisions and already wired (`simulate.SD_BY_RATING`).
-2. **Wire the record against rating into `simulate`** behind a flag, as the
-   biggest gain; it needs the archive read at refresh time, which nothing in
-   the refresh does yet, so it changes the live path.
+2. **Switch on the record against rating**, the biggest gain. Wired and off
+   (2026-12-27): `simulate.RATING_RECORD = record.WEIGHT` draws every player
+   at a *model rating*, their rating less 0.53 (MPO) / 0.42 (FPO) of their
+   record in strokes a round, converted at 6.0 / 7.3 rating points a stroke,
+   in the forecast, the projection, the side-event odds and the browser's row
+   what-if. The shown rating stays official. `dgpt/record.py` computes the
+   record with the lab's own loader and is held to the lab's feature by
+   `tests/test_record.py`; `python -m dgpt.record` lists it by player. On the
+   2027 preseason table the shift has an sd of about 4 points; the title odds
+   barely move (Gannon Buhr 0.973 → 0.967 No. 1), the automatic Cup bids on
+   the bubble move a lot (Kyle Klein 0.31 → 0.76, Raven Newsom 0.92 → 0.65).
+   Not done: the weight is applied at the published rating slope rather than
+   the lab's refitted one (6.03 / 7.77), and every archived hole counts the
+   same however old it is.
 3. **Fill in hole attributes** for the courses that recur (most of the tour
    returns to the same courses every year), then rerun the lab: woodedness and
    elevation are the specialisms par and length cannot see.

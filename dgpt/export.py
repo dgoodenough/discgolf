@@ -140,6 +140,11 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 # on what basis); absent when there is no such scenario
                 **({"as_is": as_is_players[res.pdga_numbers[i]]}
                    if res.pdga_numbers[i] in as_is_players else {}),
+                # the rating the score model drew this player at, only while
+                # simulate.RATING_RECORD is on (dgpt/record.py); sim.js
+                # replays with it so the row what-if matches the forecast
+                **({"model_rating": round(float(res.model_ratings[i]), 1)}
+                   if res.model_ratings is not None else {}),
                 **_season_player_fields(res, i),
             }
         )
@@ -165,6 +170,10 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
             "count_playoff": config.COUNT_PLAYOFF,
             "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[division],
             "round_sd": simulate.ROUND_SD,
+            # the share of each player's record against their rating the
+            # score model carries (dgpt/record.py); absent while it is off
+            **({"rating_record": simulate.RATING_RECORD[division]}
+               if simulate.RATING_RECORD is not None else {}),
             # The gmc_* / mvp_* names are the schema's slots for the first
             # and second playoff BY ROLE (2027: Ivy Hill and Kansas City), kept
             # populated while the site reads them; meta.playoffs is the
