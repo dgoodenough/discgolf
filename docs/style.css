@@ -438,7 +438,7 @@ td.msparkcell { width: 84px; padding-top: 3px; padding-bottom: 3px; }
    not good or bad news, and the row's arrow already carries the direction */
 .driver-tag { display: inline-block; font-size: var(--fs-caption); padding: 0 5px; white-space: nowrap;
               border: 1px dashed var(--grid-strong); border-radius: var(--radius); color: var(--ink-2); }
-.driver-tag.drv-field-drift { color: var(--ink-3); }
+.driver-tag.drv-field-drift, .driver-tag.drv-model-change { color: var(--ink-3); }
 
 /* ==========================================================================
    "What's left" view. Colour keeps its Ledger meaning throughout: green =

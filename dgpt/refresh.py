@@ -144,6 +144,15 @@ def main() -> None:
             return
         print(f"  live now: {', '.join(r['name'][:40] for r in live)}")
 
+    # The score model in force, dated when it changes, before anything is
+    # simulated with it (dgpt/modelchange.py; the movers panel reads it).
+    # Never fatal: a model change the panel misnames costs less than a publish.
+    from . import modelchange
+    try:
+        print("  " + modelchange.record())
+    except Exception as e:  # noqa: BLE001
+        print(f"  score model: not recorded ({type(e).__name__}: {e})")
+
     # Before anything is recorded: a division failing these skips its snapshot.
     # The official tour-card lists (StatMando), before export reads them for
     # the dots. Never fatal: a failed fetch keeps the cached copy.

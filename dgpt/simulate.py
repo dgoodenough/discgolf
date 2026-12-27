@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import (asis, config, context, fields, live_api, points, postseason, priorseason, ratings,
-               schedule, season, sideodds, standings)
+               record, schedule, season, sideodds, standings)
 
 # Score-model constants, recalibrated against all completed 2026 rounds
 # (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
@@ -40,10 +40,11 @@ from . import (asis, config, context, fields, live_api, points, postseason, prio
 RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
 ROUND_SD = 4.2
 
-# EXPERIMENTAL, OFF: rating-dependent noise (notes/MODEL_IDEAS.md item 1).
-# None is the published model — one ROUND_SD for everyone, and every draw
-# site below takes its original, unchanged branch. Set it to
-# SD_SHAPE_2026 to make a player's event-level SD
+# ON since 2026-12-27: rating-dependent noise (notes/MODEL_IDEAS.md item 1;
+# the lab grades it +0.0142 MPO / +0.0209 FPO log score over the flat spread,
+# MODEL_IDEAS §3). None is the model that published 2026 — one ROUND_SD for
+# everyone, and every draw site below takes its original branch.
+# SD_SHAPE_2026 makes a player's event-level SD
 #     ROUND_SD * clip(a + b * (rating - center), lo, hi)
 # i.e. the same calibrated level, reshaped so the better player is the more
 # consistent one. The shape is the full-2026 event-level linear fit
@@ -58,7 +59,7 @@ SD_SHAPE_2026 = {
     "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
-SD_BY_RATING: dict | None = None
+SD_BY_RATING: dict | None = SD_SHAPE_2026
 
 
 def player_sd(division: str, ratings) -> np.ndarray | None:
@@ -70,17 +71,33 @@ def player_sd(division: str, ratings) -> np.ndarray | None:
     return ROUND_SD * rel
 
 
-# Each player's record against their rating, taken apart into a tour premium
-# and the rating's lag (dgpt/record.py, notes/MODEL_IDEAS.md §3). None is off;
-# set it to record.WEIGHT ({division: {component: share that carries}}) to
-# switch it on. On, the score model draws every player at their *model
-# rating*, the official rating moved by those components, and reads it
-# wherever it read the rating: the field average, the spread under SD_BY_RATING, doubles teams, the
-# play-in, the Cup, the pre-event display stats, side events (sideodds) and
-# project.py. The official rating stays what is shown and recorded; the
-# bundle gains players[].model_rating and meta.rating_record. Off, nothing
-# reads the archive and every number is unchanged.
-RATING_RECORD: dict | None = None
+# ON since 2026-12-27: each player's record against their rating, taken apart
+# into a tour premium and the rating's lag (dgpt/record.py, notes/MODEL_IDEAS.md
+# §3; the lab grades it +0.0042 MPO / +0.0272 FPO log score). record.WEIGHT is
+# {division: {component: share that carries}}; None is off. The score model
+# draws every player at their *model rating*, the official rating moved by
+# those components, and reads it wherever it read the rating: the field
+# average, the spread under SD_BY_RATING, doubles teams, the play-in, the Cup,
+# the pre-event display stats, side events (sideodds) and project.py. The
+# official rating stays what is shown and recorded; the bundle carries
+# players[].model_rating and meta.rating_record. Off, nothing reads the
+# archive and every number is the 2026 model's.
+RATING_RECORD: dict | None = record.WEIGHT
+
+
+def model_signature() -> str:
+    """One line naming the score model in force (dgpt/modelchange.py records it
+    whenever it changes, so the movers panel can tell a model change from the
+    field moving)."""
+    k = RATING_PTS_PER_STROKE
+    parts = [f"rating points a stroke MPO {k['MPO']:g} / FPO {k['FPO']:g}",
+             f"spread {ROUND_SD:g}, " + ("by rating" if SD_BY_RATING is not None else "flat")]
+    if RATING_RECORD is None:
+        parts.append("no rating lag")
+    else:
+        parts.append("rating lag " + ", ".join(
+            f"{d} " + "/".join(f"{w:g}" for w in RATING_RECORD[d].values()) for d in ("MPO", "FPO")))
+    return "; ".join(parts)
 
 
 def draw_ratings(division: str, pdga_numbers, ratings) -> np.ndarray:
@@ -89,7 +106,6 @@ def draw_ratings(division: str, pdga_numbers, ratings) -> np.ndarray:
     ratings = np.asarray(ratings, dtype=float)
     if RATING_RECORD is None:
         return ratings
-    from . import record
     return record.model_ratings(division, pdga_numbers, ratings, RATING_RECORD[division],
                                 RATING_PTS_PER_STROKE[division])
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)

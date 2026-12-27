@@ -19,9 +19,9 @@ from pathlib import Path
 
 import pytest
 
-from dgpt import (archive, config, export, fields, invariants, live_api, liveodds, movers, points,
-                  project, ratings, roundquality, schedule, scorecard, season2027, sideodds,
-                  snapshot, swings)
+from dgpt import (archive, config, export, fields, invariants, live_api, liveodds, modelchange,
+                  movers, points, project, ratings, record, roundquality, schedule, scorecard,
+                  season2027, sideodds, simulate, snapshot, swings)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
@@ -32,6 +32,11 @@ PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 LIVE_SEASON = config.SEASON
 config.use_season(2026)
 
+# The suite's reference score model is the one that published 2026: both
+# model levers off (see _reference_model). What the pipeline ships is kept
+# here, read before any test can patch it, for the tests of the shipped model.
+SHIPPED_LEVERS = {"SD_BY_RATING": simulate.SD_BY_RATING, "RATING_RECORD": simulate.RATING_RECORD}
+
 
 def load_payload(name: str) -> dict:
     """A captured fixture's `data` body (see tests/fixtures/capture.py)."""
@@ -39,6 +44,22 @@ def load_payload(name: str) -> dict:
 
 
 # ---------------------------------------------------------------- isolation
+
+@pytest.fixture(autouse=True)
+def _reference_model(monkeypatch):
+    """Every test runs the 2026 score model (spread flat, no rating record)
+    unless it asks for the shipped one, so the goldens keep pinning the code
+    they were captured from and a model change is a decision, not a refactor."""
+    for name in SHIPPED_LEVERS:
+        monkeypatch.setattr(simulate, name, None)
+
+
+@pytest.fixture
+def shipped_model(monkeypatch):
+    """The score model as the pipeline ships it (simulate's defaults)."""
+    for name, value in SHIPPED_LEVERS.items():
+        monkeypatch.setattr(simulate, name, value)
+
 
 @pytest.fixture(autouse=True)
 def _season_2026():
@@ -95,6 +116,8 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     monkeypatch.setattr(ratings, "ARCHIVE_FILE", tmp_path / "_capture" / "ratings_archive.csv")
     monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
     monkeypatch.setattr(archive, "ROOT", tmp_path / "_capture" / "archive")
+    monkeypatch.setattr(modelchange, "PATH", tmp_path / "_capture" / "model_changes.csv")
+    record._ledgers.cache_clear()
 
     def _no_network(*args, **kwargs):
         raise AssertionError("network access attempted from a test")

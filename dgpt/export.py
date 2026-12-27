@@ -174,6 +174,10 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
             # and rating lag (dgpt/record.py); absent while the switch is off
             **({"rating_record": simulate.RATING_RECORD[division]}
                if simulate.RATING_RECORD is not None else {}),
+            # the rating-dependent spread (simulate.SD_BY_RATING): sim.js
+            # draws each player's spread from it; absent while it is off
+            **({"sd_shape": simulate.SD_BY_RATING[division]}
+               if simulate.SD_BY_RATING is not None else {}),
             # The gmc_* / mvp_* names are the schema's slots for the first
             # and second playoff BY ROLE (2027: Ivy Hill and Kansas City), kept
             # populated while the site reads them; meta.playoffs is the

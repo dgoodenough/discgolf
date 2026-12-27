@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from dgpt import config, movers, snapshot
+from dgpt import config, movers, simulate, snapshot
 
 FIELDS = [
     "snapshot_date", "taken_at", "events_completed", "division", "pdga_number",
@@ -367,6 +367,62 @@ def test_a_baseline_predating_the_signup_column_is_not_diffed(world, monkeypatch
 def test_driver_precedence(ctx, playing, want):
     assert movers.driver(ctx, playing) == want
     assert want in movers.DRIVERS
+
+
+def test_a_model_change_explains_what_nothing_of_their_own_does():
+    still = {"last_result": None, "rating_delta": 0, "reg_added": [], "reg_removed": []}
+    assert movers.driver(still, False, model_changed=True) == "model change"
+    assert movers.driver({**still, "rating_delta": 5}, False, model_changed=True) == "ratings"
+    assert movers.driver({**still, "last_result": {"tid": 1}}, False, model_changed=True) == "result"
+
+
+def _model_change(at):
+    from dgpt import modelchange
+    modelchange.record(now="2026-01-01T00:00:00")
+    s, r = simulate.SD_BY_RATING, simulate.RATING_RECORD
+    simulate.SD_BY_RATING = simulate.SD_SHAPE_2026
+    try:
+        assert modelchange.record(now=at).startswith("score model: changed")
+    finally:
+        simulate.SD_BY_RATING, simulate.RATING_RECORD = s, r
+
+
+def test_a_day_window_across_a_model_change_says_so(world, monkeypatch):
+    world({"2026-07-26": {1: 0.40}}, live={1: 0.60})
+    _model_change("2026-07-27T09:00:00")          # after the baseline snapshot, before now
+    m = _run(monkeypatch, dt.date(2026, 7, 27))["mpo"]["day"]["movers"][0]
+    assert m["driver"] == "model change"
+
+
+def test_a_window_after_the_change_is_field_drift_again(world, monkeypatch):
+    world({"2026-07-26": {1: 0.40}}, live={1: 0.60})
+    _model_change("2026-07-25T09:00:00")          # before the baseline: both ends on the new model
+    m = _run(monkeypatch, dt.date(2026, 7, 27))["mpo"]["day"]["movers"][0]
+    assert m["driver"] == "field drift"
+
+
+def test_model_changes_record_once_and_the_first_row_is_no_change():
+    from dgpt import modelchange
+    assert modelchange.record(now="2026-01-01T00:00:00").startswith("score model: recorded")
+    assert modelchange.record(now="2026-02-01T00:00:00") == "score model: unchanged"
+    assert len(modelchange.history()) == 1
+    assert modelchange.between("2025-12-31T00:00:00", None) == []      # the start, not a change
+
+
+def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model):
+    """The tracked file's first row is the 2026 model, so the first refresh on
+    the shipped one records a change the movers panel can name."""
+    import csv as _csv
+    from pathlib import Path
+    with open(Path(__file__).parents[1] / "predictions" / "model_changes.csv", newline="") as f:
+        first = next(_csv.DictReader(f))
+    assert first["model"] != simulate.model_signature()
+    s, r = simulate.SD_BY_RATING, simulate.RATING_RECORD
+    simulate.SD_BY_RATING = simulate.RATING_RECORD = None
+    try:
+        assert first["model"] == simulate.model_signature()
+    finally:
+        simulate.SD_BY_RATING, simulate.RATING_RECORD = s, r
 
 
 def test_every_emitted_mover_carries_a_driver(world, monkeypatch):

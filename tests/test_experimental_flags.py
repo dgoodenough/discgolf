@@ -1,6 +1,8 @@
 """The offseason model levers (notes/MODEL_IDEAS.md items 1 and 2, and the
-record against rating from §3) are OFF by default, and off means
-byte-identical to the model that published 2026.
+record against rating from §3). Since 2026-12-27 the pipeline ships with the
+rating-dependent spread and the rating lag ON; the suite runs the 2026 model
+(both off, tests/conftest.py _reference_model), and off means byte-identical
+to the model that published 2026.
 
 GOLDEN_* were computed by running these digests against the code as it was
 before the levers existed (commit 6b5bbb23). If one of them moves, a default
@@ -57,12 +59,30 @@ STILL = {"asof": "2026-11-10", **{d: {"k": 0.0, "mu": None, "sigma_a": 0.0, "sig
                                   for d in ("MPO", "FPO")}}
 
 
-def test_levers_default_off():
-    assert simulate.SD_BY_RATING is None
+def test_the_pipeline_ships_spread_by_rating_and_the_rating_lag():
+    from dgpt import record
+    from tests.conftest import SHIPPED_LEVERS
+    assert SHIPPED_LEVERS["SD_BY_RATING"] is simulate.SD_SHAPE_2026
+    assert SHIPPED_LEVERS["RATING_RECORD"] is record.WEIGHT
     assert season2027.RATING_DRIFT is None
-    assert simulate.RATING_RECORD is None
+
+
+def test_the_suite_runs_the_2026_model_unless_asked():
+    assert simulate.SD_BY_RATING is None and simulate.RATING_RECORD is None
     assert simulate.player_sd("MPO", [1000.0]) is None
     assert list(simulate.draw_ratings("MPO", [1, 2], [1000, 990])) == [1000.0, 990.0]
+
+
+def test_the_shipped_model_runs_end_to_end(tiny_world, shipped_model):
+    from dgpt import export, record
+    import json
+    res = _sim(tiny_world)
+    assert np.all(np.isfinite(res.p_cup_win)) and res.p_cup_win.sum() == pytest.approx(1.0)
+    export.export(res)
+    b = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
+    assert b["meta"]["rating_record"] == record.WEIGHT["MPO"]
+    assert b["meta"]["sd_shape"] == simulate.SD_SHAPE_2026["MPO"]
+    assert all("model_rating" in p for p in b["players"])
 
 
 def test_default_simulation_is_byte_identical(tiny_world):

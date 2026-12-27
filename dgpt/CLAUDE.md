@@ -46,6 +46,8 @@ schedule.build()        the season's points events (spec mode: PDGA listing / DG
                         roles and per-division standings, read once and passed to
                         every stage below as `ctx`
   -> points.refresh_classes()
+modelchange.record()    predictions/model_changes.csv: the score model in force, dated
+                        when it changes, never fatal
 invariants.live_violations()   ingest checks, early: they gate the snapshot
 standings.compute()     per division, from banked results
   -> banked.check_division()   recompute each banked event, diff the table
@@ -191,7 +193,8 @@ candidate picks up every attribute in it with no code change. Results:
 `notes/LAB.md`, read with MODEL_IDEAS §3.
 
 `record.py` is the first lab finding wired into the forecast, behind
-`simulate.RATING_RECORD` (None, off, by default; `record.WEIGHT` to switch on).
+`simulate.RATING_RECORD` (on since 2026-12-27, `record.WEIGHT`; None is off),
+beside `simulate.SD_BY_RATING` (on, `SD_SHAPE_2026`).
 It takes a player's record against their rating apart the way `lab/lag.py`
 does, with the lab's own code (held to it by `tests/test_record.py`): a tour
 premium (against a rating that caught up, weighted 0: the lab finds none) and
@@ -199,9 +202,14 @@ the rating's lag (strokes beyond the rating then, in events under 60 and
 60-180 days old). On, every score draw takes its rating from
 `simulate.draw_ratings`: the official rating moved by the weighted lag. That
 covers `simulate`, `project`, `sideodds` and, through `players[].model_rating`,
-`docs/js/sim.js`; the shown rating stays official. Off, the bundle is
-byte-identical (`tests/test_experimental_flags.py`). `python -m dgpt.record`
-lists every player's components.
+`docs/js/sim.js`; the shown rating stays official. With both levers off the
+bundle is byte-identical to the 2026 model's (`tests/test_experimental_flags.py`),
+and that is the model the test suite runs unless a test asks for the shipped
+one (`tests/conftest.py`, `shipped_model`). `python -m dgpt.record` lists
+every player's components. `modelchange.py` dates every change of score
+model (`simulate.model_signature()`) in `predictions/model_changes.csv`,
+recorded by the refresh before it simulates; the movers panel reads it to
+say "model change" rather than "field drift".
 
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
@@ -275,13 +283,13 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `predictions/history_*.csv`,
   `data/archive/<season>/*.csv`, `data/player_ages.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/final_<season>_<div>.json`,
-  `predictions/flagged_snapshots.csv` and `predictions/outcomes.json` are read
-  back on the next run and stay in git.
+  `predictions/flagged_snapshots.csv`, `predictions/model_changes.csv` and
+  `predictions/outcomes.json` are read back on the next run and stay in git.
   `docs/data/`, `results/` and `data/standings_*.csv` are gitignored.
 
 ## Tests
 
-`python -m pytest tests -q` — 555 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 562 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

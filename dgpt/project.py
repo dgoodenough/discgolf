@@ -921,6 +921,10 @@ def export(res: ProjResult) -> None:
                   for p in spec.pools],
         "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[res.division],
         "round_sd": simulate.ROUND_SD,
+        # the rating-dependent spread, for the What-if tab's drop-in (sim.js
+        # roundSd); absent while simulate.SD_BY_RATING is off
+        **({"sd_shape": simulate.SD_BY_RATING[res.division]}
+           if simulate.SD_BY_RATING is not None else {}),
     }
     if spec.championship:
         meta.update({

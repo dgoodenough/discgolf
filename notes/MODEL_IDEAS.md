@@ -712,14 +712,26 @@ candidate picks up every attribute in the file.
 
 Next, in order of what each would buy:
 
-1. **Decide on spread by rating**, clear in both divisions and already wired.
-2. **Decide on the lag switch** (`simulate.RATING_RECORD = record.WEIGHT`). It
-   carries only the lag, at the lab's weights (MPO 0.26 / 0.04, FPO 0.46 /
-   0.19 for the under-60 and 60–180-day windows); the premium is computed and
-   listed by `python -m dgpt.record` but weighted 0. On the 2027 preseason
-   table it barely moves anything (model ratings sd 0.3 points MPO, 1.7 FPO),
-   because no tour event has ended in the last 60 days; it matters once the
-   season is under way.
+1. ~~Decide on spread by rating~~ and 2. ~~the lag switch~~: **both on since
+   2026-12-27** (`simulate.SD_BY_RATING = SD_SHAPE_2026`, `simulate.RATING_RECORD
+   = record.WEIGHT`). Graded the way the forecast uses them, the published
+   constants plus each switch, walking forward on at-event ratings (the lag's
+   two weights refitted on earlier events only at each step):
+
+   | | MPO gain | better in | FPO gain | better in |
+   |---|---|---|---|---|
+   | + spread by rating | +0.0142 [+0.0056, +0.0235] | 32 of 45 | +0.0209 [+0.0117, +0.0301] | 34 of 45 |
+   | + rating lag | +0.0042 [+0.0003, +0.0079] | 27 of 45 | +0.0272 [+0.0100, +0.0461] | 30 of 45 |
+   | + both | +0.0176 [+0.0078, +0.0274] | 34 of 45 | +0.0427 [+0.0218, +0.0657] | 31 of 45 |
+
+   The spread's shape was fitted on 2026's rounds; on 2025's events alone,
+   which it never saw, it still gains +0.0134 MPO / +0.0197 FPO. Neither
+   improves picking winners: the eventual winner's average probability moves
+   from 6.3% to 6.1-6.3% MPO and 12.2-12.7% FPO. Coverage of the central 80%
+   stays at 78% / 76-78%: the level of the spread is still too narrow (item 3).
+   On the 2027 preseason table the spread raised Gannon Buhr's Cup odds from
+   48% to 57%; the lag moved FPO Cup bids by up to 12 points and MPO almost
+   nothing, since no tour event has ended in the last 60 days.
 3. **Refit the published constants** on at-event ratings (above).
 4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
