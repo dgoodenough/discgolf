@@ -194,9 +194,14 @@ def _heal(rows: list[dict]) -> list[dict]:
     return rows
 
 
+def load_healed() -> list[dict]:
+    """load(), plus any id-pinned entry live scoring can supply (see _heal)."""
+    return _heal(load())
+
+
 def live_events(rows: list[dict] | None = None) -> list[dict]:
     """Odds-only events in progress, by the points schedule's own window."""
-    rows = rows if rows is not None else _heal(load())
+    rows = rows if rows is not None else load_healed()
     return schedule.live_events(rows)
 
 
@@ -394,7 +399,7 @@ def run(division: str, rows: list[dict], n_sims: int = DEFAULT_SIMS,
     return res
 
 
-def record(division: str, n_sims: int = DEFAULT_SIMS) -> str:
+def record(division: str, n_sims: int = DEFAULT_SIMS, ctx=None) -> str:
     """Simulate and record every live odds-only event in `division`.
 
     Never raises — the failure is printed as a workflow warning, so it shows on
@@ -403,7 +408,7 @@ def record(division: str, n_sims: int = DEFAULT_SIMS) -> str:
     from . import liveodds  # imports this module for write_json
 
     try:
-        live = [r for r in live_events() if r[division.lower()]]
+        live = [r for r in (ctx.side_live if ctx else live_events()) if r[division.lower()]]
         if not live:
             return f"{division}: no odds-only event live"
         res = run(division, live, n_sims=n_sims)

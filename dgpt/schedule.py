@@ -107,7 +107,6 @@ def _build_from_listing(client: PDGAClient | None = None) -> list[dict]:
         and not any(x in e["tournament_name"] for x in rules.get("jomez_exclude") or ())
     ]
     for e in jomez:
-        config.JOMEZ_TIDS.add(int(e["tournament_id"]))
         rows.append(_row(e, "jomez", mpo=True, fpo=True, fpo_points=True))
 
     rows.sort(key=lambda r: r["start_date"])
@@ -238,7 +237,6 @@ def build_from_calendar(client: PDGAClient | None = None) -> list[dict]:
     no_fpo = {str(x) for x in rules.get("fpo_no_points") or ()}
     by_id = {int(e["tournament_id"]): e for e in listed}
     rows = []
-    config.JOMEZ_TIDS.clear()
     for cal in load_calendar(spec):
         cid = int(cal["event_id"])
         pinned = int(cal["pdga_id"]) if (cal.get("pdga_id") or "").strip() else None
@@ -273,8 +271,6 @@ def build_from_calendar(client: PDGAClient | None = None) -> list[dict]:
             "placeholder": placeholder,
             "calendar_id": cid,
         })
-        if cal["cls"] == "jomez":
-            config.JOMEZ_TIDS.add(row["tournament_id"])
         rows.append(row)
     rows.sort(key=lambda r: (r["start_date"], r["calendar_id"]))
     linked = sum(1 for r in rows if not r["placeholder"])

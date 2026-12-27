@@ -100,10 +100,6 @@ CUP_START_STROKES: dict[str, list[tuple[int, int]]] = {}
 MAJOR_TIDS_MPO: set[int] = set()   # 2026 only: the M-tier allowlist
 MAJOR_TIDS_FPO: set[int] = set()
 
-# JomezPro Series stops, filled by schedule.build (from the calendar's class
-# in 2027, from PDGA names in 2026).
-JOMEZ_TIDS: set[int] = set()
-
 # Synthetic ids [lo, hi) for events the PDGA has not created yet. Never
 # fetched, never banked (live_api, schedule, invariants).
 PLACEHOLDER_IDS: tuple[int, int] | None = None
@@ -183,7 +179,6 @@ def use_season(year: int) -> None:
     majors = sch.get("major_tids") or {}
     g["MAJOR_TIDS_MPO"] = set(majors.get("MPO") or ())
     g["MAJOR_TIDS_FPO"] = set(majors.get("FPO") or ())
-    g["JOMEZ_TIDS"] = set(sch.get("jomez_seed_tids") or ())
     g["DEFAULT_ROUNDS"] = {k: int(v) for k, v in (sch.get("default_rounds") or {"major": 4}).items()}
     rng = sch.get("placeholder_ids")
     g["PLACEHOLDER_IDS"] = (int(rng[0]), int(rng[1])) if rng else None

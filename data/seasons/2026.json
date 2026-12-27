@@ -16,7 +16,6 @@
     "es_tid_rules": {"96421": "championship", "96416": "doubles"},
     "jomez_name": "JomezPro",
     "jomez_exclude": ["Finale"],
-    "jomez_seed_tids": [102001],
     "eu_tids": [97339, 96411, 96412, 96413],
     "end_date_extensions": {"96419": "2026-09-28"}
   },

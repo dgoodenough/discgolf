@@ -81,7 +81,7 @@ def test_refresh_folds_a_crashed_check_into_the_marker(monkeypatch):
 
 
 def test_banked_keys_reach_the_workflow_marker(tiny_world, monkeypatch):
-    monkeypatch.setattr(invariants, "live_violations", lambda: [])
+    monkeypatch.setattr(invariants, "live_violations", lambda ctx=None: [])
     invariants.run_checks(extra=["banked 900001 MPO points 5002"])
     assert invariants.MARKER.read_text(encoding="utf-8") == "banked 900001 MPO points 5002\n"
 

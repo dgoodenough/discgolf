@@ -90,10 +90,10 @@ def archived(year: int) -> set[tuple[int, str]]:
             for r in _read(season_dir(year) / "events.csv")}
 
 
-def season_events(year: int) -> list[dict]:
+def season_events(year: int, ctx=None) -> list[dict]:
     """A season's points events and odds-only events, as its schedule files say."""
     if year == config.SEASON:
-        return schedule.load() + sideodds.load()
+        return (ctx.schedule + ctx.side) if ctx else schedule.load() + sideodds.load()
     spec = season.load(year)
     rows = schedule.load(config.DATA_DIR / spec.schedule["live_csv"])
     side_csv = spec.schedule.get("side_csv")
@@ -239,10 +239,10 @@ def capture(row: dict, division: str, year: int, captured: str) -> tuple[dict, l
     return ev, layouts, rounds
 
 
-def record(today: str | None = None) -> str:
+def record(today: str | None = None, ctx=None) -> str:
     """The refresh hook: archive up to MAX_EVENTS_PER_RUN of the live season's
     banked event-divisions the archive does not hold yet. Returns a log line."""
-    return _archive(config.SEASON, today or dt.date.today().isoformat(), MAX_EVENTS_PER_RUN)
+    return _archive(config.SEASON, today or dt.date.today().isoformat(), MAX_EVENTS_PER_RUN, ctx)
 
 
 def backfill(year: int, limit: int | None = None) -> str:
@@ -250,14 +250,14 @@ def backfill(year: int, limit: int | None = None) -> str:
     return _archive(year, dt.date.today().isoformat(), limit)
 
 
-def _archive(year: int, today: str, max_events: int | None) -> str:
+def _archive(year: int, today: str, max_events: int | None, ctx=None) -> str:
     """Archive banked event-divisions the archive does not hold; a log line.
 
     An event-division with no sheet for that division is still recorded in
     events.csv (no sheets, no entrants), so it is not asked about again.
     """
     have = archived(year)
-    todo = [(r, d) for r in season_events(year)
+    todo = [(r, d) for r in season_events(year, ctx)
             if r.get("completed") and not r.get("placeholder")
             for d in ("MPO", "FPO")
             if r.get(d.lower()) and (int(r["tournament_id"]), d) not in have]

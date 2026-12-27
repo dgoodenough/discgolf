@@ -87,9 +87,9 @@ def event_points(row: dict, division: str) -> dict[int, dict]:
     }
 
 
-def compute(division: str) -> list[dict]:
+def compute(division: str, sched: list[dict] | None = None) -> list[dict]:
     """Season standings for a division from all completed points events."""
-    sched = schedule.load()
+    sched = sched if sched is not None else schedule.load()
     per_player: dict[int, dict] = defaultdict(lambda: {"events": [], "name": None, "rating": None})
 
     for row in sched:
@@ -129,7 +129,8 @@ def compute(division: str) -> list[dict]:
 
 
 def write_csv(division: str, table: list[dict] | None = None) -> None:
-    table = table or compute(division)
+    if table is None:   # an empty table (preseason) is a table, not a missing one
+        table = compute(division)
     out = config.DATA_DIR / f"standings_{division.lower()}_{config.SEASON}.csv"
     with open(out, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

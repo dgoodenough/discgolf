@@ -48,11 +48,14 @@ def curve_vector(division: str, cls: str) -> list[float]:
             for p in range(1, CURVE_DEPTH + 1)]
 
 
-def export(res: simulate.SimResult, seed: int = 7) -> None:
+def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
+    """Write one division's bundle; `ctx` is the refresh's shared schedule."""
+    from .context import Context
+    ctx = ctx or Context.from_disk()
     division = res.division
-    sched = schedule.load()
+    sched = ctx.schedule
     sched_by_tid = {row["tournament_id"]: row for row in sched}
-    live_tids = {row["tournament_id"] for row in schedule.live_events(sched)}
+    live_tids = ctx.live_tids
     n = len(res.names)
 
     # per-place points curves for remaining events (index 0 = 1st)

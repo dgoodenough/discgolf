@@ -21,7 +21,7 @@ from . import (banked, export, feed, liveodds, movers, project, schedule, scorec
                season2027, sideodds, simulate, snapshot, standings, swings)
 
 
-def banked_check(division: str, table: list[dict]) -> list[str]:
+def banked_check(division: str, table: list[dict], sched: list[dict] | None = None) -> list[str]:
     """dgpt.banked over this refresh's standings table, per banked event.
 
     Runs in every refresh, so an event is cross-checked in the same run that
@@ -29,13 +29,13 @@ def banked_check(division: str, table: list[dict]) -> list[str]:
     which reddens the run like any disagreement would, after the publish.
     """
     try:
-        return banked.check_division(division, table)
+        return banked.check_division(division, table, sched)
     except Exception as e:  # noqa: BLE001 - loud via the marker, never fatal here
         print(f"  BANKED-POINTS CHECK CRASHED for {division}: {type(e).__name__}: {e}")
         return [f"banked check-error {division}"]
 
 
-def ingest_checks() -> list[str] | None:
+def ingest_checks(ctx=None) -> list[str] | None:
     """The invariants' live ingest checks, run before any snapshot is taken.
 
     None when the checks themselves crashed: the snapshot is then recorded
@@ -44,7 +44,7 @@ def ingest_checks() -> list[str] | None:
     """
     try:
         from . import invariants
-        return invariants.live_violations()
+        return invariants.live_violations(ctx)
     except Exception as e:  # noqa: BLE001
         print(f"  INGEST CHECKS COULD NOT RUN ({type(e).__name__}: {e}) — snapshots marked unchecked")
         return None
@@ -95,7 +95,7 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
             print(f"  {spec.label} {division} projection skipped ({e})")
 
 
-def capture() -> None:
+def capture(ctx=None) -> None:
     """Additive, append-only records for the offseason model work: the dated
     ratings archive, the per-round withdrawal summary of banked events
     (notes/MODEL_IDEAS.md items 1 and 2) and the round archive (dgpt/archive.py).
@@ -103,8 +103,8 @@ def capture() -> None:
     publish."""
     from . import archive, ratings, roundquality
     for label, fn in (("ratings archive", ratings.archive),
-                      ("round quality", roundquality.record),
-                      ("round archive", archive.record)):
+                      ("round quality", lambda: roundquality.record(ctx=ctx)),
+                      ("round archive", lambda: archive.record(ctx=ctx))):
         try:
             print("  " + fn())
         except Exception as e:  # noqa: BLE001 - capture never fails the run
@@ -127,13 +127,18 @@ def main() -> None:
 
     print("building schedule from PDGA API ...")
     rows = schedule.build()
+    # Everything below reads the schedule through this one Context: the file
+    # build just wrote, read once, plus the odds-only events and, per
+    # division, the standings table (dgpt/context.py).
+    from .context import Context
+    ctx = Context.from_disk()
     from . import points
-    points.refresh_classes()  # re-read event classes from the fresh schedule
+    points.refresh_classes(ctx.schedule)  # event classes from the fresh schedule
     done = sum(1 for r in rows if r["completed"])
     print(f"  {len(rows)} points-relevant events, {done} completed")
 
     if args.only_if_live:
-        live = schedule.live_events(rows) + sideodds.live_events()
+        live = ctx.live + ctx.side_live
         if not live:
             print("no live event — skipping refresh")
             return
@@ -145,46 +150,46 @@ def main() -> None:
     from . import tourcards
     print("  " + tourcards.refresh_official())
 
-    ingest = ingest_checks()
+    ingest = ingest_checks(ctx)
     banked_violations: list[str] = []
     for division in ("MPO", "FPO"):
         print(f"computing {division} standings ...")
-        table = standings.compute(division)
+        table = ctx.standings(division)
         standings.write_csv(division, table)
         # preseason (nothing banked yet) the table is empty: say so rather
         # than IndexError before anything else runs (audit #59)
         print(f"  #1: {table[0]['name']} ({table[0]['points']})" if table
               else f"  no {division} points banked yet this season (preseason)")
-        banked_violations += banked_check(division, table)
+        banked_violations += banked_check(division, table, ctx.schedule)
         if not args.skip_sim:
             print(f"simulating {division} ({args.sims} runs) ...")
-            res = simulate.run(division, n_sims=args.sims)
+            res = simulate.run(division, n_sims=args.sims, ctx=ctx)
             # flags for anyone the country table can't place, before export
             # reads it (never fatal; dgpt/countries.py)
             from . import countries
             print("  " + countries.backfill(res.pdga_numbers))
             simulate.write_csv(res)
-            export.export(res)
+            export.export(res, ctx=ctx)
             print("  " + snapshot.record(
                 res, division,
                 violations=snapshot_gate(division, ingest, banked_violations),
-                replace_today=args.resnapshot))
+                replace_today=args.resnapshot, ctx=ctx))
             print("  " + liveodds.record(res, division))
             # no-points events (USDGC, Throw Pink): odds only, never fatal
-            print("  " + sideodds.record(division, n_sims=args.sims))
+            print("  " + sideodds.record(division, n_sims=args.sims, ctx=ctx))
         if not args.skip_projection:
-            project_season(division, table, rows, args.project_sims)
+            project_season(division, table, ctx.schedule, args.project_sims)
 
     if not args.skip_sim:
         movers.write_movers()
         print("  " + feed.write_feed())
-        print("  " + liveodds.write_json())
+        print("  " + liveodds.write_json(ctx))
         # Read-side panels over the tracked history; both swallow their own
         # failures, so neither can cost the forecast a publish.
-        print("  " + swings.write())
+        print("  " + swings.write(ctx))
         print("  " + scorecard.write_json())
 
-    capture()
+    capture(ctx)
 
     # The tour planner's bundle: a re-encode of tracked files under
     # data/tourplan/, no network. Never fatal, for the same reason as the
@@ -209,7 +214,7 @@ def main() -> None:
     # The banked-points cross-check (dgpt.banked) rides in the same marker.
     try:
         from . import invariants
-        invariants.run_checks(live=ingest, extra=banked_violations)
+        invariants.run_checks(live=ingest, extra=banked_violations, ctx=ctx)
     except Exception as e:
         print(f"  invariant checks skipped ({e})")
 

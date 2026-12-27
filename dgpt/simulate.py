@@ -27,8 +27,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import (asis, config, fields, live_api, points, postseason, priorseason, ratings, schedule,
-               season, sideodds, standings)
+from . import (asis, config, context, fields, live_api, points, postseason, priorseason, ratings,
+               schedule, season, sideodds, standings)
 
 # Score-model constants, recalibrated against all completed 2026 rounds
 # (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
@@ -203,7 +203,8 @@ class _Roster:
         return len(self.table)
 
 
-def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = None) -> _Roster:
+def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = None,
+                  table: list[dict] | None = None) -> _Roster:
     """Standings rows with a known rating, plus last season's table, plus
     registered first-timers.
 
@@ -215,7 +216,9 @@ def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = N
     this season in the forecast. Those rows follow the current table in last
     season's order.
     """
-    table = [r for r in standings.compute(division) if r["rating"]]
+    if table is None:
+        table = standings.compute(division, sched)
+    table = [r for r in table if r["rating"]]
 
     have = {r["pdga_number"] for r in table}
     max_rank = max((r["rank"] for r in table), default=0)
@@ -349,20 +352,12 @@ def _prior_rows(prior_season: int | None) -> list[dict]:
     fields._event_group reads that season's European swing)."""
     if not prior_season:
         return []
-    spec = season.load(prior_season)
-    import csv as _csv
-    path = config.DATA_DIR / spec.schedule["live_csv"]
+    path = config.DATA_DIR / season.load(prior_season).schedule["live_csv"]
     if not path.exists():
         return []
-    rows = []
-    with open(path, newline="", encoding="utf-8") as f:
-        for r in _csv.DictReader(f):
-            r["tournament_id"] = int(r["tournament_id"])
-            for k in ("mpo", "fpo", "fpo_points", "completed", "placeholder"):
-                if k in r:
-                    r[k] = r[k] == "True"
-            r["season"] = prior_season
-            rows.append(r)
+    rows = schedule.load(path)
+    for r in rows:
+        r["season"] = prior_season
     return rows
 
 
@@ -783,8 +778,9 @@ class _Qual:
         return next((k for k, p in enumerate(self.playoffs) if p.role == name), None)
 
 
-def _signup_mask(tid: int, division: str, roster: _Roster) -> tuple[np.ndarray | None, bool]:
-    signed = fields.signed_up(tid, division, roster.pdga_numbers)
+def _signup_mask(tid: int, division: str, roster: _Roster,
+                 sched: list[dict] | None = None) -> tuple[np.ndarray | None, bool]:
+    signed = fields.signed_up(tid, division, roster.pdga_numbers, sched)
     if signed is None:
         return None, False
     mask = np.array([p in signed.players for p in roster.pdga_numbers], dtype=bool)
@@ -803,7 +799,7 @@ def _stroke_ladder(division: str) -> tuple[tuple[int, ...], np.ndarray]:
 
 
 def _build_qual(remaining: list[dict], division: str, roster: _Roster,
-                roles: season.Roles | None = None) -> _Qual:
+                roles: season.Roles | None = None, sched: list[dict] | None = None) -> _Qual:
     """The ladder from the season spec, matched to the schedule by role.
 
     Raises (season.SeasonError) when the schedule does not fit: a playoff row
@@ -825,7 +821,7 @@ def _build_qual(remaining: list[dict], division: str, roster: _Roster,
         if ei is None and not row["completed"] and plays_here:
             raise season.SeasonError(
                 f"{division}: {ps['role']} ({row['name']}) is neither banked nor still to play")
-        reg, final = _signup_mask(tid, division, roster) if ei is not None else (None, False)
+        reg, final = _signup_mask(tid, division, roster, sched) if ei is not None else (None, False)
         perf = ps.get("perf") or {}
         # the numbers through config.PLAYOFF_QUAL (the spec's, re-exported),
         # under the role's 2026 slot name where it has one
@@ -1140,7 +1136,7 @@ def _build_invitationals(spec: season.Spec, sched: list[dict], remaining: list[d
                 banked |= postseason.top_k_by_place(place[None, :], elig[None, :],
                                                     spots[short], roster.n)[0]
         ei = index.get(row["tournament_id"]) if row is not None else None
-        reg, final = (_signup_mask(row["tournament_id"], division, roster)
+        reg, final = (_signup_mask(row["tournament_id"], division, roster, sched)
                       if ei is not None else (None, False))
         out.append(_Invitational(
             key=inv["key"], label=inv.get("label") or inv["key"], points=bool(inv.get("points_event")),
@@ -1504,16 +1500,22 @@ def _major_tids(spec: season.Spec, sched: list[dict], division: str) -> set[int]
 
 
 def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
-        chunk: int = 500) -> SimResult:
+        chunk: int = 500, ctx: context.Context | None = None) -> SimResult:
+    """Simulate the rest of the season for one division.
+
+    `ctx` is the refresh's shared view of the schedule and standings; without
+    one, they are read from disk.
+    """
     rng = np.random.default_rng(seed)
     spec = season.current()
-    sched = schedule.load()
-    roles = season.roles(sched)   # raises if the schedule does not fit the spec
+    ctx = ctx or context.Context.from_disk()
+    sched = ctx.schedule
+    roles = ctx.roles   # raises if the schedule does not fit the spec
     major_tids = _major_tids(spec, sched, division)
     prior_season = (spec.raw.get("participation") or {}).get("prior_season")
     prior = priorseason.load(prior_season, division) if prior_season else []
 
-    roster = _build_roster(division, sched, prior)
+    roster = _build_roster(division, sched, prior, ctx.standings(division))
     if roster.n == 0:
         # Distinct from a small division, which simulates fine. Zero means
         # standings.compute returned nothing AND every remaining event's
@@ -1534,10 +1536,9 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
     curves = {row["tournament_id"]: _curve_vector(division, row["cls"], roster.n) for row in remaining}
     doubles = _build_doubles(remaining, roster, event_probs, division)
     live = _load_live_state(
-        remaining, roster, {r["tournament_id"] for r in schedule.live_events(sched)},
-        division, doubles,
+        remaining, roster, ctx.live_tids, division, doubles,
     )
-    qual = _build_qual(remaining, division, roster, roles)
+    qual = _build_qual(remaining, division, roster, roles, sched)
     worlds = roles.events.get("worlds")
     playin = _build_playin(remaining, roster, division, event_probs,
                            worlds["tournament_id"] if worlds else None)
