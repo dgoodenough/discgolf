@@ -619,6 +619,68 @@ bundle's `meta.notes` then carries `season2027.DRIFT_NOTE` automatically, so
 the page says what the code did). Refit with `python -m dgpt.ratingdrift`
 once a few 2027 updates exist, and move `asof` with it.
 
+### Refit with age and other confounders, 2026-12-27
+
+The archive now holds the rating each player had at every tour event since
+February 2025 (`event_ratings.csv`), so drift can be measured over 3 to 12
+months instead of the 3.9-month window above, and graded the way that
+matters: `python -m dgpt.lab.horizon` predicts each archived event from what
+was known about each player 2-4, 5-8 or 9-12 months earlier (their latest
+archived event in that window, and the rating they held there) and grades it
+like the rest of the lab. Report: [LAB_HORIZON.md](LAB_HORIZON.md).
+
+*How the rating moves is not how the player plays.* Regressed on what was
+known at the start, the **rating** six months on reverts (MPO −0.53 points per
+10 above 1000, FPO −0.57 per 10 above 930), catches up to recent play
+(+1.7 / +2.6 per 10 points of over-performance in the last 60 days), rises for
+newer PDGA members, and in MPO falls with age (−1.8 per 10 years, from the 68
+players with a known age). But how a player **plays** against the field six
+months on, measured from the old rating, shows little of that: in MPO no
+reversion and nothing that beats a constant out of sample. The forecast needs
+the second.
+
+*Graded months ahead* (log score gain over the stale rating with the flat
+spread; full tables in LAB_HORIZON.md):
+
+| | MPO 3 / 6 / 9-12 mo | FPO 3 / 6 / 9-12 mo |
+|---|---|---|
+| spread by rating (shipped) | +0.003 / +0.003 / +0.007 | +0.029 / +0.027 / +0.050 |
+| + its level refitted for the next event | +0.009 / +0.013 / +0.016 | +0.039 / +0.036 / +0.071 |
+| ... + wander beyond that level | +0.009 / +0.016 / +0.015 | +0.039 / +0.037 / +0.075 |
+| ... + wander + PDGA number | +0.009 / +0.017 / +0.020 | **+0.055 / +0.051 / +0.133** |
+| December drift fit (pull + spread) | +0.010 / +0.016 / +0.023 | +0.037 / +0.038 / +0.084 |
+| age, where known | ≈0 / −0.006 / −0.003 | ≈0 / ≈0 / ≈0 |
+| *ceiling: the at-event rating* | +0.023 / +0.023 / +0.042 | +0.118 / +0.150 / +0.261 |
+
+Read plainly:
+
+- **Most of the drift's value is the spread's level, not drift.** The shipped
+  spread is too narrow for the *next* event already: refitted on next-event
+  data it is ×1.079 [1.043, 1.121] MPO and ×1.068 [1.032, 1.111] FPO, about
+  4.5 strokes instead of 4.2. That alone recovers most of what the December
+  fit's spread bought; widening further with the months adds little.
+- **The pull to the mean adds nothing** to how players play months later
+  (December fit's pull alone: +0.003 MPO, and FPO has none).
+- **Age adds nothing**, at any horizon, in either division. The rating-level
+  link above is real in MPO but does not make events more predictable, and
+  the known ages are 116 Worlds players (survivors).
+- **PDGA number does, in FPO**: newer members out-play their rating as the
+  months pass, +5.5 rating points per 50,000 numbers newer over six months
+  [+4.1, +7.0] (MPO +0.7 [−0.3, +1.7]). It is a career-stage proxy every
+  player has, known in advance. In FPO it is worth more than everything else
+  here put together; the FPO ceiling (+0.12 to +0.26) says FPO ratings move a
+  lot in a few months and most of it is still unexplained.
+- Also tried, nothing usable: the rating's move over the six months before,
+  catch-up (recent over-performance; it is a next-event effect, already in the
+  lag switch), layoffs, activity, volatility of round ratings.
+
+*Recommendation.* (1) Refit the spread's level, ~4.5 for both divisions: a
+change to every forecast, not only the far ones. (2) For events months
+ahead, add the FPO PDGA-number drift (points a year per 50,000 numbers); MPO
+optional. (3) Retire the December fit's pull; keep its machinery
+(`ratingdrift.sample_paths`) only if the horizon spread is wanted on top.
+None of this is switched on.
+
 ---
 
 ## 3. The lab (2026-12-27)

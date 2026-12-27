@@ -184,7 +184,9 @@ against a refitted baseline with intervals from resampling events. A
 candidate is a feature set plus a spread model and returns the published
 model's shape (mu and sd per player), so a winner can replace the formula in
 `simulate` later. `lab/lag.py` splits the record against rating into a tour premium and the
-rating's lag at several cutoffs. `lab/holes.py` reads every hole of every card: what a hole
+rating's lag at several cutoffs. `lab/horizon.py` grades forecasting an event
+months ahead, from what was known 3, 6 or 9-12 months before (the rating drift
+question; `notes/LAB_HORIZON.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
@@ -289,7 +291,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 562 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 565 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

@@ -8,13 +8,15 @@ is where a different sentence is tried before anyone trusts it.
     python -m dgpt.lab                     # every archived season, every candidate
     python -m dgpt.lab --report notes/LAB.md
 
-Five parts:
+Six parts:
 
     data.py      the archive (data/archive/<season>/) as Events: who played,
                  the rating they held, what they scored, and every feature a
                  candidate may use, each known before the event began
     holes.py     every hole of every card, and data/hole_attributes.csv for
                  what the feeds do not say about a hole
+    horizon.py   forecasting an event months ahead (the rating drift question),
+                 graded from what was known 3, 6 or 9-12 months before
     lag.py       a player's record against their rating, taken apart: a tour
                  premium (against a rating that caught up) and the rating's
                  lag (against the rating then, by the event's age)
