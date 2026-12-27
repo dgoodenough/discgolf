@@ -90,9 +90,9 @@ the source note too.
 
 ## Lineage & streamlining
 
-- [ ] **Scorecard playoff markets grade the points cut** *(fix first: changes what the site shows)* — the history's `p_gmc`/`p_mvp` are P(inside the cut) while the bundle's are P(in the field); the Scorecard tab calls them "field". Pick: rename the history columns and add the field odds, or relabel the markets. (source: notes/LINEAGE.md §1) — Owner: needs you
-- [ ] **Carry the published bundle across in the daily refresh** *(fix first: changes what the site shows)* — `refresh.yml` publishes without restoring `docs/data` from `site`, so a failed projection, scorecard or swings stage deletes that file from the site. (source: notes/LINEAGE.md §2) — Owner: unassigned
-- [ ] **Scorecard ignores flagged days** *(fix first: changes what the site shows)* — `scorecard.grade` should apply evaluate's `--exclude-flagged` logic (2026-07-24..26). (source: notes/LINEAGE.md §3) — Owner: unassigned
+- [x] **Scorecard playoff markets grade the points cut** *(fix first: changes what the site shows)* — the history's `p_gmc`/`p_mvp` are P(inside the cut) while the bundle's are P(in the field); the Scorecard tab calls them "field". (source: notes/LINEAGE.md §1) — Owner: agent — **Done 2026-12-27:** relabelled "points cut"; grading the field itself needs a new history column (open).
+- [x] **Carry the published bundle across in the daily refresh** *(fix first: changes what the site shows)* — `refresh.yml` publishes without restoring `docs/data` from `site`, so a failed projection, scorecard or swings stage deletes that file from the site. (source: notes/LINEAGE.md §2) — Owner: agent — **Done 2026-12-27.**
+- [x] **Scorecard ignores flagged days** *(fix first: changes what the site shows)* — `scorecard.grade` should apply evaluate's `--exclude-flagged` logic (2026-07-24..26). (source: notes/LINEAGE.md §3) — Owner: agent — **Done 2026-12-27:** left out and listed on the tab; archived 2026 card regenerated.
 - [ ] **Join players on PDGA numbers, not names** — tour-card list, StatMando card lists, validate, invitational fallback. (source: notes/LINEAGE.md §4) — Owner: unassigned
 - [ ] **One rating resolver** — standings, roster and play-in each pick between four rating sources. (source: notes/LINEAGE.md §5) — Owner: unassigned
 - [ ] **Run context instead of re-reading the schedule CSV** — 18 `schedule.load()` calls; `schedule_2027.csv` has two loaders, and `simulate._prior_rows` re-implements the schedule parser. (source: notes/LINEAGE.md §6) — Owner: unassigned

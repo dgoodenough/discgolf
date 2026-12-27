@@ -101,7 +101,7 @@ event (2027-02-26) except 1–3, which change what the site shows.
 
 ### Fix first — the site says something it shouldn't
 
-#### 1. The scorecard grades the playoff points cut and calls it the field
+#### 1. The scorecard grades the playoff points cut and calls it the field *(fixed 2026-12-27: relabelled)*
 
 `snapshot._rows` writes the history's `p_gmc` / `p_mvp` from `res.p_gmc`, which
 is P(inside the points cut) (`dgpt/snapshot.py:99`). `export` gives the
@@ -119,7 +119,13 @@ as new columns, or relabel the two markets "inside the points cut".
 `outcomes.json` is write-once by design, so 2026's two playoff markets need a
 new label, not a regrade.
 
-#### 2. A panel that fails in the daily run is deleted from the site
+*Done:* relabelled. The markets are "GMC points cut" / "MVP Open points
+cut" (2027: "<playoff> points cut"), and the docstrings say what the history
+column is. No column was renamed, so nothing that reads the history changed;
+grading the *field* would need the field probability recorded as its own
+history column first, which is still open.
+
+#### 2. A panel that fails in the daily run is deleted from the site *(fixed 2026-12-27)*
 
 `publish-site.sh` force-pushes the whole `docs/` tree and merges nothing. The
 live loop and *Publish docs* restore `docs/data` from `site` first
@@ -134,7 +140,11 @@ What-if tabs until the next good run. The same goes for `scorecard.json`,
 *Suggested:* add the live loop's carry-across step to `refresh.yml`, before the
 refresh, so a stage that fails leaves yesterday's file in place.
 
-#### 3. The public scorecard grades days already flagged as wrong
+*Done:* `refresh.yml` restores `docs/data` from `site` before the refresh. The
+cost: a file the pipeline stops writing is now never dropped by a daily run;
+retiring one means deleting it from `site` by hand.
+
+#### 3. The public scorecard grades days already flagged as wrong *(fixed 2026-12-27)*
 
 `predictions/flagged_snapshots.csv` marks 2026-07-24 to 07-26 (unpaired
 doubles rosters), and every history row carries `checks`. Only the `evaluate`
@@ -144,6 +154,11 @@ market on the Scorecard tab.
 
 *Suggested:* reuse evaluate's exclusion inside `scorecard.grade`, and say on
 the tab which days were left out.
+
+*Done:* `scorecard._trusted` drops `evaluate.flagged_dates` from resolution and
+grading, and the card lists them (`excluded`), which the tab prints. The
+archived 2026 `scorecard.json` was regenerated (archive `rev` 2): every 2026
+market moved in the fourth decimal of Brier, by under 0.01 of skill.
 
 ### Streamline — one fact with more than one copy, reader or name
 
