@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import holes
+from . import holes, lag
 from .data import Event
 
 PUBLISHED_K = {"MPO": 6.0, "FPO": 7.3}
@@ -128,12 +128,23 @@ FEATURES = {
 }
 
 
+def _record(name):
+    """A tour premium or rating lag value (lab/lag.py)."""
+    def f(e: Event, state: dict) -> np.ndarray:
+        return e.record.get(name, np.zeros(e.n))
+    f.__name__ = f"f_{name}"
+    return f
+
+
 def feature(name: str):
-    """A feature by name; `skill_<attribute>` works for any hole attribute."""
+    """A feature by name; `skill_<attribute>` works for any hole attribute,
+    and every lab/lag.py name (premium, lag_<a>_<b>, trend_<d>) is one too."""
     if name in FEATURES:
         return FEATURES[name]
     if name.startswith("skill_"):
         return _skill(name[len("skill_"):])
+    if name in lag.NAMES:
+        return _record(name)
     raise KeyError(name)
 RATING_COLUMNS = ("rating", "rating_course", "rating_course_oracle")
 
@@ -208,6 +219,10 @@ class Candidate:
                 parts.append(f"curvature {b * 100:+.3f} strokes per (100 rating points)^2")
             elif f.startswith("skill_"):
                 parts.append(f"{f[6:]} skill x{b:.2f}")
+            elif f == "premium" or f.startswith("lag_"):
+                parts.append(f"{f.replace('_', ' ', 1).replace('_', '-')} x{b:.2f}")
+            elif f.startswith("trend_"):
+                parts.append(f"rating's {f[6:]}-day move {b * 100:+.2f} strokes per 100 points")
             else:
                 parts.append(f"{f.replace('_', ' ')} {b:+.2f} strokes")
         spread = (f"sigma {self.sigma:.2f}" if self.spread == "flat" else
@@ -313,6 +328,21 @@ def candidates() -> list[Candidate]:
                   attrs=("par4", "par5", "length")),
         Candidate("hole_overall", "+ each player's record against their rating, every hole",
                   ("rating", "skill_overall")),
+        # the record taken apart (lab/lag.py): what persists, and what is the
+        # rating catching up, at several cutoffs
+        Candidate("premium", "+ tour premium: strokes beyond a caught-up rating",
+                  ("rating", "premium")),
+        Candidate("lag_windows", "+ rating lag: strokes beyond the rating then, by age of event",
+                  ("rating",) + tuple(lag.window_name(a, b) for a, b in lag.WINDOWS)),
+        Candidate("lag_trend", "+ rating lag: the rating's move over 90 / 180 / 365 days",
+                  ("rating",) + tuple(f"trend_{d}" for d in lag.TRENDS)),
+        Candidate("premium_lag", "+ premium and lag, apart",
+                  ("rating", "premium", "lag_0_60", "lag_60_180")),
+        # the shape dgpt/record.py wires into the forecast (lag.SWITCH_FEATURES)
+        Candidate("lag_recent", "+ rating lag, last 180 days (the forecast switch's shape)",
+                  ("rating",) + lag.SWITCH_FEATURES),
+        Candidate("lag_recent_spread", "Rating lag + spread by rating",
+                  ("rating",) + lag.SWITCH_FEATURES, spread="rating"),
         Candidate("hole_type", "+ each player's record on par 4s and on long holes (contrasts)",
                   ("rating", "skill_par4", "skill_length")),
         Candidate("hole_skill", "+ both records", ("rating", "skill_overall", "skill_par4", "skill_length")),

@@ -158,7 +158,11 @@ blank for a private location (asked again after 90 days). Never fatal.
 hole by hole, written once to `data/archive/<season>/` (`events.csv`,
 `layouts.csv` with par and length per hole and the scratch scoring average,
 `rounds.csv` with each card's hole scores, round rating, layout, card and tee
-time). The model lab reads it back, and so does `record.py` while
+time, `event_ratings.csv` with the rating each player held at the event, read
+from its PDGA results page by `archive.rate`). Model with `event_ratings.csv`:
+`rounds.csv`'s `rating` is what live scoring showed on the day the sheet was
+read, which for a season backfilled later is a rating from after the event
+(look-ahead; 2025 and 2026 both were). The model lab reads it back, and so does `record.py` while
 `simulate.RATING_RECORD` is on; it exists so model research does not depend on
 the evictable results cache. A few event-divisions per refresh
 (`refresh.capture`); a past season by hand, `python -m dgpt.archive --season
@@ -177,7 +181,8 @@ log-likelihood of each player's total, winner and top-10 odds, 80% coverage,
 against a refitted baseline with intervals from resampling events. A
 candidate is a feature set plus a spread model and returns the published
 model's shape (mu and sd per player), so a winner can replace the formula in
-`simulate` later. `lab/holes.py` reads every hole of every card: what a hole
+`simulate` later. `lab/lag.py` splits the record against rating into a tour premium and the
+rating's lag at several cutoffs. `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
@@ -187,13 +192,16 @@ candidate picks up every attribute in it with no code change. Results:
 
 `record.py` is the first lab finding wired into the forecast, behind
 `simulate.RATING_RECORD` (None, off, by default; `record.WEIGHT` to switch on).
-On, every score draw takes its rating from `simulate.draw_ratings`: the
-official rating moved by about half of the player's record against it on
-every archived hole (the lab's `overall` hole skill, held to it by
-`tests/test_record.py`). That covers `simulate`, `project`, `sideodds` and,
-through `players[].model_rating`, `docs/js/sim.js`; the shown rating stays
-official. Off, the bundle is byte-identical (`tests/test_experimental_flags.py`).
-`python -m dgpt.record` lists every player's record.
+It takes a player's record against their rating apart the way `lab/lag.py`
+does, with the lab's own code (held to it by `tests/test_record.py`): a tour
+premium (against a rating that caught up, weighted 0: the lab finds none) and
+the rating's lag (strokes beyond the rating then, in events under 60 and
+60-180 days old). On, every score draw takes its rating from
+`simulate.draw_ratings`: the official rating moved by the weighted lag. That
+covers `simulate`, `project`, `sideodds` and, through `players[].model_rating`,
+`docs/js/sim.js`; the shown rating stays official. Off, the bundle is
+byte-identical (`tests/test_experimental_flags.py`). `python -m dgpt.record`
+lists every player's components.
 
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
@@ -273,7 +281,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 547 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 555 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

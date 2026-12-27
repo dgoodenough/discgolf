@@ -70,12 +70,12 @@ def player_sd(division: str, ratings) -> np.ndarray | None:
     return ROUND_SD * rel
 
 
-# Each player's record against their rating (dgpt/record.py), the model lab's
-# biggest gain in both divisions (notes/MODEL_IDEAS.md §3). None is off; set
-# it to record.WEIGHT ({division: share of the record that carries}) to switch
-# it on. On, the score model draws every player at their *model rating*, the
-# official rating shifted by their record, and reads it wherever it read the
-# rating: the field average, the spread under SD_BY_RATING, doubles teams, the
+# Each player's record against their rating, taken apart into a tour premium
+# and the rating's lag (dgpt/record.py, notes/MODEL_IDEAS.md §3). None is off;
+# set it to record.WEIGHT ({division: {component: share that carries}}) to
+# switch it on. On, the score model draws every player at their *model
+# rating*, the official rating moved by those components, and reads it
+# wherever it read the rating: the field average, the spread under SD_BY_RATING, doubles teams, the
 # play-in, the Cup, the pre-event display stats, side events (sideodds) and
 # project.py. The official rating stays what is shown and recorded; the
 # bundle gains players[].model_rating and meta.rating_record. Off, nothing

@@ -30,6 +30,12 @@ import numpy as np
 from .. import ages, archive
 
 COMMON_SHARE = 0.9   # a round is common when at least this share of the field scored in it
+# Where a player's rating comes from. "event": the rating the PDGA rated the
+# event with (archive event_ratings.csv), the honest input. "capture": the
+# rating live scoring showed when the sheets were read, which for a season
+# backfilled later is a rating from after the event: look-ahead. Kept only to
+# measure how much that look-ahead flattered a result.
+RATINGS = "event"
 FORM_ROUNDS, FORM_MIN = 8, 4
 
 
@@ -48,7 +54,7 @@ class Event:
     feet_per_hole: float | None
     pdga: np.ndarray            # (n,) the players graded here
     names: list[str]
-    rating: np.ndarray          # the rating each held at the event
+    rating: np.ndarray          # the rating each held at the event (see RATINGS)
     score: np.ndarray           # strokes to par over the common rounds
     place: np.ndarray           # final place, finals included (large for a missed cut)
     # features, known before the event (filled by add_features)
@@ -72,6 +78,8 @@ class Event:
     # hole-type skills (holes.add_skills): name -> (n,) arrays
     skill: dict = field(default_factory=dict, repr=False)
     exposure: dict = field(default_factory=dict, repr=False)
+    # tour premium and rating lag (lag.add_record): name -> (n,) arrays
+    record: dict = field(default_factory=dict, repr=False)
 
     @property
     def n(self) -> int:
@@ -98,25 +106,31 @@ def seasons() -> list[int]:
                   if p.name.isdigit() and (p / "events.csv").exists())
 
 
-def load(years: int | list[int] | None = None, features: bool = True) -> list[Event]:
+def load(years: int | list[int] | None = None, features: bool = True,
+         ratings: str | None = None) -> list[Event]:
     """Every singles event-division of the given seasons (default: every
     archived one), in start order, with features from everything before.
 
     features=False skips the features: just the events and their holes, which
-    is all dgpt/record.py needs."""
+    is all dgpt/record.py needs. `ratings` overrides RATINGS."""
     years = seasons() if years is None else [years] if isinstance(years, int) else list(years)
-    out = [e for y in years for e in _load_season(y)]
+    out = [e for y in years for e in _load_season(y, ratings or RATINGS)]
     out.sort(key=lambda e: (e.start, e.tid, e.division))
     if not features:
         return out
     add_features(out)
-    from . import holes
+    from . import holes, lag
     holes.add_skills(out)
+    lag.add_record(out)
     return out
 
 
-def _load_season(year: int) -> list[Event]:
+def _load_season(year: int, ratings: str = "event") -> list[Event]:
+    """One season's events. With ratings="event", an event-division with no
+    at-event ratings yet is left out, and so is a player the results page
+    does not name."""
     folder = archive.season_dir(year)
+    at_event = archive.ratings_at_events(year) if ratings == "event" else {}
     events = {(int(e["tournament_id"]), e["division"]): e
               for e in archive._read(folder / "events.csv") if e["sheets"]}
     layouts = {(int(x["tournament_id"]), int(x["layout_id"])): x
@@ -141,8 +155,16 @@ def _load_season(year: int) -> list[Event]:
         per_player: dict[int, dict[int, dict]] = defaultdict(dict)
         for r in scored:
             per_player[int(r["pdga_number"])][int(r["seq"])] = r
+        if ratings == "event":
+            held = at_event.get(key)
+            if not held:
+                continue
+            rating_of = {p: float(held[p]) for p in per_player if p in held}
+        else:
+            rating_of = {p: _num(by[common[0]]["rating"]) for p, by in per_player.items()
+                         if common[0] in by and _num(by[common[0]]["rating"])}
         keep = [p for p, by in per_player.items()
-                if all(s in by for s in common) and _num(by[common[0]]["rating"])]
+                if all(s in by for s in common) and rating_of.get(p)]
         if len(keep) < 8:
             continue
         keep.sort()
@@ -170,7 +192,7 @@ def _load_season(year: int) -> list[Event]:
             rounds=len(common), ssa=float(np.mean(ssa)) if ssa else None,
             par_per_hole=float(np.mean(pars)), feet_per_hole=float(np.mean(feet)) if feet else None,
             pdga=np.array(keep), names=[per_player[p][common[0]]["name"] for p in keep],
-            rating=np.array([_num(per_player[p][common[0]]["rating"]) for p in keep]),
+            rating=np.array([rating_of[p] for p in keep]),
             score=np.array([sum(_num(per_player[p][s]["to_par"]) for s in common) for p in keep]),
             place=np.array([last_place[p] for p in keep]),
         )

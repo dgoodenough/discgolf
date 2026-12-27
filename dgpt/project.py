@@ -844,9 +844,10 @@ def _experimental_notes() -> list[str]:
     return out
 
 
-RECORD_NOTE = ("Each player is simulated at a model rating: their rating, moved by about "
-               "half of how far they have beaten or trailed it on every hole of the "
-               "2025-2026 archive. The rating shown is the official one.")
+RECORD_NOTE = ("Each player is simulated at a model rating: their rating, moved by part of "
+               "how far they have beaten or trailed it at tour events in the last six months "
+               "(the rating catching up), and a little by how they play on tour once it has. "
+               "The rating shown is the official one.")
 
 def _base_season() -> int:
     from . import season

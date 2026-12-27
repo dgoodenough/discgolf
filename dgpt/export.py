@@ -170,8 +170,8 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
             "count_playoff": config.COUNT_PLAYOFF,
             "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[division],
             "round_sd": simulate.ROUND_SD,
-            # the share of each player's record against their rating the
-            # score model carries (dgpt/record.py); absent while it is off
+            # {component: share that carries} of each player's tour premium
+            # and rating lag (dgpt/record.py); absent while the switch is off
             **({"rating_record": simulate.RATING_RECORD[division]}
                if simulate.RATING_RECORD is not None else {}),
             # The gmc_* / mvp_* names are the schema's slots for the first

@@ -17,7 +17,7 @@ run; everything else happens within one refresh.
 
 ```
 ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
-              PDGA event pages (signups)   Disc Golf Scene (doubles, 2026 only)
+              PDGA event pages (signups; results: at-event ratings)   Disc Golf Scene (doubles, 2026 only)
               StatMando (rankings, card lists)   pdga.com/news, Nominatim, OSRM (by hand)
               people: DGPT announcements, owner edits, browser captures, credentials,
               Ultiworld's Pro Worlds age list (pasted in by hand)
@@ -37,7 +37,7 @@ BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
               CI cache (evictable): results/, live/, flight/, amplan_events.json
                  |
 COMBINED      points engine, fields, standings.compute, banked, postseason ladder,
-              record (data/archive/ -> model ratings, only while RATING_RECORD is on),
+              record (data/archive/ -> rating lag -> model ratings, only while RATING_RECORD is on),
               asis, Cup live model, tourcards.annotate
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)
@@ -70,7 +70,7 @@ The forecast's data meets in one place, `simulate.run`. The planners
 
 | how long it lives | what |
 |---|---|
-| tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds}.csv`, `predictions/outcomes.json` |
+| tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/outcomes.json` |
 | tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv`), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | `RATING_PTS_PER_STROKE`, `ROUND_SD` (copied in from `calibrate`), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |

@@ -121,20 +121,28 @@ def test_sample_paths_shape_and_reversion():
 # ------------------------------------------------- record against rating
 
 def _records(monkeypatch, by_div):
-    """Stand in for the archive: {division: {pdga: (strokes a round, holes)}}."""
+    """Stand in for the archive: {division: {pdga: {component: strokes a round}}}."""
     from dgpt import record
-    monkeypatch.setattr(record, "_records", lambda: by_div)
+    from dgpt.lab import lag
+
+    def components(division, pdga_numbers, ratings, when=None):
+        d = by_div.get(division, {})
+        return {n: np.array([d.get(int(p), {}).get(n, 0.0) for p in pdga_numbers])
+                for n in lag.RECORD_FEATURES}
+
+    monkeypatch.setattr(record, "components", components)
     monkeypatch.setattr(simulate, "RATING_RECORD", record.WEIGHT)
 
 
-def test_record_shifts_the_drawn_rating_by_the_lab_weight(monkeypatch):
+def test_record_shifts_the_drawn_rating_by_the_lab_weights(monkeypatch):
     from dgpt import record
-    _records(monkeypatch, {"MPO": {1: (-2.0, 500), 2: (1.0, 90)}})
+    _records(monkeypatch, {"MPO": {1: {"lag_0_60": -2.0}, 2: {"premium": 1.0, "lag_60_180": 1.0}}})
     got = simulate.draw_ratings("MPO", [1, 2, 3], [1000.0, 1000.0, 1000.0])
     w, k = record.WEIGHT["MPO"], simulate.RATING_PTS_PER_STROKE["MPO"]
-    assert got[0] == pytest.approx(1000 + 2.0 * w * k)    # beat the rating: drawn above it
-    assert got[1] == pytest.approx(1000 - 1.0 * w * k)
-    assert got[2] == 1000.0                                # no archived holes: unchanged
+    assert got[0] == pytest.approx(1000 + 2.0 * w["lag_0_60"] * k)   # beat the rating lately
+    assert got[1] == pytest.approx(1000 - w["lag_60_180"] * k)        # premium carries 0
+    assert w["premium"] == 0.0
+    assert got[2] == 1000.0                                            # no archived holes
 
 
 def test_record_with_no_history_reproduces_the_default_draw(tiny_world, world, monkeypatch):  # noqa: F811
@@ -152,13 +160,14 @@ def test_record_on_lifts_a_player_who_beats_their_rating(tiny_world, monkeypatch
     base = _sim(tiny_world)
     mid = int(np.argsort(base.mean_rank)[len(base.mean_rank) // 2])
     pdga = base.pdga_numbers[mid]
-    _records(monkeypatch, {"MPO": {pdga: (-4.0, 900)}, "FPO": {}})
+    _records(monkeypatch, {"MPO": {pdga: {"lag_0_60": -12.0}}, "FPO": {}})
     on = _sim(tiny_world)
     assert on.mean_rank[mid] < base.mean_rank[mid]
     assert on.ratings == base.ratings                      # the shown rating is untouched
     export.export(on)
     b = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
-    assert b["meta"]["rating_record"] == pytest.approx(0.53)
+    from dgpt import record
+    assert b["meta"]["rating_record"] == record.WEIGHT["MPO"]
     row = next(p for p in b["players"] if p["pdga"] == pdga)
     assert row["model_rating"] > row["rating"]
 
@@ -175,7 +184,7 @@ def test_record_off_adds_nothing_to_the_bundle(tiny_world):
 def test_record_on_reaches_the_projection_and_notes_itself(world, monkeypatch):  # noqa: F811
     table = world[0]
     top = max(table, key=lambda r: r["rating"])["pdga_number"]
-    _records(monkeypatch, {"MPO": {top: (3.0, 900)}, "FPO": {}})
+    _records(monkeypatch, {"MPO": {top: {"lag_0_60": 3.0}}, "FPO": {}})
     res = _proj(world)
     i = res.pdga_numbers.index(top)
     assert res.model_ratings[i] < res.ratings[i]
@@ -187,6 +196,6 @@ def test_record_on_reaches_side_event_odds(monkeypatch):
     state = {p: {"cur": 0.0, "rem": 1.0, "place": 1, "rating": 1000, "name": str(p)} for p in (1, 2)}
     stats, _n, _u = sideodds._event_stats(1, "MPO", 4000, np.random.default_rng(3), state=state)
     assert abs(stats[1]["win"] - stats[2]["win"]) < 0.05
-    _records(monkeypatch, {"MPO": {1: (-3.0, 900)}, "FPO": {}})
+    _records(monkeypatch, {"MPO": {1: {"lag_0_60": -10.0}}, "FPO": {}})
     stats, _n, _u = sideodds._event_stats(1, "MPO", 4000, np.random.default_rng(3), state=state)
     assert stats[1]["win"] > stats[2]["win"] + 0.1
