@@ -12,9 +12,19 @@ data/archive/<season>/:
     layouts.csv   one row per (event, layout): course, par and length per hole,
                   scratch scoring average by round
     rounds.csv    one row per (event, division, round, player): the card
+    event_ratings.csv
+                  one row per (event, division, player): the rating they held
+                  at the event, from its PDGA results page
 
-It is the research record, not a forecast input: nothing in the refresh reads
-it back. Rows are keyed so they join on their own: rounds to layouts on
+Two ratings, deliberately apart. rounds.csv's `rating` is what live scoring
+shows when the sheet is read, which is the player's rating on the day of
+capture: for a season backfilled later (2025 and 2026 both were, in December
+2026) that is a rating from after the event, which knows how the player went
+on to play. event_ratings.csv is the rating the PDGA rated the event with,
+read from the results page, and is the one to model with.
+
+It is the research record. The forecast reads it back only while the
+rating-lag switch is on (dgpt/record.py, simulate.RATING_RECORD). Rows are keyed so they join on their own: rounds to layouts on
 (tournament_id, layout_id), to events on (tournament_id, division).
 
 When it runs. refresh.capture() archives every event-division the schedule has
@@ -39,6 +49,8 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import re
+import time
 import urllib.error
 from pathlib import Path
 
@@ -60,6 +72,10 @@ ROUND_FIELDS = [
     "rating", "layout_id", "card", "tee_time", "tee_start", "updated", "status",
     "holes", "played", "score", "to_par", "round_rating", "place", "team", "hole_scores",
 ]
+
+RATING_FIELDS = ["season", "tournament_id", "division", "pdga_number", "rating", "captured"]
+EVENT_PAGE = "https://www.pdga.com/tour/event/{tid}"
+PAGE_PAUSE = 1.0     # seconds between results pages in a by-hand backfill
 
 # The refresh archives at most this many event-divisions per run, so the first
 # runs of a season (or a gap after an outage) never make one refresh slow.
@@ -255,13 +271,107 @@ def capture(row: dict, division: str, year: int, captured: str) -> tuple[dict, l
 
 def record(today: str | None = None, ctx=None) -> str:
     """The refresh hook: archive up to MAX_EVENTS_PER_RUN of the live season's
-    banked event-divisions the archive does not hold yet. Returns a log line."""
-    return _archive(config.SEASON, today or dt.date.today().isoformat(), MAX_EVENTS_PER_RUN, ctx)
+    banked event-divisions the archive does not hold yet, then the at-event
+    ratings of as many events. Returns a log line."""
+    today = today or dt.date.today().isoformat()
+    return "; ".join((_archive(config.SEASON, today, MAX_EVENTS_PER_RUN, ctx),
+                      rate(config.SEASON, today, MAX_EVENTS_PER_RUN)))
 
 
 def backfill(year: int, limit: int | None = None) -> str:
     """Archive a whole season by hand (`python -m dgpt.archive --season 2026`)."""
-    return _archive(year, dt.date.today().isoformat(), limit)
+    today = dt.date.today().isoformat()
+    return "; ".join((_archive(year, today, limit), rate(year, today, limit, pause=PAGE_PAUSE)))
+
+
+# ------------------------------------------------------------ at-event ratings
+
+def event_ratings(tid: int) -> dict[str, dict[int, int]]:
+    """{division: {pdga: rating at the event}} from the event's results page.
+
+    The page lists every division; each division's table follows its "View
+    hole scores" link (/live/event/<tid>/<division>), and every row carries
+    the player's number and the rating the event was rated with
+    (`player-rating`, marked `propagator` when it helped rate the rounds).
+    """
+    page = live_api._fetch_page(EVENT_PAGE.format(tid=tid))
+    tables = list(re.finditer(r'<table[^>]*class="results', page))
+    out: dict[str, dict[int, int]] = {}
+    for k, m in enumerate(tables):
+        head = page[tables[k - 1].end() if k else 0: m.start()]
+        divs = re.findall(rf'/live/event/{tid}/(\w+)"', head)
+        if not divs:
+            continue
+        body = page[m.start(): tables[k + 1].start() if k + 1 < len(tables) else len(page)]
+        rows = re.findall(r'<td class="pdga-number">(\d+)</td>\s*'
+                          r'<td[^>]*class="player-rating[^"]*"[^>]*>(\d+)</td>', body)
+        out[divs[-1]] = {int(p): int(r) for p, r in rows}
+    return out
+
+
+def rate(year: int, today: str, max_events: int | None = None, pause: float = 0.0) -> str:
+    """Add at-event ratings for archived event-divisions that have none; a log line.
+
+    One results page per event serves both divisions; doubles events are
+    left out (their tables are teams). A division the page
+    has no table for gets a marker row (no player), so it is not asked about
+    again. A table that names fewer than half the archived players is taken
+    for changed markup: nothing is written and the event is retried.
+    """
+    folder = season_dir(year)
+    have = {(int(r["tournament_id"]), r["division"]) for r in _read(folder / "event_ratings.csv")}
+    scored: dict[tuple[int, str], set[int]] = {}
+    for r in _read(folder / "rounds.csv"):
+        if r["status"] == "scored":
+            scored.setdefault((int(r["tournament_id"]), r["division"]), set()).add(int(r["pdga_number"]))
+    need: dict[int, list[str]] = {}
+    for e in _read(folder / "events.csv"):
+        key = (int(e["tournament_id"]), e["division"])
+        # a doubles page lists teams, not players; the lab leaves doubles out
+        if e["sheets"] and e["cls"] != "doubles" and key not in have:
+            need.setdefault(key[0], []).append(key[1])
+    done = n = 0
+    for tid, divs in need.items():
+        if max_events is not None and done >= max_events:
+            break
+        if done and pause:
+            time.sleep(pause)
+        try:
+            page = event_ratings(tid)
+        except Exception as e:  # noqa: BLE001 - never fatal, retried next run
+            print(f"  event ratings: {tid} skipped ({type(e).__name__}: {e})")
+            continue
+        rows = []
+        for d in divs:
+            got = page.get(d)
+            if got is None:
+                rows.append({"season": year, "tournament_id": tid, "division": d,
+                             "pdga_number": "", "rating": "", "captured": today})
+                continue
+            players = scored.get((tid, d), set())
+            if players and len(players & set(got)) < 0.5 * len(players):
+                print(f"  event ratings: {tid} {d} names {len(players & set(got))} of "
+                      f"{len(players)} archived players; markup changed? skipped")
+                continue
+            rows += [{"season": year, "tournament_id": tid, "division": d, "pdga_number": p,
+                      "rating": r, "captured": today} for p, r in sorted(got.items())]
+        _append(folder / "event_ratings.csv", RATING_FIELDS, rows)
+        done += 1
+        n += sum(1 for r in rows if r["pdga_number"] != "")
+    if not done:
+        return "event ratings: nothing new"
+    return f"event ratings: {done} events, {n} player ratings"
+
+
+def ratings_at_events(year: int) -> dict[tuple[int, str], dict[int, int]]:
+    """{(tournament_id, division): {pdga: rating at the event}} for one season."""
+    out: dict[tuple[int, str], dict[int, int]] = {}
+    for r in _read(season_dir(year) / "event_ratings.csv"):
+        key = (int(r["tournament_id"]), r["division"])
+        out.setdefault(key, {})
+        if r["pdga_number"]:
+            out[key][int(r["pdga_number"])] = int(r["rating"])
+    return out
 
 
 def _archive(year: int, today: str, max_events: int | None, ctx=None) -> str:

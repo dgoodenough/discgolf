@@ -84,7 +84,7 @@ def test_record_archives_banked_events_once(tiny_world, fake_api):
     assert str(tiny_world.live_tid) not in {r["tournament_id"] for r in events}
 
     calls = len(fake_api.calls)
-    assert archive.record("2026-12-28") == "round archive: nothing new"
+    assert archive.record("2026-12-28") == "round archive: nothing new; event ratings: nothing new"
     assert len(fake_api.calls) == calls
     assert len(_read(folder / "rounds.csv")) == len(rounds)
 
@@ -111,7 +111,7 @@ def test_an_unreadable_event_is_skipped_whole_and_retried(tiny_world, fake_api, 
 
 def test_the_refresh_archives_a_bounded_number_per_run(tiny_world, fake_api, monkeypatch):
     monkeypatch.setattr(archive, "MAX_EVENTS_PER_RUN", 1)
-    assert archive.record("2026-12-27").endswith("left")
+    assert archive.record("2026-12-27").split("; ")[0].endswith("left")
     assert len(_read(archive.season_dir(config.SEASON) / "events.csv")) == 1
 
 
@@ -154,3 +154,52 @@ def test_discover_writes_a_season_list_the_archive_then_reads(fake_api, fake_pag
     back = archive.season_events(2025)          # 2025 has no season spec: the list is read
     assert [r["tournament_id"] for r in back] == [701, 704, 703]
     assert all(r["completed"] and r["mpo"] and r["fpo"] for r in back)
+
+
+# --------------------------------------------------- the rating each player held at the event
+
+def _results_page(tid, tables):
+    """A PDGA results page in its real shape: per division, a hole-scores link,
+    then a results table whose rows carry the number and the event rating."""
+    out = ['<table class="summary sticky-enabled"><tr><td>Event complete</td></tr></table>']
+    for div, rows in tables.items():
+        out.append(f'<a href="/live/event/{tid}/{div}" class="tour-show-hole-scores-link">View hole scores</a>'
+                   '<div class="table-container"><table class="results sticky-enabled"><tbody>')
+        out += [f'<tr><td class="place">1</td><td class="player"><a href="/player/{p}">P{p}</a></td>'
+                f'<td class="pdga-number">{p}</td><td title="propagator" class="player-rating propagator">{r}</td>'
+                f'<td class="par">-3</td></tr>' for p, r in rows]
+        out.append("</tbody></table></div>")
+    return "".join(out)
+
+
+def test_event_ratings_reads_each_division_table(fake_pages):
+    fake_pages.pages[archive.EVENT_PAGE.format(tid=500)] = _results_page(
+        500, {"MPO": [(1, 1040), (2, 1001)], "FPO": [(3, 950)]})
+    assert archive.event_ratings(500) == {"MPO": {1: 1040, 2: 1001}, "FPO": {3: 950}}
+
+
+def _archived_event(tid, division, players, cls="elite"):
+    folder = archive.season_dir(2026)
+    archive._append(folder / "events.csv", archive.EVENT_FIELDS, [
+        {"season": 2026, "tournament_id": tid, "division": division, "cls": cls, "sheets": "1"}])
+    archive._append(folder / "rounds.csv", archive.ROUND_FIELDS, [
+        {"season": 2026, "tournament_id": tid, "division": division, "pdga_number": p,
+         "status": "scored", "rating": 1050} for p in players])
+
+
+def test_rate_writes_event_ratings_once_and_marks_a_missing_table(fake_pages):
+    _archived_event(500, "MPO", [1, 2])
+    _archived_event(500, "FPO", [3])
+    _archived_event(501, "MPO", [1], cls="doubles")          # teams: never asked
+    fake_pages.pages[archive.EVENT_PAGE.format(tid=500)] = _results_page(500, {"MPO": [(1, 1040), (2, 1001)]})
+    assert archive.rate(2026, "2026-12-27") == "event ratings: 1 events, 2 player ratings"
+    at = archive.ratings_at_events(2026)
+    assert at == {(500, "MPO"): {1: 1040, 2: 1001}, (500, "FPO"): {}}   # FPO: a marker
+    assert archive.rate(2026, "2026-12-27") == "event ratings: nothing new"
+
+
+def test_rate_writes_nothing_when_the_page_names_too_few_players(fake_pages):
+    _archived_event(500, "MPO", [1, 2, 3, 4])
+    fake_pages.pages[archive.EVENT_PAGE.format(tid=500)] = _results_page(500, {"MPO": [(1, 1040)]})
+    archive.rate(2026, "2026-12-27")
+    assert archive.ratings_at_events(2026) == {}             # retried next run
