@@ -222,6 +222,8 @@ tbody tr.detail > td { background: var(--chrome-2, var(--paper-2)) !important; p
 .table-ledger td .pos { color: var(--pos); }
 .table-ledger td .pend { color: var(--pend); }
 .table-ledger td .neg { color: var(--neg); }
+/* an estimated age (a range from PDGA records) against a published one */
+.age-est { font-style: italic; white-space: nowrap; }
 .asis { white-space: nowrap; }
 .asis-mv, .asis-cup { font-size: .7em; margin-left: 2px; }
 /* at phone width the rank and its colour carry it; the move and tag are in the tap-tip */
