@@ -25,7 +25,8 @@ ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
 KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcard_2026_<div>.csv, known_fields.json, flagged_snapshots.csv,
               tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
-              docs/js/seasons.js, docs/archive/2026/, player_ages.csv
+              docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
+              hole_attributes.csv (empty until someone fills it in)
                  |
 FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)

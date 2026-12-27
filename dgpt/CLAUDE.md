@@ -161,7 +161,9 @@ hole by hole, written once to `data/archive/<season>/` (`events.csv`,
 time). Nothing in the refresh reads it back; the model lab does, and it exists
 so model research does not depend on the evictable results cache. A few event-divisions per refresh
 (`refresh.capture`); a past season by hand, `python -m dgpt.archive --season
-2026`, since live scoring still serves finished events. `ages.py` reads
+2026`, since live scoring still serves finished events. A season the pipeline
+never ran has no schedule file: `--discover` builds `data/archive/<season>/
+schedule.csv` from PDGA's public event search (2025 is archived this way). `ages.py` reads
 `data/player_ages.csv` (ages as a published list printed them on a date, matched
 to PDGA numbers by exact name through the archive); a player not on it has no
 known age, and `ages.age_on` returns None.
@@ -174,7 +176,13 @@ log-likelihood of each player's total, winner and top-10 odds, 80% coverage,
 against a refitted baseline with intervals from resampling events. A
 candidate is a feature set plus a spread model and returns the published
 model's shape (mu and sd per player), so a winner can replace the formula in
-`simulate` later. Results: `notes/LAB_2026.md`, read with MODEL_IDEAS §3.
+`simulate` later. `lab/holes.py` reads every hole of every card: what a hole
+asks of the field, and each player's record against their rating and on kinds
+of hole. Hole facts beyond par and length (elevation, direction, woodedness)
+go in `data/hole_attributes.csv`, one fact per row
+(`course_id,layout_id,hole,attribute,value,source`), and every hole
+candidate picks up every attribute in it with no code change. Results:
+`notes/LAB.md`, read with MODEL_IDEAS §3.
 
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
@@ -254,7 +262,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 532 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 539 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

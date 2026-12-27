@@ -1,4 +1,4 @@
-"""python -m dgpt.lab [--season 2026] [--report PATH]"""
+"""python -m dgpt.lab [--seasons 2025 2026] [--report PATH]"""
 from __future__ import annotations
 
 import argparse
@@ -9,13 +9,15 @@ from . import backtest, data
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Backtest candidate score models on the round archive.")
-    ap.add_argument("--season", type=int, default=2026)
+    ap.add_argument("--seasons", type=int, nargs="*",
+                    help="seasons to walk through (default: every archived one)")
     ap.add_argument("--report", type=Path, help="write the markdown report here (default: print it)")
     args = ap.parse_args()
-    events = data.load(args.season)
+    years = args.seasons or data.seasons()
+    events = data.load(years)
     if not events:
-        raise SystemExit(f"no archived events for {args.season} (python -m dgpt.archive --season {args.season})")
-    text = backtest.report(backtest.walk_forward(events), args.season)
+        raise SystemExit(f"no archived events for {years} (python -m dgpt.archive --season YEAR)")
+    text = backtest.report(backtest.walk_forward(events), years)
     if args.report:
         args.report.write_text(text + "\n", encoding="utf-8")
         print(f"wrote {args.report}")

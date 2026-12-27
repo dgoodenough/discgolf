@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import holes
 from .data import Event
 
 PUBLISHED_K = {"MPO": 6.0, "FPO": 7.3}
@@ -108,12 +109,32 @@ def f_travel(e: Event, state: dict) -> np.ndarray:
     return e.travel
 
 
+def _skill(name):
+    """A player's record on one kind of hole times how much of it they meet here."""
+    def f(e: Event, state: dict) -> np.ndarray:
+        if name not in e.skill:
+            return np.zeros(e.n)
+        return e.skill[name] * e.exposure[name]
+    f.__name__ = f"f_skill_{name}"
+    return f
+
+
 FEATURES = {
     "rating": f_rating, "rating_course": f_rating_course,
     "rating_course_oracle": f_rating_course_oracle, "rating_sq": f_rating_sq, "form": f_form,
     "age": f_age, "age_unknown": f_age_unknown,
     "back_to_back": f_back_to_back, "layoff": f_layoff, "travel": f_travel,
+    "skill_overall": _skill("overall"), "skill_par4": _skill("par4"), "skill_length": _skill("length"),
 }
+
+
+def feature(name: str):
+    """A feature by name; `skill_<attribute>` works for any hole attribute."""
+    if name in FEATURES:
+        return FEATURES[name]
+    if name.startswith("skill_"):
+        return _skill(name[len("skill_"):])
+    raise KeyError(name)
 RATING_COLUMNS = ("rating", "rating_course", "rating_course_oracle")
 
 
@@ -138,7 +159,9 @@ class Candidate:
     state: dict = field(default_factory=dict, repr=False)
 
     def columns(self, e: Event) -> np.ndarray:
-        return np.column_stack([_centred(FEATURES[f](e, self.state)) for f in self.features])
+        if not self.features:
+            return np.zeros((e.n, 0))
+        return np.column_stack([_centred(feature(f)(e, self.state)) for f in self.features])
 
     def fit(self, history: list[Event]) -> None:
         self.state["ssa_line"] = _ssa_from_layout(history)
@@ -183,11 +206,89 @@ class Candidate:
                 parts.append(f"age {b * 10:+.2f} strokes per 10 years")
             elif f == "rating_sq":
                 parts.append(f"curvature {b * 100:+.3f} strokes per (100 rating points)^2")
+            elif f.startswith("skill_"):
+                parts.append(f"{f[6:]} skill x{b:.2f}")
             else:
                 parts.append(f"{f.replace('_', ' ')} {b:+.2f} strokes")
         spread = (f"sigma {self.sigma:.2f}" if self.spread == "flat" else
                   f"sigma {self.sd_line[0]:.2f} {self.sd_line[1] * 100:+.2f} per 100 rating points")
         return "; ".join(parts + [spread])
+
+
+@dataclass
+class HoleSlope(Candidate):
+    """The rating gap's worth per hole, as a line in the hole's attributes.
+
+    Fitted on hole scores: on each hole, a player's strokes relative to the
+    players who played it are regressed on their rating relative to them,
+    times the hole's attributes (an intercept, then each attribute). The
+    fitted line says how many strokes a rating point is worth on a par 3 vs a
+    par 5, a long hole vs a short one, and on whatever else the attribute
+    table describes. A player's mu is the rating gap times the sum of that
+    over the holes they play here.
+
+    The hole fit is trusted for the shape (par 5 vs par 3, long vs short) and
+    not for the level: hole by hole, noise flattens the slope, so the summed
+    line under-states how far an event spreads the field. The level is fitted
+    at the event level, as one weight on the summed line, alongside
+    `features` (no rating column).
+    """
+    attrs: tuple[str, ...] = ()
+    theta: np.ndarray | None = field(default=None, repr=False)
+    level: float = 1.0
+
+    def _attrs(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(self.attrs + holes.known_attributes()))
+
+    def _hole_mu(self, e: Event) -> np.ndarray:
+        d = holes.hole_columns(e, self._attrs(), self.state["scale"]) @ self.theta
+        per_round = np.bincount(e.h_i, d, minlength=e.n) / e.rounds
+        return _centred(-(e.rating - e.rating.mean()) * per_round)
+
+    def fit(self, history: list[Event]) -> None:
+        self.state["ssa_line"] = _ssa_from_layout(history)
+        self.state["scale"] = holes.scales(history, self._attrs())
+        A, y = [], []
+        for b in history:
+            yy, x = holes.relative(b)
+            A.append(-x[:, None] * holes.hole_columns(b, self._attrs(), self.state["scale"]))
+            y.append(yy)
+        A, y = np.vstack(A), np.concatenate(y)
+        self.theta = np.linalg.solve(A.T @ A + 1e-3 * np.eye(A.shape[1]), A.T @ y)
+        ys = np.concatenate([_centred(b.score / b.rounds) for b in history])
+        w = np.concatenate([np.full(b.n, float(b.rounds)) for b in history])
+        hole = np.concatenate([self._hole_mu(b) for b in history])
+        X = np.column_stack([hole] + ([np.vstack([self.columns(b) for b in history])]
+                                      if self.features else []))
+        XtW = X.T * w
+        coef = np.linalg.solve(XtW @ X + RIDGE * np.eye(X.shape[1]), XtW @ ys)
+        self.level, self.beta = float(coef[0]), coef[1:]
+        resid = (ys - X @ coef) * np.sqrt(w)
+        self.sigma = float(np.sqrt(np.mean(resid ** 2)))
+        if self.spread == "rating":
+            r = np.concatenate([b.rating for b in history])
+            centre = float(r.mean())
+            Ar = np.column_stack([np.ones_like(r), r - centre])
+            a, bb = np.linalg.lstsq(Ar, np.abs(resid) * np.sqrt(np.pi / 2), rcond=None)[0]
+            self.sd_line = (float(a), float(bb), centre)
+
+    def predict(self, e: Event) -> Prediction:
+        mu = self.level * self._hole_mu(e) + (self.columns(e) @ self.beta if self.features else 0.0)
+        if self.spread == "rating":
+            a, b, c = self.sd_line
+            sd = np.clip(a + b * (e.rating - c), 0.5 * self.sigma, 2.0 * self.sigma)
+        else:
+            sd = np.full(e.n, self.sigma)
+        return Prediction(mu=mu, sd=sd)
+
+    def describe(self) -> str:
+        names = ("every hole",) + self._attrs()
+        line = ", ".join(f"{n} {t * self.level * 100 * 18:+.2f}" for n, t in zip(names, self.theta))
+        rest = super().describe() if self.features else (
+            f"sigma {self.sigma:.2f}" if self.spread == "flat" else
+            f"sigma {self.sd_line[0]:.2f} {self.sd_line[1] * 100:+.2f} per 100 rating points")
+        return (f"strokes per 100 rating points over 18 holes: {line}"
+                + (f"; then {rest}" if rest else ""))
 
 
 def candidates() -> list[Candidate]:
@@ -206,4 +307,16 @@ def candidates() -> list[Candidate]:
         Candidate("rest", "+ rest and travel", ("rating", "back_to_back", "layoff", "travel")),
         Candidate("combined", "Course + form + spread by rating",
                   ("rating_course", "form"), spread="rating"),
+        # hole level: what each hole asks, and what each player brings to it.
+        # Every attribute in data/hole_attributes.csv joins these automatically.
+        HoleSlope("hole_slope", "Holes: rating gap's worth by par and length", (),
+                  attrs=("par4", "par5", "length")),
+        Candidate("hole_overall", "+ each player's record against their rating, every hole",
+                  ("rating", "skill_overall")),
+        Candidate("hole_type", "+ each player's record on par 4s and on long holes (contrasts)",
+                  ("rating", "skill_par4", "skill_length")),
+        Candidate("hole_skill", "+ both records", ("rating", "skill_overall", "skill_par4", "skill_length")),
+        HoleSlope("hole_all", "Holes: slope + both records + form + spread by rating",
+                  ("skill_overall", "skill_par4", "skill_length", "form"), spread="rating",
+                  attrs=("par4", "par5", "length")),
     ]

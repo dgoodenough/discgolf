@@ -59,6 +59,19 @@ class Event:
     travel: np.ndarray = field(default=None, repr=False)
     # every round rating each player posted here, finals included (for later form)
     round_ratings: dict[int, list[float]] = field(default_factory=dict, repr=False)
+    # hole rows: one per hole each graded player played in the common rounds.
+    # h_i indexes the player arrays above; the rest describe the hole.
+    h_i: np.ndarray = field(default=None, repr=False)
+    h_seq: np.ndarray = field(default=None, repr=False)      # round, in order
+    h_layout: np.ndarray = field(default=None, repr=False)
+    h_course: np.ndarray = field(default=None, repr=False)
+    h_no: np.ndarray = field(default=None, repr=False)       # hole number on the layout
+    h_score: np.ndarray = field(default=None, repr=False)
+    h_par: np.ndarray = field(default=None, repr=False)
+    h_len: np.ndarray = field(default=None, repr=False)      # feet; NaN where unknown
+    # hole-type skills (holes.add_skills): name -> (n,) arrays
+    skill: dict = field(default_factory=dict, repr=False)
+    exposure: dict = field(default_factory=dict, repr=False)
 
     @property
     def n(self) -> int:
@@ -77,8 +90,27 @@ def _ssa_of(layout: dict, rnd: int) -> float | None:
     return _num(vals.get(f"Rd{rnd}") if rnd < 11 else vals.get("Finals"))
 
 
-def load(year: int) -> list[Event]:
-    """Every singles event-division of the season, in start order."""
+def seasons() -> list[int]:
+    """Every season the archive holds, oldest first."""
+    if not archive.ROOT.exists():
+        return []
+    return sorted(int(p.name) for p in archive.ROOT.iterdir()
+                  if p.name.isdigit() and (p / "events.csv").exists())
+
+
+def load(years: int | list[int] | None = None) -> list[Event]:
+    """Every singles event-division of the given seasons (default: every
+    archived one), in start order, with features from everything before."""
+    years = seasons() if years is None else [years] if isinstance(years, int) else list(years)
+    out = [e for y in years for e in _load_season(y)]
+    out.sort(key=lambda e: (e.start, e.tid, e.division))
+    add_features(out)
+    from . import holes
+    holes.add_skills(out)
+    return out
+
+
+def _load_season(year: int) -> list[Event]:
     folder = archive.season_dir(year)
     events = {(int(e["tournament_id"]), e["division"]): e
               for e in archive._read(folder / "events.csv") if e["sheets"]}
@@ -140,10 +172,32 @@ def load(year: int) -> list[Event]:
         e.round_ratings = {p: [_num(r["round_rating"]) for _, r in sorted(by.items())
                                if _num(r["round_rating"])]
                            for p, by in per_player.items()}
+        _add_holes(e, keep, common, per_player, layouts)
         out.append(e)
-    out.sort(key=lambda e: (e.start, e.tid, e.division))
-    add_features(out)
     return out
+
+
+def _add_holes(e: Event, keep, common, per_player, layouts) -> None:
+    """The event's hole rows, from each graded card and its layout."""
+    rows = []
+    for i, p in enumerate(keep):
+        for s in common:
+            r = per_player[p][s]
+            lay = layouts.get((e.tid, int(r["layout_id"]))) or {}
+            pars = (lay.get("hole_pars") or "").split(",")
+            feet = (lay.get("hole_lengths") or "").split(",")
+            course = int(_num(lay.get("course_id")) or 0)
+            for h, strokes in enumerate((r["hole_scores"] or "").split(","), 1):
+                par = _num(pars[h - 1]) if h <= len(pars) else None
+                if not strokes.isdigit() or not par:
+                    continue
+                length = _num(feet[h - 1]) if h <= len(feet) else None
+                rows.append((i, s, int(r["layout_id"]), course, h, int(strokes), par,
+                             length if length else np.nan))
+    cols = list(zip(*rows)) if rows else [()] * 8
+    e.h_i, e.h_seq, e.h_layout, e.h_course, e.h_no, e.h_score = (
+        np.array(c, dtype=int) for c in cols[:6])
+    e.h_par, e.h_len = (np.array(c, dtype=float) for c in cols[6:])
 
 
 def add_features(events: list[Event]) -> None:

@@ -9,8 +9,15 @@ from dgpt import archive, config
 from dgpt.lab import backtest, data, models
 
 
+PARS = np.array([3] * 12 + [4] * 5 + [5])
+FEET = np.where(PARS == 3, 320.0, np.where(PARS == 4, 480.0, 640.0))
+
+
 def _season(k=6.0, sigma=4.0, n_events=10, n=60, rounds=3, seed=1):
-    """Synthetic events whose scores follow the published model's shape exactly."""
+    """Synthetic events whose scores follow the published model's shape exactly,
+    hole by hole: each player's expected strokes a round, -(rating - field)/k,
+    spread evenly over 18 holes, with noise that sums to sigma per sqrt(round)."""
+    from dgpt.lab import holes
     rng = np.random.default_rng(seed)
     pool = rng.normal(1000, 25, 120).round()
     out = []
@@ -19,25 +26,42 @@ def _season(k=6.0, sigma=4.0, n_events=10, n=60, rounds=3, seed=1):
             start = dt.date(2026, 3, 1) + dt.timedelta(days=14 * i)
             idx = rng.choice(len(pool), n, replace=False)
             rating = pool[idx]
-            score = (-(rating - rating.mean()) / k * rounds
-                     + rng.normal(0, sigma * np.sqrt(rounds), n)).round()
+            mu = -(rating - rating.mean()) / k
+            h = len(PARS)
+            pl = np.repeat(np.arange(n), rounds * h)
+            seq = np.tile(np.repeat(np.arange(1, rounds + 1), h), n)
+            no = np.tile(np.arange(1, h + 1), n * rounds)
+            par = np.tile(PARS, n * rounds).astype(float)
+            strokes = par + mu[pl] / h + rng.normal(0, sigma / np.sqrt(h), len(pl))
+            score = np.bincount(pl, strokes - par, minlength=n)
             place = np.argsort(np.argsort(score)) + 1
-            out.append(data.Event(
+            e = data.Event(
                 tid=1000 + i, division=div, name=f"E{i}", cls="elite", start=start,
                 end=start + dt.timedelta(days=2), continent="America", rounds=rounds,
                 ssa=62.0, par_per_hole=3.3, feet_per_hole=500.0, pdga=idx + 1,
                 names=[str(p) for p in idx], rating=rating, score=score, place=place,
-                round_ratings={int(p) + 1: [float(r)] * rounds for p, r in zip(idx, rating)}))
+                round_ratings={int(p) + 1: [float(r)] * rounds for p, r in zip(idx, rating)})
+            e.h_i, e.h_seq, e.h_no, e.h_score = pl, seq, no, strokes
+            e.h_layout, e.h_course = np.full(len(pl), 50 + i), np.full(len(pl), 5)
+            e.h_par, e.h_len = par, np.tile(FEET, n * rounds)
+            out.append(e)
     data.add_features(out)
+    holes.add_skills(out)
     return out
 
 
-def test_baseline_recovers_the_truth_it_is_shown():
+def test_baseline_and_hole_slope_recover_the_truth_they_are_shown():
     evs = [e for e in _season(k=6.0, sigma=4.0) if e.division == "MPO"]
     c = next(c for c in models.candidates() if c.name == "baseline")
     c.fit(evs)
     assert abs(-1 / c.beta[0] - 6.0) < 0.6
     assert abs(c.sigma - 4.0) < 0.3
+    # every hole is worth the same here, so the hole fit finds no par effect
+    h = next(c for c in models.candidates() if c.name == "hole_slope")
+    h.fit(evs)
+    per_rating_point = h.level * h.theta[0] * 18
+    assert abs(1 / per_rating_point - 6.0) < 0.8
+    assert all(abs(t) < abs(h.theta[0]) for t in h.theta[1:])
 
 
 def test_walk_forward_grades_only_after_warmup_and_never_refits_the_reference():
