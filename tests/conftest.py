@@ -25,7 +25,7 @@ import pytest
 
 from dgpt import (amplan, archive, calibrate, config, export, feed, fields, invariants, live_api,
                   liveodds, modelchange, movers, oddslog, pdga_api, points, project, racecal,
-                  ratings, record, roundquality, schedule, scorecard, season2027, sideodds,
+                  ratings, record, repeats, roundquality, schedule, scorecard, season2027, sideodds,
                   simulate, snapshot, swings, tourplan)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
@@ -54,6 +54,7 @@ REPO_OUTPUTS = {
         (scorecard, ("APP_DATA", "OUT")),
         (tourplan, ("BUNDLE",)),
         (amplan, ("BUNDLE", "CACHE")),
+        (repeats, ("CURRENT_CACHE",)),
         (live_api, ("LIVE_CACHE", "RESULTS_CACHE", "FLIGHT_DIR")),
         (calibrate, ("LIVE_CACHE",)),
         (invariants, ("MARKER",)),

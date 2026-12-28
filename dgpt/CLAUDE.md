@@ -69,9 +69,11 @@ scorecard.write_json()  predictions/outcomes.json + data/win_calibration.csv (ra
 capture()               data/ratings_archive.csv, data/round_quality.csv,
                         data/archive/<season>/: append-only research records,
                         never fatal
-tourplan.export()       docs/data/tourplan.json, offline, never fatal
 amplan.build()          docs/data/amplan.json: every sanctioned amateur event
-                        from the PDGA API (~1 min), never fatal, daily only
+                        from the PDGA API (~1 min), plus likely repeats
+                        (repeats.py), never fatal, daily only
+tourplan.export()       docs/data/tourplan.json, offline but for data/cache's
+                        history, never fatal
 invariants.run_checks()   the marker: live keys + banked keys
 ```
 
@@ -88,7 +90,15 @@ drops snapshots recorded `checks=unchecked` or listed in
 scrapes pdga.com/news/2027schedule, geocodes new towns with OpenStreetMap
 Nominatim and rebuilds the road-time matrix with the public OSRM server, all
 into tracked files under `data/tourplan/`. The refresh only re-encodes those
-files. Eligibility the PDGA table under-labels (women-only, juniors-only
+files. The scrape supplies only the A-tiers: the DGPT stops, majors, JomezPro
+stops, playoffs and Cup come from the season calendar the forecast already
+keeps (`data/schedule_2027.csv`, with the PDGA ids and dates
+`schedule_live_2027.csv` links in daily), so a DGPT rename or move reaches the
+planner without a re-scrape. A new calendar town still needs one run of
+`python -m dgpt.tourplan` to be routed: the export refuses an unrouted venue,
+and `tests/test_tourplan.py` checks every calendar town is routed, so the
+calendar edit that adds one goes red in CI before it can leave the tab on
+its last published bundle. Eligibility the PDGA table under-labels (women-only, juniors-only
 events listed plain "Pro/Am") is corrected in
 `data/tourplan/eligibility_overrides.csv`. Known gap: masters (40+) events are
 excluded outright; planning a masters tour needs a masters division here and
@@ -102,6 +112,27 @@ restores that directory — so a failed pull re-exports yesterday's events. Driv
 times there are a straight-line fit to the Tour planner's OSRM matrix.
 `tourscan.py` is the prototype scan that measured all of this (run by
 `.github/workflows/tourscan.yml`, read-only).
+
+`repeats.py` is both planners' "+ Likely repeats" mode: events held each of
+the two previous years (matched year to year by name, place and weekend; its
+docstring has the bands and how they measured) that have no listing in the
+planned year yet, projected to the same weekend a year on. The Am planner's
+bundle carries them as `likely` rows; the Tour planner's as `likely` events,
+A-tiers only, with any venue the OSRM matrix lacks appended as an `est`
+venue on straight-line times. The finished years they need are pulled once
+each by `amplan.build` into `data/cache/events_<year>.json`; a year that
+can't be had means no likely rows, never a failed run.
+
+`geodata.py` is the planners' map and home finder, built by hand like
+`tourplan.py`'s network half and never by the refresh: `python -m
+dgpt.geodata` fetches four npm packages at pinned versions (refusing any
+whose sha512 differs from the pin), and writes `docs/geo/outline.json`
+(Natural Earth states, provinces, Mexico and lakes, projected and
+simplified), `towns.json` (GeoNames, with population) and `zips.json` (the
+Census ZCTA gazetteer). Those are tracked static source, like
+`docs/archive/`. The projection's parameters travel inside `outline.json`
+so the page projects its pins with exactly the builder's numbers;
+`tests/test_geodata.py` holds the files to that and to size limits.
 
 `whatif.py` is a summary of a projection rather than a stage of one: it rides
 along with `project.run` and reduces the 2027 DGPT standings ladder, both
@@ -303,7 +334,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 580 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 632 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

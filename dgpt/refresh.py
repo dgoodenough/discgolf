@@ -202,22 +202,26 @@ def main() -> None:
 
     capture(ctx)
 
-    # The tour planner's bundle: a re-encode of tracked files under
-    # data/tourplan/, no network. Never fatal, for the same reason as the
-    # projections — and the live loop carries the last published copy across.
+    # The planners. Never fatal, for the same reason as the projections — and
+    # the live loop carries the last published copies across.
     if not args.skip_projection:
-        try:
-            from . import tourplan
-            print("  " + tourplan.export())
-        except Exception as e:  # noqa: BLE001 - an experimental tab never fails the run
-            print(f"  tourplan export skipped ({e})")
         # The amateur planner pulls every sanctioned event (~1 min of API
-        # calls), so it rides the daily run only — never the live loop.
+        # calls), so it rides the daily run only — never the live loop. It
+        # goes first: its pull (and the finished years it caches for the
+        # likely repeats, dgpt/repeats.py) is what the tour planner's likely
+        # repeats read.
         try:
             from . import amplan
             print("  " + amplan.build())
         except Exception as e:  # noqa: BLE001 - an experimental tab never fails the run
             print(f"  amplan export skipped ({e})")
+        # The tour planner's bundle: a re-encode of tracked files under
+        # data/tourplan/ and the 2027 calendar, plus data/cache's history.
+        try:
+            from . import tourplan
+            print("  " + tourplan.export())
+        except Exception as e:  # noqa: BLE001 - an experimental tab never fails the run
+            print(f"  tourplan export skipped ({e})")
 
     # Publish-gate invariants (flag-only): the refresh must still succeed —
     # the workflows read the marker file after committing and turn violations
