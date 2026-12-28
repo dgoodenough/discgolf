@@ -607,5 +607,5 @@ function dropIn(prep, cfg, draws = 6000) {
   };
 }
 
-export { DROP_CLASSES, dropIn, dropInPrep, eventProj, replay, samplePoints, seasonIndex };
+export { DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, samplePoints, seasonIndex, seasonPart };
 

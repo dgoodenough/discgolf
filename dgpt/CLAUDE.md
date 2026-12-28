@@ -440,6 +440,8 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
+The site tests run on bundles `tests/js/make_bundles.py` exports from that
+world, so a renamed bundle field fails there (`docs/CLAUDE.md`, "Tests").
 `.github/workflows/clock-shift.yml` reruns it weekly under libfaketime at
 +7d/+30d/+120d (locally: `faketime -f +30d python -m pytest tests -q`); a test
 that reads the wall clock should pin it instead. `tests/fixtures/`

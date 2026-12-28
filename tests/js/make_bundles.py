@@ -1,0 +1,162 @@
+"""The bundles the site tests run on, written by the real pipeline.
+
+Not part of the pytest suite (the name keeps it out of collection); the site
+tests ask for it by path, with somewhere to put the result:
+
+    SITE_BUNDLES=/tmp/site-bundles python -m pytest tests/js/make_bundles.py -q
+
+Each test runs refresh.main() over the 2027 test world (tests/world_2027.py) at
+one moment of a season and copies the docs/data it wrote to
+$SITE_BUNDLES/<moment>/. So the site is tested against what dgpt/export.py
+writes today, and a field renamed on either side of the seam fails here.
+
+    preseason   nothing played
+    live        three events banked, one in progress, scored twice
+    playoffs    everything through the first playoff banked
+
+`model.json` is the score model's own answers, for the test that holds the
+browser's copy of it (docs/js/sim.js) to dgpt/scoremodel.py.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import shutil
+import sys
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from dgpt import amplan, config, export, invariants, live_api, liveodds, refresh, scoremodel
+from tests import world_2027 as w27
+from tests.conftest import event_payload, round_payload, row
+
+OUT = os.environ.get("SITE_BUNDLES")
+SIMS = "4000"          # enough for the browser's what-if to be held to the odds
+LIVE_EVENT, LIVE_TID = 270107, 910007     # the Green Mountain Championship, 4 days
+
+pytestmark = pytest.mark.usefixtures("shipped_model")
+
+
+@pytest.fixture(autouse=True)
+def _somewhere_to_write():
+    if not OUT:
+        pytest.fail("set SITE_BUNDLES to the directory to write the bundles to")
+
+
+def _world(tmp_path, monkeypatch, fake_api, days) -> None:
+    """The 2027 test world, plus the two files the projections and planners read."""
+    drive = config.DATA_DIR / "tourplan"
+    # more players than a playoff takes, and not the same ones every week, so
+    # that every column of the table has something to say
+    mpo = [w27.HEIMBURG] + [(6000 + i, f"Mpo {i:02d}", 1048 - i) for i in range(2, 131)]
+    fpo = [w27.HANDLEY] + [(8000 + i, f"Fpo {i:02d}", 990 - 2 * i) for i in range(2, 66)]
+    monkeypatch.setattr(w27, "MPO_PLAYERS", mpo)
+    monkeypatch.setattr(w27, "FPO_PLAYERS", fpo)
+    results = {eid: {div: [p for i, p in enumerate(players) if (i * 7 + eid) % 5]
+                     for div, players in (("MPO", mpo), ("FPO", fpo))} for eid in days}
+    w27.setup(tmp_path, monkeypatch, fake_api, days, results=results)
+    shutil.copytree(drive, config.DATA_DIR / "tourplan")
+    with open(config.DATA_DIR / "player_countries.csv", "w", encoding="utf-8") as f:
+        f.write("pdga_number,country,checked\n")
+        for i, (p, _, _) in enumerate(w27.MPO_PLAYERS + w27.FPO_PLAYERS):
+            f.write(f"{p},{('US', 'FI', 'EE')[i % 3]},2026-12-01\n")
+
+
+def _refresh(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["refresh", "--sims", SIMS, "--project-sims", "2000"])
+    refresh.main()
+    assert invariants.MARKER.read_text(encoding="utf-8") == ""     # a bundle CI would publish
+
+
+def _keep(moment: str) -> None:
+    """The Am planner's events come from the PDGA, so its bundle is built here."""
+    ev = {"tournament_name": "Test Open", "tier": "C", "class": "Pro-Am", "status": "sanctioned",
+          "country": "United States", "registration_url": "https://example.test/reg"}
+    towns = [("Emporia", "KS", 38.40, -96.18), ("Tulsa", "OK", 36.15, -95.99), ("Austin", "TX", 30.27, -97.74),
+             ("Des Moines", "IA", 41.59, -93.62), ("Peoria", "IL", 40.69, -89.59), ("Nashville", "TN", 36.16, -86.78)]
+    year = dt.date.today().year
+    events = [{**ev, "tournament_id": str(i + 1), "tournament_name": f"Test Open {i + 1}", "city": c, "state_prov": s,
+               "latitude": str(lat), "longitude": str(lon), "tier": "CBA"[i % 3],
+               "start_date": w27._day(20 + 7 * i), "end_date": w27._day(21 + 7 * i)}
+              for i in range(18) for c, s, lat, lon in [towns[i % len(towns)]]]
+    (export.DOCS_DATA / "amplan.json").write_text(json.dumps(amplan.bundle(events, [year, year + 1])))
+    to = Path(OUT) / moment
+    shutil.rmtree(to, ignore_errors=True)
+    shutil.copytree(export.DOCS_DATA, to)
+
+
+def _score(fake_api, days, holes: int) -> None:
+    """Round 1 is in and everyone has played `holes` of round 2."""
+    fake_api.event(LIVE_TID, event_payload("Green Mountain Championship", 4, [("MPO", 2), ("FPO", 2)],
+                                           end_date=w27._day(days[LIVE_EVENT] + 3)))
+    for div, players in (("MPO", w27.MPO_PLAYERS), ("FPO", w27.FPO_PLAYERS)):
+        one = [-8 + i // 2 for i in range(len(players))]
+        two = [-(i % 4) - (holes // 9) * (i == 2) * 3 for i in range(len(players))]
+        first, second = [], []
+        for i, (p, name, rating) in enumerate(players):
+            place = 1 + sum(a + b < one[i] + two[i] for a, b in zip(one, two))
+            first.append(row(p, name, rating, round_to_par=one[i], to_par=one[i], played=18, has_score=True,
+                             running_place=place, grand_total=60))
+            second.append(row(p, name, rating, round_to_par=two[i], played=holes, running_place=place))
+        fake_api.round(LIVE_TID, div, 1, round_payload(first))
+        fake_api.round(LIVE_TID, div, 2, round_payload(second))
+
+
+def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
+    _world(tmp_path, monkeypatch, fake_api, w27.PRESEASON)
+    _refresh(monkeypatch)
+    _keep("preseason")
+
+
+def test_live(tmp_path, monkeypatch, fake_api, season_2027):
+    days = {**w27.EARLY, LIVE_EVENT: -1}
+    _world(tmp_path, monkeypatch, fake_api, days)
+    clock = iter(f"2027-09-0{d}T{h:02d}:00:00+00:00" for d in (2, 3) for h in range(24))
+    monkeypatch.setattr(liveodds, "_now", lambda: next(clock))
+    for holes in (3, 9, 12):
+        _score(fake_api, days, holes)
+        live_api._memo.clear()
+        _refresh(monkeypatch)
+    race = json.loads((export.DOCS_DATA / "liveodds.json").read_text())
+    assert race["mpo"]["live"] and len(race["mpo"]["x"]) == 3
+    _keep("live")
+
+
+def test_playoffs(tmp_path, monkeypatch, fake_api, season_2027):
+    # the event with no PDGA id yet cannot be behind us
+    _world(tmp_path, monkeypatch, fake_api, {**w27.LATE, 270104: 2})
+    _refresh(monkeypatch)
+    _keep("playoffs")
+
+
+def test_model():
+    """What dgpt/scoremodel.py says, over ratings and rounds either side of
+    every bend in it. The season-long part is measured the way `scores` splits
+    it: what one more unit of a player's season adds to an event. `steady` has
+    a share big enough to meet the limit on it (OWN_NOISE), which the shipped
+    one never does."""
+    out = {}
+    steady = replace(scoremodel.LIVE, season_share=dict.fromkeys(scoremodel.DIVISIONS, 0.6))
+    for name, model in {**scoremodel.MODELS, "steady": steady}.items():
+        for div in scoremodel.DIVISIONS:
+            ratings = np.arange(850.0, 1071.0, 10.0)
+            rows = []
+            for rounds in (1, 3, 4, 5):
+                spread = np.broadcast_to(model.spread(div, ratings, rounds), ratings.shape)
+                felt = np.zeros_like(ratings)
+                if model.season_share is not None:
+                    sd = np.broadcast_to(model.season_share[div] * model.spread(div, ratings, 1.0), ratings.shape)
+                    still = SimpleNamespace(normal=lambda loc, scale, shape: np.zeros(shape))
+                    felt = scoremodel.scores(still, ratings.shape, 0.0, spread,
+                                             scoremodel.Levels(sd, sd), rounds)
+                expected = model.expected(div, ratings, 1000.0, rounds)
+                rows += [{"rating": float(r), "rounds": rounds, "expected": float(e), "spread": float(s),
+                          "season": float(f)} for r, e, s, f in zip(ratings, expected, spread, felt)]
+            out[f"{name} {div}"] = {"meta": model.bundle(div), "rows": rows}
+    Path(OUT).mkdir(parents=True, exist_ok=True)
+    (Path(OUT) / "model.json").write_text(json.dumps(out))

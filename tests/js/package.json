@@ -1,0 +1,9 @@
+{
+  "name": "site-tests",
+  "private": true,
+  "description": "The browser driver for the site tests. The site itself has no dependencies.",
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}
