@@ -3,9 +3,12 @@
 **Live: [dgoodenough.github.io/discgolf](https://dgoodenough.github.io/discgolf/)**
 
 I built this to answer one question all season: who makes the Powerball Cup?
-It simulates the rest of the 2026 Disc Golf Pro Tour 100,000 times and
+It simulates the 2027 Disc Golf Pro Tour season 100,000 times and
 publishes qualification odds for every player, updated within 15 minutes
-during events. Points are explained for newcomers at
+during events. The DGPT has published 2027's calendar but not its points
+rules, so 2026's are carried forward and marked as assumed. The
+[finished 2026 season](https://dgoodenough.github.io/discgolf/#2026) stays up
+as an archive. Points are explained for newcomers at
 [how it works](https://dgoodenough.github.io/discgolf/how-it-works.html).
 
 I first built a version of this in 2021 as a Jupyter notebook fed by
@@ -18,8 +21,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   points from my implementation of the 2026 rules: per-place curves, class
   multipliers, tie splitting, per-class counting caps, winner invites, the
   doubles team curve, Jomez bonuses. Totals match StatMando, the official
-  administrator, exactly. A CI check re-verifies that after every weekly
-  refresh and fails loudly if we ever drift.
+  administrator, exactly. Once a season has results, a CI check re-verifies
+  that after every daily refresh and fails loudly if we ever drift.
 - **A calibrated simulation.** Scores are drawn from PDGA ratings. I refit
   the model against all 6,667 completed 2026 player-rounds: about 6 rating
   points equal one stroke per round in MPO (7.3 in FPO), with a 4.5-stroke
@@ -41,9 +44,9 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   exist and cohort-based participation rates (tour card, European) where
   they don't. The playoffs read their published signup lists and take them
   literally — an entered player is in that field however the standings
-  finish — and fall back to the qualification ladder only for players whose
-  registration wave hasn't opened. Worlds includes its one-round play-in:
-  6 MPO / 2 FPO spots, raced against the real entry list.
+  finish — and fall back to the qualification ladder for everyone else.
+  Worlds included its one-round play-in in 2026 (6 MPO / 2 FPO spots, raced
+  against the real entry list); 2027's is added once one is listed.
 - **Live events, modeled mid-round.** During play, each player's current
   score is locked in and only their remaining holes are simulated, so odds
   track the actual tournament instead of resetting to priors.
@@ -75,26 +78,28 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   frozen simulation cutlines.
 - **Its own scorecard.** Every meaningful forecast is snapshotted to
   [predictions/](predictions/) so the model can be graded (Brier,
-  calibration) at season's end with `python -m dgpt.evaluate`.
-- **Next season, clearly labelled as a guess.** The DGPT has published its
-  2027 schedule, so two experimental tabs project seasons nobody has played:
-  the whole 2027 DGPT season, and the new EuroTour. Both are built from the
-  announcement plus this year's ratings and attendance rates; see
-  [what they assume](#the-experimental-tabs) below.
+  calibration), on the **Scorecard** tab or with `python -m dgpt.evaluate`.
+- **Two projections, clearly labelled as guesses.** Before 2027 became the
+  live season, two experimental tabs projected seasons nobody had played, and
+  they're still up: the whole 2027 DGPT season, and the new EuroTour. Both are
+  built from the announcement plus today's ratings and 2026's attendance rates;
+  see [what they assume](#the-experimental-tabs) below.
 - **And one for a player who doesn't exist.** The **What if** tab drops an
   invented player into the projected 2027 field: set a rating and how many
   DGPT, DGPT+, major and JomezPro events they enter, and every column the 2027
   table carries is recomputed in the browser, 8,000 simulated seasons per
   slider move. The playoffs are not sliders — those are earned on points,
   which is half of what is being computed.
+- **Two trip planners.** The **Tour planner** finds where to base a driving
+  trip around the 2027 schedule, and which events to play. The **Am planner**
+  (alpha) does the same for sanctioned amateur events, from your own home.
 
 ## The experimental tabs
 
 `dgpt/project.py` forecasts a season that has not started. It is deliberately
-separate from `simulate.py` — the live 2026 forecast is the product and
-updates every fifteen minutes during play, so it should not grow a "no results
-yet" mode — but the two share what must not fork: the score model, the points
-curves, the participation model and the ranking helpers.
+separate from `simulate.py` — the live forecast is the product and updates
+every fifteen minutes during play — but the two share what must not fork: the
+score model, the points curves, the participation model and the ranking helpers.
 
 Every assumption lives in `dgpt/season2027.py`, is emitted with the data, and
 is shown on the page above the numbers. In short:
@@ -102,7 +107,8 @@ is shown on the page above the numbers. In short:
 - **The calendar is real.** `data/schedule_2027.csv` is the announcement,
   transcribed. Round counts come from the dates (three-day stop, three rounds),
   which is the rule every 2026 event obeys. Event ids are synthetic — the PDGA
-  has not assigned 2027 ones — so nothing links out to a PDGA event page yet.
+  has created only a few of the 2027 events — so nothing on these tabs links
+  out to a PDGA event page yet.
 - **2027 DGPT assumes 2026's rules.** Same curves, class multipliers,
   per-class counting caps, playoff windows and Cup seed ladder, with Ivy Hill
   inheriting the Green Mountain Championship's qualification and the Kansas
@@ -110,7 +116,7 @@ is shown on the page above the numbers. In short:
   postseason cadence, not the points structure. What is genuinely new is data:
   the USDGC joins the MPO race as a fourth major, and the JomezPro Series
   triples to seven all-counting stops.
-- **Players carry today's ratings and this year's attendance rate.** Each is
+- **Players carry today's ratings and 2026's attendance rate.** Each is
   projected to play the same *share* of US stops, European stops and JomezPro
   stops as in 2026 — on a longer calendar, so more starts. Nobody improves,
   retires or turns pro, and a 2027 rookie does not exist.
@@ -153,7 +159,7 @@ projection already assumes, and the page lists all four:
   That flatters them most where the race is tightest — and at the very top it
   means racing a player the model still has winning the season. Correcting it
   needs a re-simulation of the field, which a slider cannot do between frames;
-  it is the same trade the 2026 row expander's what-if makes.
+  it is the same trade the forecast table's own what-if makes.
 - **Which events is a draw, not a plan.** Each simulated season picks a fresh
   random subset of the size asked for, because nothing here knows which stops
   a given player would choose.
@@ -178,7 +184,7 @@ python -m dgpt.refresh --sims 100000
 
 That rebuilds the schedule, banks any newly finished events, re-runs the
 simulation, and regenerates the site data in `docs/`. GitHub Actions runs it
-twice weekly, plus every 15 minutes during live play (a cheap change-check
+daily, plus every 15 minutes during live play (a cheap change-check
 skips the heavy work between rounds). `python -m dgpt.validate` diffs the
 standings against StatMando; `python -m dgpt.calibrate` refits the score
 model from cached rounds.
@@ -193,8 +199,8 @@ model from cached rounds.
 - [DGPT points structure](https://www.dgpt.com/announcements/2026-points-structure/)
   and [playoff qualification](https://www.dgpt.com/announcements/playoff-qualification-update/)
 - The DGPT's 2027 schedule announcement (Elite Series, JomezPro Series and
-  EuroTour), transcribed by hand into `data/schedule_2027.csv` — it is the
-  only source the experimental tabs have
+  EuroTour), transcribed by hand into `data/schedule_2027.csv` — it is the live
+  forecast's calendar and the only source the experimental tabs have
 - [StatMando](https://statmando.com/rankings/dgpt/mpo) for validation only
 - [Ultiworld Disc Golf](https://discgolf.ultiworld.com/2026/08/25/how-old-are-the-competitors-at-the-pdga-pro-world-championships-2026-update/)
   for player ages (`data/player_ages.csv`), research only for now
