@@ -256,7 +256,9 @@ candidate is a feature set plus a spread model and answers in the score model's
 terms (mu and sd per player), so a winner can become a `scoremodel.ScoreModel`. `lab/lag.py` splits the record against rating into a tour premium and the
 rating's lag at several cutoffs. `lab/horizon.py` grades forecasting an event
 months ahead, from what was known 3, 6 or 9-12 months before (the rating drift
-question; `notes/LAB_HORIZON.md`). `lab/holes.py` reads every hole of every card: what a hole
+question; `notes/LAB_HORIZON.md`). `lab/season.py` grades whole seasons, the only
+place a change to what ties a player's events together shows
+(`notes/LAB_SEASON.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
@@ -329,6 +331,25 @@ plain model rating. Refit with `python -m dgpt.lab.signals` and paste the block 
 ends with. `python -m dgpt.signals --event 270022` lists who moves and why.
 `throws.csv` is not collected by the refresh: run `python -m dgpt.throws --season
 <year>` now and then to keep `style` current.
+
+`availability.py` is long absences (injury, family, a break): each player is
+available or out, read off attendance alone, since nobody publishes who is hurt.
+`read` gives the rates `fields.play_probabilities` uses (P(plays | available), so
+a lost summer does not read as part-time) and how likely each player is out now;
+`Paths.draw` gives whole absences per simulated season, which `simulate` and
+`project` take out of every field, playoffs and the Cup's tee sheet included. A
+place earned stays earned: `p_champ`, `p_cut` and the playoff field odds do not
+drop for it, only starts, points and `p_cup_win`. A published list ends an absence
+that began before today. So `att` no longer reaches 1 for a registered player:
+`players[].reg` (`SimResult.registered`) is who is on a list. `LIVE = None`
+switches it off, exactly. To overrule it for a known injury, use
+`data/overrides/fields.csv`.
+
+The other thing that lasts a season is `ScoreModel.season_share`: part of each
+player's spread is drawn once per simulated season (`season_levels`) and taken out
+of each event's own noise, so single-event odds are unchanged and `python -m
+dgpt.lab` cannot see it. Grade either with `python -m dgpt.lab.season`. Both draw
+from spawned generators.
 
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
@@ -408,7 +429,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 826 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 842 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

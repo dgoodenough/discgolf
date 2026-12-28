@@ -29,6 +29,12 @@ Trying another model
 3. To ship it, point LIVE at it. The refresh dates the change
    (dgpt/modelchange.py) and the movers panel says so.
 
+A season asks for one thing a single event cannot show: `season_share`, how much of a
+player's spread is the same all year (a rating that is wrong in December is
+still wrong in October). `season_levels` draws it once per simulated season and
+`scores` shares it between their events, taking as much out of each event's own
+noise, so no event's odds move and every season's do.
+
 A live event asks one more question: `remaining`, the two above for the rounds
 still to play, given where a player's disc lies on the hole they are on
 (dgpt/lies.py). It answers differently only with `lies` switched on.
@@ -98,6 +104,9 @@ class ScoreModel:
                         holes they have played. None: rating alone. Only
                         dgpt/formreplay.py passes it: it missed its bar
                         (notes/MODEL_IDEAS.md §5)
+    season_share        {division: share} of a player's one-round spread that is
+                        the same all season instead of new every event
+                        (dgpt/lab/season.py). None: every event starts afresh
     """
     points_per_stroke: dict
     spread_level: float
@@ -106,6 +115,7 @@ class ScoreModel:
     lies: bool = False
     form: dict | None = None
     signals: dict | None = None
+    season_share: dict | None = None
 
     # ------------------------------------------------- the three questions
 
@@ -149,6 +159,14 @@ class ScoreModel:
         relative = np.clip(s["a"] + s["b"] * (np.asarray(ratings, dtype=float) - s["center"]),
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
+
+    def season_levels(self, rng: np.random.Generator, division: str, ratings, sims: int) -> "Levels | None":
+        """How much better or worse than their rating each player is in each of
+        `sims` seasons. None when the model has no such thing."""
+        if self.season_share is None:
+            return None
+        sd = np.broadcast_to(self.season_share[division] * self.spread(division, ratings, 1.0), np.shape(ratings))
+        return Levels(sd, rng.normal(0.0, 1.0, (sims, sd.size)) * sd)
 
     def remaining(self, division: str, ratings, field, rounds, standing: Standing | None = None,
                   form: Form | None = None):
@@ -223,6 +241,8 @@ class ScoreModel:
         if self.signals is not None:
             parts.append("signals " + ", ".join(
                 f"{d} " + "/".join(f"{n} {w:g}" for n, w in self.signals[d].items()) for d in DIVISIONS))
+        if self.season_share is not None:
+            parts.append("season-long share of the spread " + "/".join(f"{self.season_share[d]:g}" for d in DIVISIONS))
         if self.lies:
             parts.append("lies on the hole in play")
         if self.form is not None:
@@ -235,6 +255,8 @@ class ScoreModel:
                "round_sd": self.spread_level}
         if self.spread_shape is not None:
             out["sd_shape"] = self.spread_shape[division]
+        if self.season_share is not None:
+            out["season_share"] = self.season_share[division]
         return out
 
     def notes(self) -> list[str]:
@@ -251,12 +273,35 @@ class ScoreModel:
             out.append("The model rating also moves a little for the rating's six-month trend, how new a "
                        "player's PDGA number is, age, and long game against putting; and, at events whose "
                        "course we know, for their record on par 4s and long holes and how hard the course is.")
+        if self.season_share is not None:
+            out.append("Ratings can be wrong for a whole season, not just a week: each simulated season "
+                       "makes every player a little better or worse than their rating all year.")
         return out
 
 
-def scores(rng: np.random.Generator, shape: tuple, expected, spread) -> np.ndarray:
-    """Simulated totals: `expected` plus normal noise of `spread`."""
-    return expected + rng.normal(0.0, 1.0, shape) * spread
+OWN_NOISE = 0.25              # of an event's variance, at least, is new at every event
+
+
+@dataclass(frozen=True)
+class Levels:
+    """Each player's season in a chunk of sims (ScoreModel.season_levels)."""
+    sd: np.ndarray            # (n,) strokes a round
+    draw: np.ndarray          # (sims, n) strokes a round, positive is worse
+
+
+def scores(rng: np.random.Generator, shape: tuple, expected, spread,
+           levels: Levels | None = None, rounds=0.0) -> np.ndarray:
+    """Simulated totals: `expected` plus normal noise of `spread`.
+
+    With `levels`, the part of that noise a player carries all season comes
+    from there, over the `rounds` being drawn, and the rest is new; `spread`
+    stays the standard deviation of the two together.
+    """
+    noise = rng.normal(0.0, 1.0, shape)
+    if levels is None:
+        return expected + noise * spread
+    felt = np.minimum(rounds, np.sqrt(1 - OWN_NOISE) * spread / np.maximum(levels.sd, 1e-9))
+    return expected + levels.draw * felt + noise * np.sqrt(np.square(spread) - np.square(levels.sd * felt))
 
 
 # ------------------------------------------------------------------ the models
@@ -276,7 +321,7 @@ SHAPE_2026 = {
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
 
-# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Four
+# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Five
 # changes from 2026's model, each graded on the ratings players held at the time:
 #   since 2026-12-27, the spread by rating
 #   since 2026-12-27, the rating's lag, at the lab's weights (record.WEIGHT)
@@ -284,8 +329,12 @@ SHAPE_2026 = {
 #   after the rounds, which explain them a little too well
 #   for 2027, the small signals, at weights pulled toward zero (signals.WEIGHT,
 #   notes/LAB_SIGNALS.md)
+#   for 2027, a season-long share of the spread. Fitted, 2025 and 2026 agree on
+#   MPO 0.16 (0.15 / 0.17) and FPO 0.29 (0.31 / 0.26); FPO's is pulled up by a few
+#   players far from their ratings, and 0.22 is where replayed seasons land
+#   inside their 80% ranges 80% of the time (notes/LAB_SEASON.md)
 LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT,
-               signals=signals.WEIGHT)
+               signals=signals.WEIGHT, season_share={"MPO": 0.17, "FPO": 0.22})
 #
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.

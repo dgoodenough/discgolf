@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import config, fields, postseason, scoremodel, season2027, simulate, whatif
+from . import availability, config, fields, postseason, scoremodel, season2027, simulate, whatif
 
 DEFAULT_SIMS = 20_000
 MAX_HIST_RANK = simulate.MAX_HIST_RANK
@@ -235,7 +235,10 @@ def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
         return {}
     rtg = scoremodel.LIVE.ratings(division, [r["pdga_number"] for r in pool],
                                   [float(r["rating"]) for r in pool])
-    prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0), 0.0), 1.0)
+    # the rates are for a player who is available; nobody here has a season of
+    # their own to be out in, so the time they spend out comes off the rate
+    fit = 1 - availability.LIVE.share_out if availability.LIVE else 1.0
+    prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0) * fit, 0.0), 1.0)
                      for r in pool])
     keep = prob > 0.0
     if not keep.any():
@@ -274,6 +277,7 @@ class _Drawer:
         self.pdga = pdga
         self.at = [self.rating_at(e.event_id) for e in evs]
         self.cup_rtg = self.rtg
+        self.levels = None            # each player's season in this chunk (scoremodel.Levels)
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
         self.outside = outside or {}
@@ -339,7 +343,7 @@ class _Drawer:
             mu = np.zeros(n)
             for ix in self.groups:
                 mu[ix] = expected(division, rtg[ix], rtg[ix].mean(), rnds)
-            return np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf), None
+            return np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd, self.levels, rnds), np.inf), None
 
         if out is None:
             fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
@@ -351,7 +355,7 @@ class _Drawer:
             fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
         mu = expected(division, rtg[None, :], avg[:, None], rnds)
-        scores = np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf)
+        scores = np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd, self.levels, rnds), np.inf)
         if out is not None:
             mu_o = expected(division, rtg_o[None, :], avg[:, None], rnds)
             sd_o = self.model.spread(division, rtg_o, rnds)
@@ -432,12 +436,13 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     # participation measured over the WHOLE 2026 table, then indexed — the
     # cohort priors fields.participation_rates shrinks toward should describe
     # the tour, not whichever slice of it this tab happens to show
-    rates = fields.participation_rates(
+    reading = availability.read(
         sched_2026,
         {r["pdga_number"]: {tid for tid, *_ in r["events"]} for r in table if r.get("rating")},
         division,
         {r["pdga_number"]: r["name"] for r in table},
     )
+    rates = reading.rates
 
     all_evs = [e for e in season2027.load() if e.on(spec.tour) and e.plays(division)]
     evs = [e for e in all_evs if e.cls != "championship"]
@@ -468,12 +473,19 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         (post.fill1, post.cut2 + post.perf2),
     ) if post else None
 
+    dates = [(i, e.start_date) for i, e in enumerate(evs)]
+    dates += [(availability.CUP, e.start_date) for e in all_evs if e.cls == "championship"][:1]
+    absences = availability.paths(reading, [r["pdga_number"] for r in roster], dates)
+    # what lasts all season gets its own streams, as in the live forecast
+    level_rng, out_rng = rng.spawn(2)
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
         rows_ix = np.arange(c)[:, None]
         first = done == 0
-        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit)
+        drawer.levels = drawer.model.season_levels(level_rng, division, draw_rtg, c)
+        out = absences.draw(out_rng, c) if absences else {}
+        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out)
         done += c
 
     return _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
@@ -570,13 +582,16 @@ class _KitAdapter:
         self.kit.perf(f"play{k + 1}", place, elig, chosen)
 
 
-def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None) -> None:
+def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None, out=None) -> None:
+    out = out or {}
     pre = post.pre if post else list(range(len(drawer.evs)))
     cols: dict[str, list[np.ndarray]] = {}
     sim_win = np.zeros((c, n), dtype=bool)
 
     for ei in pre:
         plays = rng.random((c, n)) < att[ei]
+        if out:
+            plays &= ~out[ei]
         pts, place = drawer.draw(ei, plays, rows_ix, first)
         ev = drawer.evs[ei]
         pool = _pool_of(spec, ev)
@@ -594,13 +609,16 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     # playoff 1 is the top `fill1` in the standings as they stand; playoff 2
     # the top `cut2` after playoff 1, plus its top `perf2` from outside that
     def draw(ei, plays):
+        if out:   # earned a place, and is not fit to take it
+            plays = plays & ~out[ei]
         pts, place = drawer.draw(ei, plays, rows_ix, first)
         return pts, place, plays
 
-    ladder = postseason.run_ladder(post.ladder, base, draw, rows_ix, n,
+    hits = postseason.Hits.zeros(2, n)
+    ladder = postseason.run_ladder(post.ladder, base, draw, rows_ix, n, hits=hits,
                                    observer=_KitAdapter(kit) if kit else None)
-    acc.play1 += ladder.plays[0].sum(axis=0)
-    acc.play2 += ladder.plays[1].sum(axis=0)
+    acc.play1 += hits.field[0]
+    acc.play2 += hits.field[1]
     sim_win |= ladder.wins
 
     # Pools are capped independently, so the season total is the sum of their
@@ -631,13 +649,15 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     flat = bucket + (np.arange(n) * nb)[None, :]
     acc.strokes += np.bincount(flat.ravel(), minlength=n * nb).reshape(n, nb)
 
+    if availability.CUP in out:   # the place stays earned; they do not tee off
+        champ = champ & ~out[availability.CUP]
     rtg = drawer.cup_rtg
     fcnt = champ.sum(axis=1)
     favg = np.where(fcnt > 0, (champ * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
     rounds = season2027.CUP_ROUNDS
     total = scoremodel.scores(
         rng, (c, n), drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], rounds),
-        drawer.model.spread(drawer.division, rtg, rounds))
+        drawer.model.spread(drawer.division, rtg, rounds), drawer.levels, rounds)
     total = total + np.array(post.stroke_values, dtype=float)[seed]
     total = np.where(champ, total, np.inf)
     acc.cup_win += np.bincount(total.argmin(axis=1)[fcnt > 0], minlength=n)
@@ -812,7 +832,7 @@ def export(res: ProjResult) -> None:
         "max_hist_rank": res.hist_depth,
         "roster_size": len(res.names),
         "shown": len(keep),
-        "notes": list(spec.notes) + scoremodel.LIVE.notes(),
+        "notes": list(spec.notes) + scoremodel.LIVE.notes() + availability.notes(),
         "pools": [{"name": p.name, "keep": p.keep, "label": p.label,
                    "classes": list(p.classes), "cats": list(p.cats)}
                   for p in spec.pools],

@@ -83,8 +83,13 @@ def load_countries() -> dict[int, str]:
 
 
 def participation_rates(sched: list[dict], player_events: dict[int, set[int]], division: str,
-                        player_names: dict[int, str] | None = None) -> dict[int, dict[str, float]]:
-    """Per-player P(plays) by event group: observed rate shrunk to cohort prior."""
+                        player_names: dict[int, str] | None = None,
+                        weight: dict[int, dict[int, float]] | None = None) -> dict[int, dict[str, float]]:
+    """Per-player P(plays) by event group: observed rate shrunk to cohort prior.
+
+    `weight` ({pdga: {tid: 0..1}}) is how much each event counts for a player:
+    dgpt/availability.py gives the chance they were available for it, so months
+    lost to an injury do not read as choosing to stay home."""
     completed_by_group: dict[str, set[int]] = defaultdict(set)
     for row in sched:
         if row["completed"] and row[division.lower()] and row["cls"] != "championship":
@@ -99,16 +104,24 @@ def participation_rates(sched: list[dict], player_events: dict[int, set[int]], d
         is_euro = countries.get(pdga, "US") in EU_COUNTRIES
         return has_card, is_euro
 
+    def counted(pdga: int, group_tids: set[int]) -> float:
+        if weight is None:
+            return len(group_tids)
+        w = weight.get(pdga, {})
+        return sum(w.get(t, 1.0) for t in group_tids)
+
     # cohort priors: average starts per event across the cohort, per group
     starts_sum: dict[tuple, float] = defaultdict(float)
+    available: dict[tuple, float] = defaultdict(float)
     members: dict[tuple, int] = defaultdict(int)
     for pdga, tids in player_events.items():
         c = cohort(pdga)
         for group, group_tids in completed_by_group.items():
             starts_sum[(c, group)] += len(tids & group_tids) / max(len(group_tids), 1)
+            available[(c, group)] += counted(pdga, group_tids) / max(len(group_tids), 1)
         members[c] += 1
     prior = {
-        (c, g): starts_sum[(c, g)] / members[c]
+        (c, g): starts_sum[(c, g)] / (members[c] if weight is None else max(available[(c, g)], 1e-9))
         for c in {cohort(p) for p in player_events}
         for g in completed_by_group
     }
@@ -118,7 +131,7 @@ def participation_rates(sched: list[dict], player_events: dict[int, set[int]], d
         c = cohort(pdga)
         rates[pdga] = {}
         for group, group_tids in completed_by_group.items():
-            n = len(group_tids)
+            n = counted(pdga, group_tids)
             observed = len(tids & group_tids)
             p0 = prior.get((c, group), 0.0)
             rates[pdga][group] = (observed + SHRINKAGE * p0) / (n + SHRINKAGE)

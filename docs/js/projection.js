@@ -120,7 +120,8 @@ function projNotesHtml(d, view) {
       <ul class="expl-list">
         <li>Player ratings as they stand today: nobody improves, declines or turns pro.</li>
         <li>Attendance as a rate: each player plays the same <i>share</i> of US, European
-          and JomezPro stops as in ${m.base_season}, so a bigger calendar means more starts.</li>
+          and JomezPro stops as in ${m.base_season}, so a bigger calendar means more starts. Months lost to a long absence
+          don't count against that share.</li>
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
           round in ${m.division}, fitted on every completed ${m.base_season} round, with a
           ${m.round_sd}-stroke event-level spread${m.sd_shape ? " that narrows as rating rises" : ""}.</li>

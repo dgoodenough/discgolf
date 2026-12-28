@@ -409,7 +409,7 @@ function renderForecast(d) {
       // preseason everyone is on 0 points: last season's table is the roster
       || (meta.preseason && p.prior)
       || (p.live && Object.keys(p.live).length)
-      || (p.att && p.att.some((a) => a >= 0.999))  // registered for a future event
+      || (p.reg ? p.reg.length : p.att && p.att.some((a) => a >= 0.999))  // registered for a future event
   );
   const div = state.div;
   const shown = revealed(div);
@@ -581,13 +581,22 @@ function toggleDetail(tr, d) {
 function wireWhatif(detail, p, d) {
   const cutEl = detail.querySelector("#wf-cut");
   const swingEl = detail.querySelector("#wf-swing");
+  /* The replay plays every ticked event, where the forecast also has the player
+     injured or staying home some of the time. So the toggles move the forecast's
+     own number by what they change in the replay, and with nothing changed the
+     row reads exactly what the table does. */
+  let asForecast = null;
   const recompute = () => {
     if (!d.cutline) return;   // the replay's cutlines are still on their way
-    const set = new Set([...detail.querySelectorAll(".wf-box:checked")].map((c) => +c.dataset.tid));
-    const r = replay(d, p, set);
-    cutEl.textContent = fmtPct(r.pCut);
-    cutEl.className = "stat " + probClass(r.pCut);
-    const sw = r.pCut - p.p_cut;
+    const boxes = [...detail.querySelectorAll(".wf-box")];
+    const set = new Set(boxes.filter((c) => c.checked).map((c) => +c.dataset.tid));
+    asForecast ??= replay(d, p, new Set(boxes.filter((c) => c.defaultChecked).map((c) => +c.dataset.tid))).pCut;
+    const untouched = boxes.every((c) => c.checked === c.defaultChecked);
+    const pCut = untouched ? p.p_cut
+      : Math.min(1, Math.max(0, p.p_cut + replay(d, p, set).pCut - asForecast));
+    cutEl.textContent = fmtPct(pCut);
+    cutEl.className = "stat " + probClass(pCut);
+    const sw = pCut - p.p_cut;
     // The replay carries about half a point of Monte Carlo noise run to run,
     // so a swing is reported to the whole percent and anything inside the noise
     // is reported as no move at all rather than as a spurious tenth.
@@ -618,7 +627,7 @@ function wireWhatif(detail, p, d) {
 
 const DOUBLES_NOTE = "No partner listed yet: projected with a field-average partner. Teams update from registration.";
 const PLAYOFF_NOTE = "Not signed up yet, so this field is modelled from the qualification rules.";
-const SIGNED_NOTE = "On the signup list: in this field in every simulation, whatever the standings do.";
+const SIGNED_NOTE = "On the signup list: in this field whatever the standings do, unless a long absence keeps them out.";
 const PLAYIN_NOTE = "Not directly qualified: reaches Worlds only through the one-round play-in.";
 
 function detailHtml(p, d) {
@@ -652,7 +661,9 @@ function detailHtml(p, d) {
     const isLive = live.has(e.tid) && p.live && p.live[e.tid];
     const s = eventProj(d, p, e);
     const dflt = (isLive || att >= 0.5) ? "checked" : "";
-    const attTxt = isLive ? "playing" : att >= 0.999 ? "yes" : att <= 0.001 ? "—" : Math.round(att * 100) + "%";
+    // on the published list; bundles without `reg` said so with att = 1
+    const listed = p.reg ? p.reg.includes(e.tid) : att >= 0.999;
+    const attTxt = isLive ? "playing" : listed ? "yes" : att <= 0.001 ? "—" : Math.round(att * 100) + "%";
     let note = "";
     if (e.tid === meta.dbl_tid) {
       note += p.dbl && p.dbl.partner_name
@@ -689,7 +700,7 @@ function detailHtml(p, d) {
     return `<tr class="${att <= 0.001 && !isLive ? "not-att" : ""}">
       <td><input type="checkbox" class="wf-box" data-tid="${e.tid}" ${dflt} ${isLive ? "disabled" : ""}></td>
       <td>${eventLink(e.tid, shortName(e.name))} <span class="chip">${CLS_LABEL[e.cls] || e.cls}</span>${dtag(e.tid)}${note}</td>
-      <td class="num ${att >= 0.999 || isLive ? "pos" : ""}">${attTxt}</td>
+      <td class="num ${listed || isLive ? "pos" : ""}">${attTxt}</td>
       <td class="num dim">${fmtPts(s.p10)}${placeTag(s.pl90)}</td>
       <td class="num">${fmtPts(s.p50)}${placeTag(s.pl50)}</td>
       <td class="num">${fmtPts(s.p90)}${placeTag(s.pl10)}</td>
