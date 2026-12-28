@@ -110,9 +110,13 @@ town's real road time. Its legs show "~", and the ranking (which only ever
 ranks routed towns) is untouched; the itinerary says where the custom home
 would rank. A pick within 1 km of a routed town *is* that town.
 
-`whatif` sits one layer above `projection` because it reuses `loadProj` — the
-two tabs read the same 2027 bundle, and fetching it twice would be a second
-copy of the caching rule as well as a second request.
+`whatif` sits one layer above `projection` because it reuses `loadProj`, the
+loader and cache for both projection bundles (`2027_<div>`, which only the
+what-if reads, and `et_<div>`, the EuroTour tab's).
+
+On a phone the tabs marked `class="more"` in `index.html` sit behind the
+`#view-more` button (`app.js` `syncViewSeg`), which keeps the first players on
+the first screen. It has no `data-view`: select tabs with `VIEW_BTNS`.
 
 A helper earns a place in `core` or `cells` once a *second* module needs it.
 One with a single caller stays next to that caller — that is why `monthDay`

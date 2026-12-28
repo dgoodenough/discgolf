@@ -1,57 +1,47 @@
-/* The two experimental tabs — the 2027 DGPT season and the EuroTour.
+/* The EuroTour tab: a projection of a season nobody has played.
 
    Kept apart from the forecast tab for the same reason `dgpt/project.py` is
-   kept apart from `dgpt/simulate.py`: these project a season nobody has
-   played, they read their own bundles, and they write their own page header.
-   `PROJ_VIEWS` is the table the shell routes on. */
+   kept apart from `dgpt/simulate.py`: it projects from the calendar and last
+   season's attendance rather than reporting, reads its own bundle, and writes
+   its own page header. `PROJ_VIEWS` is the table the shell routes on.
 
-import { $, agoText, bust, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, state, updatedAt } from "./core.js";
+   `loadProj` also serves the what-if, which plays an invented player against
+   the 2027 DGPT projection (data/2027_<div>.json). That projection had a table
+   of its own here until the live forecast rolled to 2027 and said the same. */
+
+import { $, agoText, bust, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, state, updatedAt } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
-import { playerLink, probClass, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
+import { playerLink, probClass, sparkCell, wireSparkTips } from "./cells.js";
 
 /* ==========================================================================
-   THE EXPERIMENTAL TABS — two seasons nobody has played yet
+   AN EXPERIMENTAL TAB
 
-   Everything above this line is reporting: real results, real registrations,
-   published rules, and a simulation of what is left of them. These two tabs
-   are not that, and the page has to say so before it says anything else. The
-   2027 forecast is built from a press release; the EuroTour one is built from
-   a press release that does not include a points table.
+   The forecast tab is reporting: real results, real registrations, published
+   rules, and a simulation of what is left of them. This tab is not that, and
+   the page has to say so before it says anything else.
 
    So the design rule here is different from the rest of the site: the
-   uncertainty is the headline, not a footnote. Each tab opens with a banner
-   naming what is missing, and an assumptions panel — served straight from the
+   uncertainty is the headline, not a footnote. It opens with a banner naming
+   what is missing, and an assumptions panel — served straight from the
    model's own `meta.notes`, so the page cannot drift from what the code
    actually did — sits above the numbers rather than below them.
 
-   Below that banner the tabs are deliberately ordinary. Same table, same
+   Below that banner the tab is deliberately ordinary. Same table, same
    colour meanings, same sparklines, same sorting, so a reader who has learned
    the forecast tab does not have to learn anything twice.
    ========================================================================== */
 
 const PROJ_VIEWS = {
-  next: {
-    view: "next", tour: "2027", sel: "#view-next",
-    kicker: "2027 DGPT Season Projection",
-    h1: "Who makes the 2027 Powerball Cup?",
-    lede: "Projected from the announced 2027 schedule",
-    warn: "Highly experimental",
-    caveat: "No results · no registrations · no published 2027 points table",
-    banner: `Nothing here has been played. The 2027 calendar is real, but every result,
-      field and points total below is simulated from <b>this season's ratings</b> and
-      <b>this season's attendance</b>, assuming 2026's points structure, playoff ladder and
-      Cup format carry over. There are no 2027 registrations or points table yet. Read it
-      as a shape, not as odds.`,
-  },
   euro: {
     view: "euro", tour: "et", sel: "#view-euro",
     kicker: "2027 DGPT EuroTour Projection",
     h1: "Who earns a 2028 Tour Card?",
     lede: "Projected from the announced 2027 EuroTour schedule",
-    warn: "Even more experimental",
+    warn: "Highly experimental",
     caveat: "No results · a partial field · displacement not modelled",
-    banner: `Everything the 2027 tab warns about, plus one more. The scoring <b>is</b>
-      published — three categories, 250 / 200 / 150 for a win, best six results — and so
+    banner: `Nothing here has been played. The calendar is real, but every result, field
+      and points total below is simulated from today's ratings and <b>last season's
+      attendance</b>. The scoring <b>is</b> published — three categories, 250 / 200 / 150 for a win, best six results — and so
       are the 2028 card bands. The field isn't: only European players in the 2026 DGPT
       World Standings are here, so Europeans who play only domestic events are missing.
       <b>Displacement</b> isn't modelled either; it only passes cards further down, so for
@@ -200,7 +190,6 @@ function projScheduleHtml(d) {
 
 function projCols(d) {
   const m = d.meta;
-  const cup = !!m.championship;
   const flagCol = { key: "country", label: "Nat.", hide: "t4", num: false, get: (p) => p.country || "zz",
     cell: (p) => p.country ? `<span class="flag" title="${p.country}">${flagEmoji(p.country)}</span>` : "", dir0: "asc" };
   const common = [
@@ -210,11 +199,6 @@ function projCols(d) {
     { key: "rating", label: "Rating", hide: "t4", num: true, title: "Current PDGA rating, the model's only measure of skill, assumed unchanged through 2027", get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
     { key: "mean_pts", label: "Proj. pts", title: "Average 2027 season-end points across all simulated seasons", num: true, get: (p) => p.mean_pts, cell: (p) => `<b>${fmtPts(p.mean_pts)}</b>`, dir0: "desc" },
   ];
-  // The finishing sparkline is 120px wide, and so is the starting-strokes one.
-  // Both at once is 240px of table, which is what tips a tablet into a
-  // sideways scroll — so on the tab that has both, the finish distribution is
-  // the one that drops first (the strokes bars already carry the finish, run
-  // through the seed ladder, plus the seasons they miss the field entirely).
   const sparkCol = (tier) => ({ key: "spark", label: "Finish distribution", hide: tier, num: false, sortable: false,
     title: `Final 2027 standings position across all ${m.n_sims.toLocaleString()} simulated seasons: one bar per position, green inside the top ${m.cut}, last bar ${m.max_hist_rank}th or worse`,
     cell: (p) => sparkCell(p, m) });
@@ -222,29 +206,13 @@ function projCols(d) {
     { key: "exp_starts", label: "Proj. starts", hide: "t4", title: "Projected events played across the season", num: true, get: (p) => p.exp_starts, cell: (p) => `<span class="dim">${p.exp_starts.toFixed(1)}</span>`, dir0: "desc" },
     { key: "mean_rank", label: "Proj. rank", hide: "t4", num: true, title: "Average final position in the projected standings", get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
   ];
-  if (!cup) {
-    return [
-      ...common,
-      { key: "p_any", label: "A card", title: `P(top ${m.card_through}: a 2028 card of either kind). Displacement isn't modelled and only passes cards further down, so this is a floor`, num: true, get: (p) => p.p_any, cell: (p) => `<b class="${probClass(p.p_any)}">${fmtPct(p.p_any)}</b>`, dir0: "desc" },
-      { key: "p_full", label: "Full Tour Card", hide: "t1", title: `P(top ${m.full_cards}: a 2028 Full Tour Card — every DGPT event in the US and Europe)`, num: true, get: (p) => p.p_full, cell: (p) => `<span class="${probClass(p.p_full)}">${fmtPct(p.p_full)}</span>`, dir0: "desc" },
-      { key: "p_card", label: "EuroTour Card", hide: "t2", title: `P(${m.full_cards + 1}th–${m.card_through}th: a 2028 EuroTour Card — every DGPT and EuroTour event in Europe, plus up to three US Elite Series stops)`, num: true, get: (p) => p.p_card, cell: (p) => `<span class="${probClass(p.p_card)}">${fmtPct(p.p_card)}</span>`, dir0: "desc" },
-      { key: "p_first", label: "Wins it", hide: "t3", title: "P(finishes first in the EuroTour standings)", num: true, get: (p) => p.p_first, cell: (p) => `<span class="${probClass(p.p_first)}">${fmtPct(p.p_first)}</span>`, dir0: "desc" },
-      sparkCol("t1"),
-      ...tail,
-    ];
-  }
   return [
     ...common,
-    { key: "p_champ", label: "Cup", title: `P(in the ${m.championship} field) by any route: automatic bid, a ${m.playoff2} finish, or a winner's invite`, num: true, get: (p) => p.p_champ, cell: (p) => `<b class="${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</b>`, dir0: "desc" },
-    { key: "p_cup_win", label: "Win Cup", hide: "t1", title: `P(wins the ${m.championship}): ${m.cup_rounds} rounds played from each seed's starting strokes. A race: the field's odds sum to 100%`, num: true, get: (p) => p.p_cup_win, cell: (p) => `<b class="${probClass(p.p_cup_win)}">${fmtPct(p.p_cup_win)}</b>`, dir0: "desc" },
-    { key: "strokes", label: "Starting strokes", hide: "t1", num: false, sortable: false,
-      title: `The score they'd start the Cup on: projected finish run through the 2026 seed ladder (${fmtStroke(m.start_strokes.values[0])} for the No. 1 seed, E for bottom seeds), plus a last bar for seasons they miss the field`,
-      cell: (p) => strokesCell(p, m) },
-    sparkCol("t3"),
-    { key: "p_cut", label: "Auto Bid", hide: "t2", title: `P(top ${m.cut} in the 2027 standings: automatic bid)`, num: true, get: (p) => p.p_cut, cell: (p) => `<span class="${probClass(p.p_cut)}">${fmtPct(p.p_cut)}</span>`, dir0: "desc" },
-    { key: "p_perf", label: "KCWO Bid", hide: "t2", title: `P(Cup spot from a top-${m.perf_spots} ${m.playoff2} finish, from outside the cut)`, num: true, get: (p) => p.p_perf, cell: (p) => `<span class="${probClass(p.p_perf)}">${fmtPct(p.p_perf)}</span>`, dir0: "desc" },
-    { key: "p_play1", label: m.playoff1, hide: "t3", title: `P(in the ${m.playoff1} field: top ${m.play1_cut} on points, ${m.play1_fill} if it doesn't fill)`, num: true, get: (p) => p.p_play1, cell: (p) => `<span class="${probClass(p.p_play1)}">${fmtPct(p.p_play1)}</span>`, dir0: "desc" },
-    { key: "p_play2", label: "KCWO", hide: "t3", title: `P(in the ${m.playoff2} field: top ${m.play2_cut} on points, plus the top ${m.play2_perf} ${m.playoff1} finishers from outside that line)`, num: true, get: (p) => p.p_play2, cell: (p) => `<span class="${probClass(p.p_play2)}">${fmtPct(p.p_play2)}</span>`, dir0: "desc" },
+    { key: "p_any", label: "A card", title: `P(top ${m.card_through}: a 2028 card of either kind). Displacement isn't modelled and only passes cards further down, so this is a floor`, num: true, get: (p) => p.p_any, cell: (p) => `<b class="${probClass(p.p_any)}">${fmtPct(p.p_any)}</b>`, dir0: "desc" },
+    { key: "p_full", label: "Full Tour Card", hide: "t1", title: `P(top ${m.full_cards}: a 2028 Full Tour Card — every DGPT event in the US and Europe)`, num: true, get: (p) => p.p_full, cell: (p) => `<span class="${probClass(p.p_full)}">${fmtPct(p.p_full)}</span>`, dir0: "desc" },
+    { key: "p_card", label: "EuroTour Card", hide: "t2", title: `P(${m.full_cards + 1}th–${m.card_through}th: a 2028 EuroTour Card — every DGPT and EuroTour event in Europe, plus up to three US Elite Series stops)`, num: true, get: (p) => p.p_card, cell: (p) => `<span class="${probClass(p.p_card)}">${fmtPct(p.p_card)}</span>`, dir0: "desc" },
+    { key: "p_first", label: "Wins it", hide: "t3", title: "P(finishes first in the EuroTour standings)", num: true, get: (p) => p.p_first, cell: (p) => `<span class="${probClass(p.p_first)}">${fmtPct(p.p_first)}</span>`, dir0: "desc" },
+    sparkCol("t1"),
     ...tail,
   ];
 }
@@ -267,12 +235,8 @@ function projDetailHtml(p, d) {
       <td class="num ${probClass(a)}">${fmtPct(a)}</td>
     </tr>`;
   }).join("");
-  const extra = d.meta.championship
-    ? `<div><p class="band">Season shape</p>
-        <p class="hint">Cup field ${fmtPctExact(p.p_champ)} · wins the Cup
-          ${fmtPctExact(p.p_cup_win)} · automatic bid ${fmtPctExact(p.p_cut)} ·
-          first in the standings ${fmtPctExact(p.p_first)}</p></div>`
-    : `<div><p class="band">Season shape</p>
+  const extra =
+    `<div><p class="band">Season shape</p>
         <p class="hint">Full Tour Card ${fmtPctExact(p.p_full)} · EuroTour Card
           ${fmtPctExact(p.p_card)} · either ${fmtPctExact(p.p_any)} · wins the
           EuroTour ${fmtPctExact(p.p_first)}</p></div>`;
@@ -332,9 +296,7 @@ async function renderProjection(view) {
     const mins = Math.max(0, Math.round((Date.now() - f.getTime()) / 60000));
     $("#meta-line").innerHTML =
       `projected ${agoText(mins)} · ${m.n_sims.toLocaleString()} simulated seasons · ` +
-      (m.championship
-        ? `top ${m.cut} of ${m.field_size} qualify on points`
-        : `top ${m.full_cards} take a Full Tour Card, top ${m.card_through} a EuroTour Card`);
+      `top ${m.full_cards} take a Full Tour Card, top ${m.card_through} a EuroTour Card`;
   }
   $("#stakes-line").innerHTML =
     `<span class="exp-chip">${view.warn}</span> ` +

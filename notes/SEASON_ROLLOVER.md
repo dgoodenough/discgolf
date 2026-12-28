@@ -805,9 +805,10 @@ p_cut, reg}}`, `players[].invites {usdgc|throw-pink: p}`, `players[].prior
   how-it-works states the 2026 rules. The data is right; the labels are the
   site's (`meta.playoffs[].short`). A placeholder tid must not be linked to
   pdga.com (`schedule[].placeholder`).
-- **The "2027" projection tab** keeps generating: the What-if tab reads its
-  `meta.whatif` and the EuroTour tab shares its engine. It now duplicates the
-  live forecast; retire it once What-if reads the live bundle.
+- **The "2027" projection** keeps generating: the What-if tab reads its
+  `meta.whatif` and the EuroTour tab shares its engine. Its own tab duplicated
+  the live forecast and was removed (2026-12-28); retire the bundle once
+  What-if reads the live one.
 - **EuroTour tab vs §6**: it models the published categories, but its roster
   is still the 2026 DGPT table's Europeans (domestic-only players missing),
   the Latvian Open is now in the calendar (2026-12-20), "designated" nationals are

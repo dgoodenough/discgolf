@@ -258,10 +258,10 @@ try { var t = localStorage.getItem("theme");
   often that outcome happened. Methodology and source:
   <a href="https://github.com/dgoodenough/discgolf">github.com/dgoodenough/discgolf</a>.</p>
 
-  <div class="band" id="experimental">7 · The experimental tabs: 2027, What if, and the EuroTour</div>
-  <p>The <b>2027</b> and <b>EuroTour</b> tabs project seasons that haven't
-  started, from schedule announcements rather than results. <b>What if</b> drops
-  an invented player into the 2027 field. All three are labelled experimental;
+  <div class="band" id="experimental">7 · The experimental tabs: What if and the EuroTour</div>
+  <p><b>What if</b> drops an invented player into a projection of the 2027
+  season, and <b>EuroTour</b> projects that tour's 2027 season. Both work from
+  schedule announcements rather than results, and both are labelled experimental;
   here is what is fact and what is assumed.</p>
 
   <p><b>Fact.</b> The 2027 calendar: every event, its designation, host city and
@@ -273,7 +273,7 @@ try { var t = localStorage.getItem("theme");
   JomezPro Series grows from three stops to <b>seven</b>, making its uncapped
   bonus one of the bigger parts of a season total.</p>
 
-  <p><b>Assumed on the 2027 tab.</b> The 2026 points structure carries over:
+  <p><b>Assumed for 2027.</b> The 2026 points structure carries over:
   curves, class multipliers, counting caps (best 10 DGPT, both playoffs, best 2
   majors, all JomezPro bonus), playoff qualification and the seed ladder, with
   Ivy Hill taking the Green Mountain Championship's rules and the Kansas City
@@ -328,8 +328,8 @@ try { var t = localStorage.getItem("theme");
   floor.</p>
 
   <p><b>What if runs the 2027 projection backwards.</b> Set a rating and a number
-  of DGPT, DGPT+, major and JomezPro starts, and it reports every 2027-table
-  column for a player who doesn't exist. It runs in your browser, 8,000
+  of DGPT, DGPT+, major and JomezPro starts, and it reports the forecast's
+  odds for a player who doesn't exist. It runs in your browser, 8,000
   simulated seasons per slider move, against a summary the daily refresh ships:
   the season totals at each standings position, the two playoff qualification
   lines, the Cup odds for each playoff finish, and the ratings at each Cup
@@ -346,10 +346,9 @@ try { var t = localStorage.getItem("theme");
   sliders: you qualify on points or you don't, and watching that happen is most
   of the point.</p>
 
-  <p>The 2027 and EuroTour tables are rebuilt daily from the current standings
-  at 20,000 simulated seasons, not 100,000 — the assumptions carry far more
-  uncertainty than extra runs would remove. What if reads the same daily
-  bundle.</p>
+  <p>The EuroTour table, and the 2027 projection What if plays against, are
+  rebuilt daily at 20,000 simulated seasons, not 100,000: the assumptions carry
+  far more uncertainty than extra runs would remove.</p>
 
   <div class="band">Changelog</div>
   <table class="table-ledger">
@@ -361,6 +360,7 @@ try { var t = localStorage.getItem("theme");
       <tr><td class="changelog-date">Dec 28</td><td><b>New column under Advanced: Age.</b> A plain number is a published age, from Ultiworld's list of the 2026 Pro Worlds field. A range in italics is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions a player has entered, and when they started, bound how old they can be. Checked against the published ages, the ranges hold the true age more than 9 times in 10. They are a few years wide for players with a junior or masters season, and 15 to 20 years wide for players without. Tap one to see what it rests on. Ages are not estimated for players who are probably under 18. The forecast itself does not use age: tested, it did not help.</td></tr>
       <tr><td class="changelog-date">Dec 28</td><td><b>The Scorecard's reliability curve covers every forecast.</b> A dropdown switches it between the season markets and the in-play odds of winning an event, plus the No. 1 seed and the MVP Bid, which were not graded before. Checkboxes pick MPO, FPO or both pooled. Forecasts of exactly 0% and exactly 100% now have their own columns at the ends of the chart. Event-win odds are graded from 2026 Worlds, when the site began recording them.</td></tr>
       <tr><td class="changelog-date">Dec 28</td><td><b>Three changes to the score model.</b> Better players are now drawn steadier: a player's spread of scores narrows as their rating rises, where every player used to share one. And each player is simulated at a <b>model rating</b>: their PDGA rating, moved by part of how far they have beaten or trailed it at tour events in the last six months, since a rating takes months to catch up (shown and recorded ratings stay official). And scores spread a little wider overall, 4.5 strokes instead of 4.2, because players' totals had been landing outside the forecast's ranges too often. All three were tested on the 2025 and 2026 tour events, using only the rating each player held at the time. The visible effect today is mostly at the top: Gannon Buhr's chance to win the Cup goes from about 48% to 53%. The day it lands, the Biggest movers panel names the cause <b>model change</b>.</td></tr>
+      <tr><td class="changelog-date">Dec 28</td><td><b>A shorter page on phones, and one tab fewer.</b> The first players now show without scrolling: Scorecard, What if, EuroTour and the two planners are under "More". The 2027 tab is gone, because the main forecast is about 2027 now; What if still plays against the same projection. Between events, Event odds names the next one.</td></tr>
       <tr><td class="changelog-date">Dec 19</td><td><b>The forecast moves to 2027, and 2026 is archived.</b> A <b>Season</b> dropdown in the header switches the whole site between the live season and finished ones. 2026 opens as it ended — final standings, the closing odds, every event's odds chart and the scorecard — with its own copy of <a href="archive/2026/how-it-works.html?v=1">this page</a>. Old links still open the live forecast; a 2026 link reads <code>#2026/fpo/race</code>. This page now describes 2027: the announced changes (the USDGC joins MPO points; Ivy Hill and Kansas City are the playoffs; GMC and The Classic at Maple Hill become DGPT+), and 2026's rules, marked <b>assumed</b>, everywhere the DGPT has not yet said.</td></tr>
       <tr><td class="changelog-date">Sep 27</td><td><b>The MVP Open can finish on Monday.</b> The DGPT pre-authorized a Monday return to finish round 3 or settle a tie for the win or a Cup spot. PDGA still lists a Sunday finish, and the forecast treated the day after an event's end date as final, so a Monday finish would have been banked from Sunday's unfinished scores. The event now stays live, unbanked, until the scoreboard says it is done, and a tie for first doesn't count until the playoff is played. Also fixed: once the MVP Open banked, its 4 MPO / 2 FPO MVP Bids dropped out of the Cup odds; they now come from the result. And if the final round moves to a shortened 13- or 9-hole layout, the live odds count the holes actually left.</td></tr>
       <tr><td class="changelog-date">Sep 26</td><td><b>New column: If over now.</b> While an event is live, where each player would finish the standings if play stopped now and the event went final — one answer, not a forecast. It is scored like a called-off event, not off the live leaderboard: completed rounds count in full, and a round in progress only on holes <b>every</b> player has finished (if early cards are through 18 and late ones through 9, holes 1–9 count and the rest are dropped). At the MVP Open, the last event before the Cup, it also settles the Cup field: green inside it, red for a contender who would miss, with <b>MVP</b> and <b>inv</b> marking MVP Bids and winner's invites. ▲▼ is the move from the pre-event standings. Tap a rank for the points and starting strokes.</td></tr>

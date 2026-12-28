@@ -1,7 +1,7 @@
 /* The "event odds" tab: the win-probability race at the tournament in
    progress, as a time series and as a table. */
 
-import { $, fmtPct, fmtPts, ordinal, state } from "./core.js";
+import { $, dateRange, fmtPct, fmtPts, ordinal, state } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 import { liveEvents, liveThru, nameCell, probClass, shortName } from "./cells.js";
 import { fillSwings } from "./swings.js";
@@ -621,15 +621,15 @@ function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
     <th class="num" ${tipAttrs(`Change since the previous recorded update`)}>Δ</th>
     ${side ? "" : `<th class="num t2" ${tipAttrs(`Mean simulated finishing position`)}>Proj</th>`}
     ${side || cup ? "" : `<th class="num t3" ${tipAttrs(`Mean DGPT points from this event`)}>Pts</th>`}
-    <th class="num t2" ${tipAttrs(`When this player's odds last hit zero (won none of the 10,000 `
-      + `simulations). "never" = never above zero: listed for their place on the board, not a `
+    <th class="num t2" ${tipAttrs(`When this player's odds last hit zero (won none of the `
+      + `simulated tournaments). "never" = never above zero: listed for their place on the board, not a `
       + `chance to win.`)}>Out</th>
     ${side || cup ? "" : `<th class="num" ${tipAttrs(`Powerball Cup odds`)}>Cup</th>`}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function renderRace(d) {
   const el = $("#view-race");
-  const r = state.race && state.race[state.div];
+  let r = state.race && state.race[state.div];
   const live = liveEvents(d);
   const panel = (title, form, lede, chart, note) =>
     `<section class="pv-panel"><div class="pv-head"><h2>${title}</h2><span class="pv-form">${form}</span></div>
@@ -637,8 +637,16 @@ function renderRace(d) {
       ${note ? `<p class="pv-note">${note}</p>` : ""}</div></section>`;
 
   // Nothing live and nothing recorded: say so rather than showing an empty axis.
+  // Until a season's first event tees off, the latest recorded race is last
+  // season's: this schedule has no name for it, and none of these players'
+  // numbers go with it. It is on show in that season's archive instead.
+  const lastSeason = !!r && !r.side && !(d.schedule || []).some((s) => s.tid === r.tid);
+  if (lastSeason) r = null;
   if (!r && !live.length) {
-    el.innerHTML = `<p class="pv-intro"><b>No event in progress.</b> During an event this tab
+    const next = (d.schedule || []).filter((e) => !e.completed).sort((a, b) => (a.start < b.start ? -1 : 1))[0];
+    const past = lastSeason ? " Past seasons' races are under Season, at the top of the page." : "";
+    el.innerHTML = `<p class="pv-intro"><b>No event in progress.</b>${
+      next ? ` Next is <b>${shortName(next.name)}</b>, ${dateRange(next.start, next.end)}.` : ""}${past} During an event this tab
       charts every contender's win odds, updated within minutes of each scoring change, so
       you can see who was in it and where it turned.</p>`;
     return;
@@ -724,7 +732,7 @@ function renderRace(d) {
 
   el.innerHTML = `
     <p class="pv-intro"><b>${name}${onNow ? " is on now" : " — final"}.</b>
-      ${living.length ? `<b>${living.length}</b> player${living.length === 1 ? "" : "s"} still have
+      ${living.length ? `<b>${living.length}</b> player${living.length === 1 ? " still has" : "s still have"}
         better than a 0.1% chance to win it${
         lead ? `, led by <b>${lead.p.name}</b> at ${fmtPct(lead.l.win)}` : ""}${
         rows.length > living.length ? `, and <b>${rows.length - living.length}</b> no longer do`
@@ -755,7 +763,7 @@ function renderRace(d) {
        series.others ? `; ${series.others} more sit above ${fmtPct(series.chart_min || 0.001)}
        but below the chart's cap` : ""}.
 ${(series.marks || []).length ? `
-       A <b>skull</b> under the axis is a player winning none of the 10,000 simulated
+       A <b>skull</b> under the axis is a player winning none of the simulated
        tournaments at that moment, the strongest thing this model can say. Climbing back above
        0.1%, this tab's meaning of alive, earns a <b>phoenix</b>; the gap between the two
        thresholds stops flicker and keeps phoenixes rare, about one an event. Most of these

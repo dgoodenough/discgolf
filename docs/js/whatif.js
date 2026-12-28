@@ -2,7 +2,7 @@
 
    Every other view on this site reports on people who are really there. This
    one puts a rating and a schedule into the projected 2027 season and reads
-   back the same columns the 2027 tab prints for everyone else — so the answer
+   back the same odds the forecast prints for everyone else — so the answer
    lands in a shape a reader has already learned.
 
    The arithmetic is `dropIn()` in `sim.js`, against the summary
@@ -36,7 +36,7 @@ const SLIDERS = [
 ];
 
 const BANNER = `Nobody here is real. The 2027 calendar is, but the player is one you
-  invent, and the field is <b>this season's players at this season's ratings</b>, under
+  invent, and the field is <b>last season's players at today's ratings</b>, under
   2026's points structure and playoff ladder. And the field doesn't play you back: your
   points come off nobody, so at the very top you are racing a player the model still has
   finishing where they were.`;
@@ -89,13 +89,13 @@ function sliderHtml(key, label, note, value, max) {
   </div>`;
 }
 
-/* Where a rating would sit among the players the 2027 table lists. Rebuilt on
+/* Where a rating would sit among the players the 2027 projection lists. Rebuilt on
    every drag, so it is a function rather than a string. */
 function seatText(d, rating) {
   const above = d.players.filter((p) => p.rating > rating).length;
   return above === 0
     ? "the best rating in the field"
-    : `${ordinal(above + 1)}-best rating of the ${d.players.length} the 2027 table lists`;
+    : `${ordinal(above + 1)}-best rating of the ${d.players.length} players in the 2027 projection`;
 }
 
 function controlsHtml(d, prep, cfg) {
@@ -135,9 +135,8 @@ function controlsHtml(d, prep, cfg) {
 
 /* ---------- the readout ---------- */
 
-/* Every column the 2027 table carries, with the copy it carries them under —
-   a reader who has learned that table should not have to learn a second set
-   of names here. Odds first, because they are the question. */
+/* The projection's odds, under the names the forecast table uses: a reader who
+   has learned that table should not have to learn a second set here. Odds first, because they are the question. */
 function tiles(m) {
   const pct = (v) => `<b class="${probClass(v)}">${fmtPct(v)}</b>`;
   return [
@@ -227,16 +226,19 @@ const NOTES = [
   `<b>The Cup's opponents are averages.</b> Win Cup plays against the mean rating at
    each seed, not a distribution of who holds it, which narrows the range of fields you
    could meet.`,
-  `<b>Everything the 2027 tab assumes</b>: today's ratings, the attendance model
-   behind field sizes, 2026's points curves and counting caps, and no 2027 rookies.`,
+  `<b>Nobody new, nobody better.</b> The field is last season's standings at today's
+   ratings, with no 2027 rookies, and each player turns up at about last season's rate.`,
 ];
 
-const notesHtml = () => `<details class="expl">
+/* `d.meta.notes` is the projection's own list, emitted with its numbers. */
+const notesHtml = (d) => `<details class="expl">
   <summary>What this what-if assumes</summary>
   <div class="expl-body">
     <p class="expl-lede">Dropping a player into the 2027 projection adds these
-      approximations to its own (listed on the 2027 tab).</p>
+      approximations to its own.</p>
     <ol class="expl-list">${NOTES.map((n) => `<li>${n}</li>`).join("")}</ol>
+    <p class="expl-band">What the projection behind it assumes</p>
+    <ul class="expl-list">${(d.meta.notes || []).map((n) => `<li>${n}</li>`).join("")}</ul>
   </div>
 </details>`;
 
@@ -319,7 +321,7 @@ async function renderWhatIf() {
       <p class="exp-title">A player who doesn't exist · no results · no registrations · the field doesn't play you back</p>
       <p class="exp-text">${BANNER}</p>
     </div>
-    ${notesHtml()}
+    ${notesHtml(d)}
     ${controlsHtml(d, prep, cfg)}
     <div id="wi-results"></div>`;
 

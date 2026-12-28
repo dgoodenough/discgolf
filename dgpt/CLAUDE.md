@@ -59,7 +59,7 @@ standings.compute()     per division, from banked results
      -> oddslog.record()    data/live_odds_log/<season>/<tid>-<div>.csv, never fatal
      -> sideodds.record()   the same, for no-points events (Throw Pink; the USDGC
                             too in 2026, a points major from 2027)
-  -> project.run()      the experimental 2027 / EuroTour tabs (from the frozen
+  -> project.run()      the What-if and EuroTour projections (from the frozen
                         2026 table since the rollover: refresh.projection_base)
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
