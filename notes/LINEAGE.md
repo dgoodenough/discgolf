@@ -40,7 +40,7 @@ BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
               events_<year>.json
                  |
 COMBINED      points engine, fields, standings.compute, banked, postseason ladder,
-              record (data/archive/ -> rating lag -> model ratings, only while RATING_RECORD is on),
+              record (data/archive/ -> rating lag -> model ratings, when the score model has a lag),
               asis, Cup live model, tourcards.annotate, ageest.annotate (players[].age)
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)
@@ -80,10 +80,10 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 |---|---|
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
 | tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
-| in the code | `RATING_PTS_PER_STROKE`, `ROUND_SD` (copied in from `calibrate`), `LIVE` in `seasons.js` |
+| in the code | the score models in `scoremodel.py` (numbers from `calibrate` and the lab), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `events_<year>.json` (finished years, for the planners' likely repeats), `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |
-| git history | every version of `current_ratings.json` (`ratingdrift` reads it) |
+| git history | every version of `current_ratings.json` |
 | written, never read | `data/standings_<div>_<season>.csv`, `results/<season>/projections_<div>.csv` |
 | documented, missing | `data/overrides/fields.csv` |
 
@@ -265,16 +265,15 @@ regex for archive paths. Every bundle already carries `meta.season`.
 *Suggested:* let the site take the live year from the bundle, or generate
 `seasons.js` at publish time.
 
-#### 12. Two ratings archives, and the fit reads neither
+#### 12. A ratings archive nothing reads
 
-`ratings.archive` appends every change to `data/ratings_archive.csv` (10,951
-rows) for the offseason drift fit, but `ratingdrift` rebuilds dated states from
-the git history of `current_ratings.json` instead. `round_quality.csv`,
+`ratings.archive` appends every change to `data/ratings_archive.csv` for the
+offseason drift fit, which was retired on 2026-12-28. It is the only dated
+record of the whole ratings pool. `round_quality.csv`,
 captured for the SD fit, is also read only by tests, and `calibrate`'s only
 input is the evictable sheet cache.
 
-*Suggested:* point `ratingdrift` at the CSV and wire `round_quality` into
-`calibrate`, or stop capturing them. Since 2026-12-27 the round archive
+*Suggested:* wire `round_quality` into `calibrate`, or stop capturing it. Since 2026-12-27 the round archive
 (`data/archive/<season>/`, `dgpt/archive.py`) is the durable copy of every
 banked event's sheets, so `calibrate` should read it rather than the cache.
 

@@ -233,7 +233,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     """
     import numpy as np
 
-    from . import simulate
+    from . import scoremodel, simulate
 
     state = state if state is not None else live_api.live_field(tid, division)
     if not state:
@@ -249,15 +249,14 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     # is what an unrated entrant at an elite event usually is.
     floor = min(known) if known else 1000.0
     unrated = [state[p].get("name") or str(p) for p in pdga if not rated[p]]
-    rtg = simulate.draw_ratings(division, pdga, [float(rated[p] or floor) for p in pdga])
+    model = scoremodel.LIVE
+    rtg = model.ratings(division, pdga, [float(rated[p] or floor) for p in pdga])
     cur = np.array([float(state[p]["cur"]) + head.get(p, 0.0) for p in pdga])
     rem = np.array([float(state[p]["rem"]) for p in pdga])
     tie = np.array([simulate.TIE_EPS * (state[p].get("place") or 0) for p in pdga])
 
-    rpps = simulate.RATING_PTS_PER_STROKE[division]
-    mu = cur - (rtg - rtg.mean()) / rpps * rem + tie
-    psd = simulate.player_sd(division, rtg)  # None unless SD_BY_RATING is on
-    sd = simulate.ROUND_SD * np.sqrt(rem) if psd is None else psd * np.sqrt(rem)
+    mu = cur + model.expected(division, rtg, rtg.mean(), rem) + tie
+    sd = model.spread(division, rtg, rem)
     n = len(pdga)
     wins = np.zeros(n, dtype=np.int64)
     place_hist = np.zeros((n, n), dtype=np.int64)   # [player, place - 1]

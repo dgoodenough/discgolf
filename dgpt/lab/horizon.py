@@ -42,7 +42,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from .. import ages, season2027, simulate
+from .. import ages, scoremodel
 from . import backtest, data, holes, lag
 from .models import PUBLISHED_SIGMA, Prediction
 
@@ -51,7 +51,17 @@ MIN_PLAYERS = 8
 MIN_PAIRS = 200                            # fit nothing until this many pairs exist
 REFERENCE = "stale_sd"                     # every gain is over the model the forecast ships
 CENTRE = {"MPO": 1000.0, "FPO": 930.0}
-K = simulate.RATING_PTS_PER_STROKE
+K = scoremodel.LIVE.points_per_stroke
+# The rating drift model of December 2026, retired on the evidence below: each
+# rating walks an Ornstein-Uhlenbeck path, pulled toward `mu` at rate `k` a
+# year, spreading by sigma(rating) per sqrt(year). Fitted on five monthly PDGA
+# updates, Jul-Nov 2026. FPO showed no pull, so it only spreads.
+DECEMBER_DRIFT = {
+    "MPO": {"k": 0.1593, "mu": 1017.0, "sigma_a": 9.915, "sigma_b": -0.09035,
+            "center": 996.0, "sigma_lo": 5.675, "sigma_hi": 14.787},
+    "FPO": {"k": 0.0, "mu": None, "sigma_a": 12.516, "sigma_b": -0.02836,
+            "center": 909.0, "sigma_lo": 10.284, "sigma_hi": 14.993},
+}
 COVARIATES = {
     "reversion": ("level",),
     "catch-up": ("level", "lag60"),
@@ -119,14 +129,14 @@ def build(events):
     return pairs, graded
 
 
-def _spread(div, rating):
-    """The shipped spread per sqrt(round): ROUND_SD reshaped by rating."""
-    s = simulate.SD_SHAPE_2026[div]
-    return simulate.ROUND_SD * np.clip(s["a"] + s["b"] * (rating - s["center"]), s["lo"], s["hi"])
+def _spread(div, rating, level: float | None = None):
+    """The live model's spread per sqrt(round), or the same shape at another level."""
+    model = scoremodel.LIVE if level is None else dataclasses.replace(scoremodel.LIVE, spread_level=level)
+    return np.broadcast_to(model.spread(div, rating, 1), np.shape(rating))
 
 
 def _level0(history, div) -> float:
-    """How much wider than ROUND_SD the spread should be for the *next* event
+    """How much wider than the live level the spread should be for the *next* event
     (at-event ratings, no time passed): the root-mean-square standardised
     miss of the shipped model over `history`. Anything a candidate gains past
     this is the months, not the spread's level."""
@@ -152,9 +162,9 @@ def _fit(pairs, cols, level: float = 1.0):
 
 
 def _december(div, rating, years, spread: bool):
-    """The drift model as fitted in December (season2027.DRIFT_FIT_2026): the
+    """The drift model as fitted in December (DECEMBER_DRIFT): the
     Ornstein-Uhlenbeck mean after `years`, and its spread then."""
-    f = season2027.DRIFT_FIT_2026[div]
+    f = DECEMBER_DRIFT[div]
     k = f["k"]
     if k and f["mu"] is not None:
         mean = f["mu"] + (rating - f["mu"]) * np.exp(-k * years)
@@ -183,7 +193,7 @@ def candidates():
         ("level0_wander", "... + wander beyond that level", None, "level0", True, False),
         ("level0_vintage_wander", "... + wander + PDGA number", "vintage", "level0", True, False),
         ("dec_mean", "+ December drift fit, its pull to the mean", "december", "rating", False, False),
-        ("dec_full", "+ December drift fit, pull and spread (the 2027-tab switch)", "december", "rating", True, False),
+        ("dec_full", "+ December drift fit, pull and spread (retired)", "december", "rating", True, False),
         ("reversion", "+ reversion, refitted on play", "reversion", "rating", False, False),
         ("catchup", "+ reversion + catch-up", "catch-up", "rating", False, False),
         ("age", "+ age (where known)", "age", "rating", False, False),
@@ -234,7 +244,7 @@ def walk(events, seed: int = 7) -> dict:
                 elif spread == "level0":
                     sd = _spread(div, rating) * level
                 elif spread == "old":
-                    sd = _spread(div, rating) * PUBLISHED_SIGMA / simulate.ROUND_SD
+                    sd = _spread(div, rating, PUBLISHED_SIGMA)
                 else:
                     sd = np.full(sub.n, PUBLISHED_SIGMA)
                 if wander:
@@ -247,12 +257,7 @@ def walk(events, seed: int = 7) -> dict:
     return out
 
 
-def _shape(div, key):
-    return simulate.SD_SHAPE_2026[div][key]
-
-
 def report(result, seed: int = 11) -> str:
-    rng = np.random.default_rng(seed)
     lines = [f"# Months ahead: rating drift candidates (origin {ORIGIN_MIN}-{ORIGIN_MAX} days before each event)", ""]
     for div, res in result.items():
         g = res["grades"]
@@ -263,6 +268,7 @@ def report(result, seed: int = 11) -> str:
         lines += [f"## {div}: {len(base)} events, {int(n.sum()):,} player-events with an origin", "",
                   "| candidate | log score gain over the shipped model [95%] | better in | winner | 80% range |", "|---|---|---|---|---|"]
         for name, label, *_ in candidates():
+            rng = np.random.default_rng(seed)       # the same resamples for every candidate
             rows = g[name]
             d = np.array([a["ll"] - b["ll"] for a, b in zip(rows, base)])
             gain = float((d * n).sum() / n.sum())

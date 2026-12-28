@@ -100,7 +100,7 @@ is implicit: nothing writes an actuals file, which is why `--bundle` exists.
 
 ## 1. Rating-dependent round-score variance (heteroskedasticity)
 
-**Status:** fitted 2026-12, gate met, prototyped OFF behind `simulate.SD_BY_RATING` · raised 2026-07 (mid-season hunch)
+**Status:** shipped 2026-12-27 (`scoremodel.SHAPE_2026`; §3 has the grades) · raised 2026-07 (mid-season hunch)
 
 **Hypothesis.** Round-score standard deviation *decreases* with rating. Players
 at every rating level have blow-up/outlier rounds, but the very best play more
@@ -331,7 +331,8 @@ reads the per-player shape. Refit on 2027's rounds before 2028.
 
 ## 2. Rating drift over a forecast horizon (and why the good ones drift down)
 
-**Status:** fitted 2026-12, gate (first half) met, prototyped OFF behind `season2027.RATING_DRIFT` ·
+**Status:** retired 2026-12-28, code removed ("Refit with age" below says why; the fit's numbers live on in
+`lab/horizon.py` so it can be graded again) ·
 raised 2026-09, after the 2027 tab shipped · parked until the 2026 Cup was played
 and the season frozen (done)
 
@@ -703,7 +704,8 @@ Buhr's Cup chance is 53% (57% with the switches at 4.2, 48% under 2026's
 model).
 
 *Left.* The December drift fit has nothing clear to add over the 4.5 spread at
-any horizon, so `season2027.RATING_DRIFT` stays off and can be retired. The FPO
+any horizon, so it was retired on 2026-12-28: `dgpt/ratingdrift.py` and its
+switch are gone, and its row in LAB_HORIZON.md stays as the record. The FPO
 PDGA-number drift is still worth having for events most of a season away
 (+0.061 [+0.034, +0.085] over what ships now at 9-12 months, with the wander);
 phase it in with the horizon rather than applying it to the next few months.
@@ -821,8 +823,11 @@ Next, in order of what each would buy:
    On the 2027 preseason table the spread raised Gannon Buhr's Cup odds from
    48% to 57%; the lag moved FPO Cup bids by up to 12 points and MPO almost
    nothing, since no tour event has ended in the last 60 days.
-3. **Refit the rating slopes** on at-event ratings (above); the spread's level
-   is done.
+3. ~~Refit the rating slopes~~: **tested and dropped, 2026-12-28.** Over the
+   live model, 6.24 / 7.83 points a stroke gains +0.0007 [-0.0022, +0.0038] MPO
+   and +0.0032 [-0.0052, +0.0114] FPO, better in 21 and 23 of 45 events;
+   refitted on earlier events only it is slightly worse than 6.0 / 7.3 (-0.0010,
+   -0.0007), and winner-picking leans the wrong way in both.
 4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its

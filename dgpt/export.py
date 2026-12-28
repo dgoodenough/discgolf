@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import ageest, config, fields, points, schedule, simulate, tourcards
+from . import ageest, config, fields, points, schedule, scoremodel, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -142,7 +142,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 **({"as_is": as_is_players[res.pdga_numbers[i]]}
                    if res.pdga_numbers[i] in as_is_players else {}),
                 # the rating the score model drew this player at, only while
-                # simulate.RATING_RECORD is on (dgpt/record.py); sim.js
+                # the score model moves it (scoremodel.ratings); sim.js
                 # replays with it so the row what-if matches the forecast
                 **({"model_rating": round(float(res.model_ratings[i]), 1)}
                    if res.model_ratings is not None else {}),
@@ -169,16 +169,13 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
             "majors_counted": config.MAJORS_COUNTED,
             "count_dgpt": config.COUNT_DGPT,
             "count_playoff": config.COUNT_PLAYOFF,
-            "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[division],
-            "round_sd": simulate.ROUND_SD,
-            # {component: share that carries} of each player's tour premium
-            # and rating lag (dgpt/record.py); absent while the switch is off
-            **({"rating_record": simulate.RATING_RECORD[division]}
-               if simulate.RATING_RECORD is not None else {}),
-            # the rating-dependent spread (simulate.SD_BY_RATING): sim.js
-            # draws each player's spread from it; absent while it is off
-            **({"sd_shape": simulate.SD_BY_RATING[division]}
-               if simulate.SD_BY_RATING is not None else {}),
+            # the score model, for the browser's what-ifs (docs/js/sim.js):
+            # rating points a stroke, the spread and how it varies with rating
+            **scoremodel.LIVE.bundle(division),
+            # {component: share that carries} of each player's tour premium and
+            # rating lag (dgpt/record.py); absent when the model has none
+            **({"rating_record": scoremodel.LIVE.lag[division]}
+               if scoremodel.LIVE.lag is not None else {}),
             # The gmc_* / mvp_* names are the schema's slots for the first
             # and second playoff BY ROLE (2027: Ivy Hill and Kansas City), kept
             # populated while the site reads them; meta.playoffs is the

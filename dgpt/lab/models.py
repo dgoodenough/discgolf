@@ -25,13 +25,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .. import scoremodel
 from . import holes, lag
 from .data import Event
 
-# the constants that published 2026, the lab's fixed reference; what the
-# forecast ships now is simulate.ROUND_SD and its levers
-PUBLISHED_K = {"MPO": 6.0, "FPO": 7.3}
-PUBLISHED_SIGMA = 4.2
+# the constants that published 2026, the lab's fixed reference
+# (scoremodel.MODEL_2026; what the forecast runs now is scoremodel.LIVE)
+PUBLISHED_K = scoremodel.MODEL_2026.points_per_stroke
+PUBLISHED_SIGMA = scoremodel.MODEL_2026.spread_level
 RIDGE = 1.0        # a small pull to zero, so a feature with almost no variation fits as ~0
 
 # PDGA's round ratings price a stroke by the course's scratch scoring average
@@ -308,10 +309,34 @@ class HoleSlope(Candidate):
                 + (f"; then {rest}" if rest else ""))
 
 
+@dataclass
+class Shipped(Candidate):
+    """A score model the forecast can run (dgpt/scoremodel.py), graded exactly
+    as it would run: nothing fitted, its own three answers."""
+    model: scoremodel.ScoreModel | None = None
+
+    def fit(self, history: list[Event]) -> None:
+        pass
+
+    def predict(self, e: Event) -> Prediction:
+        rating = self.model.ratings(e.division, e.pdga, e.rating, components={
+            name: e.record.get(name, np.zeros(e.n)) for name in lag.RECORD_FEATURES})
+        mu = self.model.expected(e.division, rating, rating.mean(), 1)
+        return Prediction(mu=mu, sd=np.broadcast_to(self.model.spread(e.division, rating, 1), (e.n,)))
+
+    def describe(self) -> str:
+        return self.model.signature()
+
+
 def candidates() -> list[Candidate]:
     """Every candidate the lab runs, the reference and the bar first."""
     return [
         Candidate("published", "2026's published constants (reference)", ("rating",), fixed=True),
+        # everything in scoremodel.MODELS: what the forecast runs, and anything
+        # waiting to replace it ("2026" is the reference above)
+        *(Shipped(f"model_{name}", "The live forecast's model" if model is scoremodel.LIVE else f"Score model: {name}",
+                  (), fixed=True, model=model)
+          for name, model in scoremodel.MODELS.items() if name != "2026"),
         Candidate("baseline", "Baseline: rating, refitted", ("rating",)),
         Candidate("hetero", "+ spread by rating", ("rating",), spread="rating"),
         Candidate("form", "+ recent form", ("rating", "form")),

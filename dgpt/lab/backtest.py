@@ -88,7 +88,6 @@ def _weighted(rows: list[dict], key: str) -> float:
 def summary(result: dict, seed: int = 11) -> dict:
     """Per division and candidate: means, and the log-score gain over baseline
     with a 95% interval from resampling events."""
-    rng = np.random.default_rng(seed)
     out = {}
     for div, res in result.items():
         g = res["grades"]
@@ -96,6 +95,8 @@ def summary(result: dict, seed: int = 11) -> dict:
         n = np.array([r["n"] for r in base], float)
         rows = {}
         for name, rs in g.items():
+            # the same resamples for every candidate, so adding one never moves another
+            rng = np.random.default_rng(seed)
             diff = np.array([a["ll"] - b["ll"] for a, b in zip(rs, base)])
             idx = rng.integers(0, len(diff), (BOOT, len(diff)))
             boot = (diff[idx] * n[idx]).sum(axis=1) / n[idx].sum(axis=1)
