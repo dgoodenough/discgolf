@@ -22,6 +22,8 @@ import unicodedata
 from collections import defaultdict
 from typing import NamedTuple
 
+import numpy as np
+
 from . import config, live_api
 
 OVERRIDES_CSV = config.DATA_DIR / "overrides" / "fields.csv"
@@ -42,6 +44,7 @@ EU_COUNTRIES = {
     "BE", "FR", "AT", "CH", "PL", "ES", "PT", "IT", "IE", "SK", "HU", "SI",
 }
 
+NEARBY = {"MPO": 8.0, "FPO": 20.0}     # rating points: how local the cohort prior is, where ratings are given
 SHRINKAGE = 3.0  # pseudo-events pulling a player's observed rate toward the cohort prior
 
 
@@ -82,20 +85,49 @@ def load_countries() -> dict[int, str]:
         return {int(r["pdga_number"]): r["country"] for r in csv.DictReader(f) if r.get("country")}
 
 
+def _near(player_events, cohort, ratings: dict[int, float], width: float):
+    """A function giving {pdga: attendance of cohort members rated near them}
+    from {pdga: starts share} and {pdga: share of events available for}."""
+    groups: dict[tuple, list[int]] = defaultdict(list)
+    for p in player_events:
+        if ratings.get(p):
+            groups[cohort(p)].append(p)
+    kernels = {}
+    for c, who in groups.items():
+        r = np.array([float(ratings[p]) for p in who])
+        kernels[c] = who, np.exp(-0.5 * ((r[:, None] - r[None, :]) / width) ** 2)
+
+    def average(starts: dict[int, float], available: dict[int, float]) -> dict[int, float]:
+        out = {}
+        for who, k in kernels.values():
+            top, base = (k @ np.array([x[p] for p in who]) for x in (starts, available))
+            out.update(zip(who, (top / np.maximum(base, 1e-9)).tolist()))
+        return out
+    return average
+
+
 def participation_rates(sched: list[dict], player_events: dict[int, set[int]], division: str,
                         player_names: dict[int, str] | None = None,
-                        weight: dict[int, dict[int, float]] | None = None) -> dict[int, dict[str, float]]:
+                        weight: dict[int, dict[int, float]] | None = None,
+                        ratings: dict[int, float] | None = None,
+                        cards: set[str] | None = None) -> dict[int, dict[str, float]]:
     """Per-player P(plays) by event group: observed rate shrunk to cohort prior.
 
     `weight` ({pdga: {tid: 0..1}}) is how much each event counts for a player:
     dgpt/availability.py gives the chance they were available for it, so months
-    lost to an injury do not read as choosing to stay home."""
+    lost to an injury do not read as choosing to stay home.
+
+    `ratings` makes the cohort prior local: the players of the cohort count by
+    how close their rating is (NEARBY). Without it a 1040 player is pulled
+    toward the average of everyone who entered one event near home. `cards`
+    stands in for the live season's tour-card names: the lab passes none for a
+    season they were not the cards of."""
     completed_by_group: dict[str, set[int]] = defaultdict(set)
     for row in sched:
         if row["completed"] and row[division.lower()] and row["cls"] != "championship":
             completed_by_group[_event_group(row)].add(row["tournament_id"])
 
-    card_names = load_tour_card_names(division)
+    card_names = load_tour_card_names(division) if cards is None else cards
     countries = load_countries()
     player_names = player_names or {}
 
@@ -126,6 +158,12 @@ def participation_rates(sched: list[dict], player_events: dict[int, set[int]], d
         for g in completed_by_group
     }
 
+    near = _near(player_events, cohort, ratings, NEARBY[division]) if ratings else None
+    if near:
+        share = {g: {p: (len(t & tids) / max(len(tids), 1), counted(p, tids) / max(len(tids), 1))
+                     for p, t in player_events.items()} for g, tids in completed_by_group.items()}
+        local = {g: near({p: v[0] for p, v in s.items()}, {p: v[1] for p, v in s.items()}) for g, s in share.items()}
+
     rates: dict[int, dict[str, float]] = {}
     for pdga, tids in player_events.items():
         c = cohort(pdga)
@@ -133,7 +171,7 @@ def participation_rates(sched: list[dict], player_events: dict[int, set[int]], d
         for group, group_tids in completed_by_group.items():
             n = counted(pdga, group_tids)
             observed = len(tids & group_tids)
-            p0 = prior.get((c, group), 0.0)
+            p0 = local[group].get(pdga, prior.get((c, group), 0.0)) if near else prior.get((c, group), 0.0)
             rates[pdga][group] = (observed + SHRINKAGE * p0) / (n + SHRINKAGE)
         for group in ("us", "eu", "jomez"):
             rates[pdga].setdefault(group, rates[pdga].get("us", 0.0))

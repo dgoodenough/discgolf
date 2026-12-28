@@ -119,3 +119,61 @@ def test_registered_reaches_the_bundle_and_the_snapshot(tiny_world, monkeypatch)
     for p in b["players"]:                                               # a bundle from before the field
         del p["reg"]
     assert set(movers._live_endpoint(b)) == set(now)
+
+
+AWAY = availability.Model(1000.0, 150.0, away={"MPO": (-2.0, -0.5, -3.0), "FPO": (-2.0, 0.0, -3.0)})
+
+
+def _two_seasons(played):
+    """18 events in 2027, then `played` more from March 2028."""
+    second = [{**r, "tournament_id": 300 + i, "start_date": (dt.date(2028, 3, 1) + dt.timedelta(days=14 * i)).isoformat()}
+              for i, r in enumerate(_sched(played))]
+    return _sched(18) + second
+
+
+def test_not_coming_back_is_likelier_for_part_timers_and_lower_ratings():
+    q = AWAY.leaves("MPO", np.array([1040.0, 1000.0, 1000.0]), np.array([0.9, 0.9, 0.3]))
+    assert q[0] < q[1] < q[2]
+    assert not MODEL.leaves("MPO", np.array([1000.0]), np.array([0.3])).any()        # not modelled: nobody
+
+
+def test_a_silent_start_to_the_year_reads_as_gone_and_one_start_settles_it():
+    sched = _two_seasons(6)
+    came, ids = _tour(18, quiet=[], back=[])
+    for p in came:
+        came[p] = came[p] | {300 + i for i in range(6)}
+    came[ids["quiet"]] -= {300 + i for i in range(6)}
+    came[ids["back"]] -= {300 + i for i in range(1, 6)}
+    got = availability.read(sched, came, "MPO", model=AWAY)
+    assert got.gone_now[ids["quiet"]] > 0.2 and got.gone_now[ids["back"]] == 0.0
+    assert got.out_now[ids["back"]] > 0.9                                # came once, then vanished: hurt
+    assert availability.read(sched, came, "MPO", model=MODEL).gone_now[ids["quiet"]] == 0.0
+
+
+def test_gone_is_for_the_whole_season_and_a_list_rules_it_out():
+    today = dt.date(2027, 12, 28)
+    events = [(k, (dt.date(2028, 3, 1) + dt.timedelta(days=14 * k)).isoformat()) for k in range(10)]
+    reading = availability.Reading({}, {1: 0.0, 2: 0.0}, dt.date(2027, 11, 1), {1: 0.0, 2: 0.0}, {1: 0.5, 2: 0.5})
+    rare = availability.Model(1e9, 1.0, away=AWAY.away)                  # no ordinary absences to speak of
+    def draw(day0=events, listed=None):
+        p = availability.paths(reading, [1, 2], day0, listed, today=today, model=rare)
+        return np.stack([x for x in p.draw(np.random.default_rng(0), 4000).values()])
+    x = draw()
+    assert x[:, :, 0].mean() == pytest.approx(0.5, abs=0.03)
+    assert (x.all(axis=0) | ~x.any(axis=0)).all()                        # every event or none
+    x = draw(listed={9: np.array([True, False])})
+    assert not x[:, :, 0].any() and x[:, :, 1].mean() == pytest.approx(0.5, abs=0.03)
+    assert not draw([(0, "2027-12-30")]).any()                           # the same season: nobody leaves mid-year
+
+
+def test_little_history_leans_on_players_rated_like_them():
+    sched = _sched()
+    every = {100 + i for i in range(24)}
+    came = {k: set(every) for k in range(1, 21)} | {k: {100, 101} for k in range(21, 41)}
+    ratings = {k: 1040.0 if k <= 20 else 990.0 for k in came}
+    came[50], ratings[50] = {100 + i for i in range(0, 24, 2)}, 1040.0
+    came[51], ratings[51] = set(came[50]), 990.0
+    flat = availability.fields.participation_rates(sched, came, "MPO")
+    near = availability.fields.participation_rates(sched, came, "MPO", ratings=ratings)
+    assert flat[50] == flat[51]
+    assert near[50]["us"] > flat[50]["us"] > near[51]["us"]

@@ -366,7 +366,7 @@ def candidates() -> list[Candidate]:
                   ("rating",) + tuple(f"trend_{d}" for d in lag.TRENDS)),
         Candidate("premium_lag", "+ premium and lag, apart",
                   ("rating", "premium", "lag_0_60", "lag_60_180")),
-        # the shape dgpt/record.py wires into the forecast (lag.SWITCH_FEATURES)
+        # the lag as dgpt/record.py wires it into the forecast, without the premium beside it there
         Candidate("lag_recent", "+ rating lag, last 180 days (the forecast switch's shape)",
                   ("rating",) + lag.SWITCH_FEATURES),
         Candidate("lag_recent_spread", "Rating lag + spread by rating",

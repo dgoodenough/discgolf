@@ -89,3 +89,21 @@ def test_skills_come_only_from_events_that_ended_before(monkeypatch):
     # and so by contrast relatively worse on par 4s, where they only matched it
     assert late.skill["overall"][0] < 0 < late.skill["overall"][1]
     assert late.skill["par4"][0] > 0
+
+
+def test_running_means_match_going_back_over_every_hole(tmp_path, monkeypatch):
+    _attributes(tmp_path, monkeypatch, [(7, "", h, "wooded", v) for h, v in ((1, 0.2), (2, 0.9), (3, 0.4))])
+    rng = np.random.default_rng(3)
+    evs = [_event(i, dt.date(2026, 3, 1) + dt.timedelta(days=7 * i), rng.normal(1000, 15, 12), course=7 if i % 2 else 8)
+           for i in range(5)]
+    for e in evs:
+        e.h_len = np.where(rng.random(len(e.h_no)) < 0.2, np.nan, rng.normal(400, 90, len(e.h_no)))
+        e.h_par = rng.integers(3, 6, len(e.h_no))
+    names = ("overall", "par4", "length", "wooded")
+    running = holes._Means(names)
+    for k, e in enumerate(evs):
+        running.add(e)
+        scale = holes.scales(evs[:k + 1], names)
+        want = [np.concatenate([holes.standardised(x, n, scale) for x in evs[:k + 1]]).mean() for n in names]
+        assert np.allclose([running.on(scale)[n] for n in names], want, atol=1e-12)
+    holes._table.cache_clear()

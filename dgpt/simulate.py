@@ -365,7 +365,8 @@ def _attendance_probs(sched: list[dict], roster: _Roster, remaining: list[dict],
             if r["pdga_number"] in player_events:
                 player_events[r["pdga_number"]] |= {tid for tid, *_ in r["events"]}
         sched = list(prior_sched or ()) + list(sched)
-    reading = availability.read(sched, player_events, division, player_names)
+    ratings = dict(zip(roster.pdga_numbers, roster.player_ratings.tolist()))
+    reading = availability.read(sched, player_events, division, player_names, ratings=ratings)
     overrides = fields.load_overrides()
     out, listed = [], {}
     for ei, row in enumerate(remaining):

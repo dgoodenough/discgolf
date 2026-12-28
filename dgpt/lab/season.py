@@ -18,17 +18,22 @@ Four tables, on the archive:
                     does not. ScoreModel.season_share
     2. results      each season replayed from the ratings players started it
                     with and the fields that really played, with the share
-                    fitted on the *other* season
-    3. attendance   starts in the rest of 2026, forecast from everything before:
-                    at the start of the season and at points through it
+                    fitted on the *other* seasons
+    3. gone         who was on tour one season and not the next, fitted on every
+                    offseason and on all but one (availability.Model.away)
+    4. attendance   starts in the rest of a season, forecast from the one before
+                    and what has been played: at its start and at points through it
                     (dgpt/availability.py)
-    4. both         2026's regular season forecast from the end of 2025:
+    5. both         each regular season forecast from the end of the one before:
                     who plays, how they play, where they finish
+
+Tables 4 and 5 use the chances of table 3 fitted without the season they grade.
+The tour-card list is 2026's, so the seasons before it are forecast without one.
 
     python -m dgpt.lab.season [--report notes/LAB_SEASON.md]
 
-Read it for what it is: two seasons, and the absence lengths were chosen
-looking at tables 3 and 4's season. The players-per-season figures are not
+Read it for what it is: the absence lengths were chosen looking at 2026 and
+rechecked, not refitted, on the other seasons. The players-per-season figures are not
 independent of each other either: one player's rank is another's.
 """
 from __future__ import annotations
@@ -54,12 +59,16 @@ SIMS = 3000
 REGULAR = 0.4               # attendance rate that makes a player a regular (table 3)
 CONTENDERS = {"MPO": 60, "FPO": 35}     # graded on rank: forecast median inside this
 CUT = {"MPO": 20, "FPO": 10}
-ABSENCES = (("coin flip per event (the model off)", None),
-            ("once in 1,000 days, lasting 150 (shipped)", availability.Model(1000.0, 150.0)),
-            ("once in 1,500 days, lasting 150", availability.Model(1500.0, 150.0)),
-            ("once in 700 days, lasting 150", availability.Model(700.0, 150.0)),
-            ("once in 1,000 days, lasting 100", availability.Model(1000.0, 100.0)),
-            ("once in 1,000 days, lasting 250", availability.Model(1000.0, 250.0)))
+CARDS_FROM = 2026           # the first season the tour-card list says anything about
+ON_TOUR = 3                 # starts in a season that make a player worth asking about the next (table 3)
+# label, (onset, length) or None, with ratings, with players gone for good
+ABSENCES = (("coin flip per event (all of it off)", None, False, False),
+            ("absences only", (1000.0, 150.0), False, False),
+            ("absences, rates by rating", (1000.0, 150.0), True, False),
+            ("the same, and some gone (shipped)", (1000.0, 150.0), True, True),
+            ("shipped, but once in 700 days, lasting 75", (700.0, 75.0), True, True),
+            ("shipped, but once in 1,000 days, lasting 100", (1000.0, 100.0), True, True),
+            ("shipped, but once in 500 days, lasting 50", (500.0, 50.0), True, True))
 
 
 # ------------------------------------------------------------ 1. the share
@@ -206,7 +215,7 @@ def replay(events, model, division: str, year: int) -> dict:
     return grade_ranks(division, ranks, actual_ranks(division, evs, ids))
 
 
-# -------------------------------------------------------- 3. the attendance
+# -------------------------------------------------------- 4. the attendance
 
 @dataclasses.dataclass
 class Calendar:
@@ -223,7 +232,7 @@ def calendar(division: str, years) -> Calendar:
         for r in archive._read(folder / "events.csv"):
             if r["division"] != division or r["cls"] in (*NO_POINTS, "doubles"):
                 continue
-            swing = "eu" if r["time_zone"].startswith("Europe") else "us"
+            swing = "eu" if archive.continent(r) == "Europe" else "us"
             rows.append({"tournament_id": int(r["tournament_id"]), "cls": r["cls"], "group": swing,
                          "start_date": r["start_date"], "completed": True, "season": year,
                          "mpo": True, "fpo": True})
@@ -235,19 +244,77 @@ def calendar(division: str, years) -> Calendar:
     return Calendar(rows, came, names)
 
 
-def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, seed: int = 1):
+def _cards(coming) -> set[str] | None:
+    """The tour-card names to use forecasting `coming`: None, the live list, or nobody."""
+    return None if coming[0]["season"] >= CARDS_FROM else set()
+
+
+def held_before(events, division: str, day: str) -> dict[int, float]:
+    """{player: the last rating they held at an event before `day`}"""
+    return {int(p): float(r) for e in events if e.division == division and e.start.isoformat() < day
+            for p, r in zip(e.pdga, e.rating)}
+
+
+# -- 3. who does not come back
+
+def turnover(events, cal: Calendar, division: str, year: int, model) -> tuple[np.ndarray, ...]:
+    """For last season's players: (rating, how often they turned up, log odds-free
+    likelihood of this season's attendance if they were on tour, came at all)."""
+    base = dataclasses.replace(model, away=None)
+    cut = sum(r["season"] < year for r in cal.rows)
+    past, coming = cal.rows[:cut], [r for r in cal.rows[cut:] if r["cls"] not in availability.INVITED]
+    seen = {r["tournament_id"] for r in past}
+    came = {p: s & seen for p, s in cal.came.items() if s & seen}
+    held = held_before(events, division, coming[0]["start_date"])
+    reading = availability.read(past, came, division, cal.names, base, held, _cards(coming))
+    ids = [p for p in came if p in held and len(came[p]) >= ON_TOUR]
+    kinds = {fields._event_group(r) for r in past}
+    out, at, like = np.array([reading.out_now[p] for p in ids]), reading.since.toordinal(), np.zeros(len(ids))
+    for r in coming:
+        rate = np.clip([reading.rates[p][fields._event_group(r)] for p in ids], 0.001, 0.98)
+        got = np.array([r["tournament_id"] in cal.came[p] for p in ids])
+        go, stay = base.step(availability._day(r) - at)
+        at = availability._day(r)
+        out = (1 - out) * go + out * stay
+        a, b = (1 - out) * np.where(got, rate, 1 - rate), out * ~got
+        like += np.log(a + b)
+        out = b / (a + b)
+    ahead = {r["tournament_id"] for r in coming}
+    return (np.array([held[p] for p in ids]), np.array([availability._usual(reading.rates[p], kinds) for p in ids]),
+            like, np.array([bool(cal.came[p] & ahead) for p in ids]))
+
+
+def fit_gone(seasons, division: str, steps: int = 200) -> tuple[float, float, float]:
+    """availability.Model.away for one division, by expectation-maximisation: a
+    player with no start was gone, or was on tour and missed everything."""
+    rating, usual, like, any_ = (np.concatenate(x) for x in zip(*seasons))
+    X = np.column_stack([np.ones(len(rating)), (rating - availability.AWAY_RATING[division]) / 10,
+                         usual - availability.AWAY_RATE])
+    pull = np.diag([0.0, 0.5, 0.5])
+    on_tour, w = np.exp(np.maximum(like, -600)), np.array([-3.0, 0.0, 0.0])
+    for _ in range(steps):
+        q = 1 / (1 + np.exp(-X @ w))
+        gone = q * ~any_ / (q * ~any_ + (1 - q) * on_tour + 1e-300)
+        for _ in range(4):
+            q = 1 / (1 + np.exp(-X @ w))
+            w = w + np.linalg.solve((X.T * (q * (1 - q))) @ X + pull, X.T @ (gone - q) - pull @ w)
+    return tuple(round(float(x), 2) for x in w)
+
+
+def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, seed: int = 1, ratings=None):
     """(ids, coming rows, (sims, players, events) plays, everyday rate) for the
     events after the first `cut`, from the ones before."""
     past, coming = cal.rows[:cut], [r for r in cal.rows[cut:] if r["cls"] not in availability.INVITED]
     seen = {r["tournament_id"] for r in past}
     came = {p: s & seen for p, s in cal.came.items() if s & seen}
     ids = list(came)
-    plain = fields.participation_rates(past, came, division, cal.names)
+    cards = _cards(coming)
+    plain = fields.participation_rates(past, came, division, cal.names, cards=cards)
     rng = np.random.default_rng(seed)
     if model is None:
         rates, fit = plain, True
     else:
-        reading = availability.read(past, came, division, cal.names, model)
+        reading = availability.read(past, came, division, cal.names, model, ratings, cards)
         rates = reading.rates
         start = dt.date.fromisoformat(coming[0]["start_date"]) - dt.timedelta(days=5)
         path = availability.paths(reading, ids, [(k, r["start_date"]) for k, r in enumerate(coming)],
@@ -260,8 +327,8 @@ def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, s
     return ids, coming, plays, usual
 
 
-def grade_attendance(cal: Calendar, cut: int, model, division: str) -> dict:
-    ids, coming, plays, usual = attendance(cal, cut, model, division)
+def grade_attendance(cal: Calendar, cut: int, model, division: str, ratings=None) -> dict:
+    ids, coming, plays, usual = attendance(cal, cut, model, division, ratings=ratings)
     reg = usual >= REGULAR
     truth = np.array([[r["tournament_id"] in cal.came[p] for r in coming] for p in ids])[reg]
     plays = plays[:, reg]
@@ -279,18 +346,18 @@ def grade_attendance(cal: Calendar, cut: int, model, division: str) -> dict:
 
 def cuts(cal: Calendar, year: int) -> dict[str, list[int]]:
     before = sum(r["season"] < year for r in cal.rows)
-    return {"before the season": [before], "during it": list(range(before + 4, len(cal.rows) - 7, 4))}
+    return {"before the season": [before], "during it": list(range(before + 4, len(cal.rows) - 5, 5))}
 
 
-# ------------------------------------------------------- 4. the whole thing
+# ------------------------------------------------------- 5. the whole thing
 
-def whole(events, cal: Calendar, model, absent, division: str, year: int) -> dict:
+def whole(events, cal: Calendar, model, absent, division: str, year: int, near: bool = True) -> dict:
     """`year`'s regular season from the end of the one before: the players who
     were on tour then, at the last rating they held, ranked among themselves."""
     before = [e for e in events if e.division == division and e.start.year < year]
     held = {int(p): float(r) for e in before for p, r in zip(e.pdga, e.rating)}
     cut = sum(r["season"] < year for r in cal.rows)
-    ids, coming, plays, _ = attendance(cal, cut, absent, division, sims=SIMS)
+    ids, coming, plays, _ = attendance(cal, cut, absent, division, sims=SIMS, ratings=held if near else None)
     by_tid = {e.tid: e for e in events if e.division == division and e.start.year == year}
     keep_e = [k for k, r in enumerate(coming) if r["tournament_id"] in by_tid]
     keep_p = [i for i, p in enumerate(ids) if p in held]
@@ -314,7 +381,7 @@ def report(events=None, years=None) -> str:
          "Generated by `python -m dgpt.lab.season`; its docstring says how each table is made. "
          f"Seasons: {', '.join(map(str, years))}.", "",
          "## 1. How much of a player's spread is the same all season", "",
-         "| | " + " | ".join(map(str, years)) + " | both | shipped |", "|---|" + "---|" * (len(years) + 2)]
+         "| | " + " | ".join(map(str, years)) + " | all | shipped |", "|---|" + "---|" * (len(years) + 2)]
     fitted = {}
     for div in DIVISIONS:
         E = [e for e in events if e.division == div]
@@ -326,7 +393,7 @@ def report(events=None, years=None) -> str:
         L.append(f"| {div} | " + " | ".join(cells) + f" | {shipped.get(div, 0):g} |")
     L += ["", "Share of the one-round spread, with a 90% interval from resampling players.", "",
           "## 2. Results: each season replayed with its real fields", "",
-          "The share is fitted on the other season. 80% ranges should cover 80%.", "",
+          "The share is fitted on the other seasons. 80% ranges should cover 80%.", "",
           "| | season | every event afresh: 80% range covers | cut log loss | with the share | cut log loss |",
           "|---|---|---|---|---|---|"]
     for div in DIVISIONS:
@@ -341,27 +408,63 @@ def report(events=None, years=None) -> str:
           f"highest; the cut is the top {CUT['MPO']} / {CUT['FPO']}. Lower log loss is better."]
     if len(years) < 2:
         return "\n".join(L)
-    last = years[-1]
-    cals = {div: calendar(div, years) for div in DIVISIONS}
-    L += ["", f"## 3. Attendance: starts in the rest of {last}, for regulars", "",
-          "| | forecast made | absences | per event | starts | forecast / real starts | 80% range covers | "
-          "missed most of it: forecast | real |", "|---|---|---|---|---|---|---|---|---|"]
+    graded = years[1:]
+    cals = {(div, y): calendar(div, [y - 1, y]) for div in DIVISIONS for y in graded}
+    L += ["", "## 3. Gone: on tour one season, not the next", "",
+          f"Players with {ON_TOUR} starts or more. Log odds: the level at rating "
+          f"{availability.AWAY_RATING['MPO']:.0f} / {availability.AWAY_RATING['FPO']:.0f} and "
+          f"{availability.AWAY_RATE:.0%} attendance, then per 10 rating points and per unit of attendance.", "",
+          "| | fitted on | level | rating | attendance | players | no start the next season |",
+          "|---|---|---|---|---|---|---|"]
+    models = {}
     for div in DIVISIONS:
-        for when, at in cuts(cals[div], last).items():
-            for label, m in ABSENCES:
-                g = [grade_attendance(cals[div], c, m, div) for c in at]
-                v = {k: np.mean([x[k] for x in g]) for k in g[0]}
+        for lengths in {a[1] for a in ABSENCES if a[3]}:
+            base = availability.Model(*lengths)
+            D = {y: turnover(events, cals[div, y], div, y, base) for y in graded}
+            for y in [None, *graded]:
+                use = [D[z] for z in graded if z != y]
+                if not use:
+                    models[lengths, div, y] = base
+                    continue
+                w = fit_gone(use, div)
+                models[lengths, div, y] = dataclasses.replace(base, away={div: w})
+                if lengths == (availability.LIVE.onset_days, availability.LIVE.out_days):
+                    any_ = np.concatenate([d[3] for d in use])
+                    L.append(f"| {div} | {'every offseason' if y is None else f'all but {y - 1}-{y % 100}'} | "
+                             + " | ".join(f"{x:+.2f}" for x in w) + f" | {len(any_)} | {(~any_).mean():.0%} |")
+    L += ["", f"## 4. Attendance: starts in the rest of a season, for regulars ({graded[0]}-{graded[-1]})", "",
+          "| | forecast made | how | per event | starts | forecast / real starts | by season | 80% range covers | "
+          "missed most of it: forecast | real |", "|---|---|---|---|---|---|---|---|---|---|"]
+    for div in DIVISIONS:
+        for when in ("before the season", "during it"):
+            for label, lengths, near, gone in ABSENCES:
+                seasons = []
+                for y in graded:
+                    m = None if lengths is None else models[lengths, div, y] if gone else availability.Model(*lengths)
+                    cal = cals[div, y]
+                    g = [grade_attendance(cal, c, m, div, held_before(events, div, cal.rows[c]["start_date"]) if near else None)
+                         for c in cuts(cal, y)[when]]
+                    seasons.append({k: np.mean([x[k] for x in g]) for k in g[0]})
+                v = {k: np.mean([x[k] for x in seasons]) for k in seasons[0]}
                 L.append(f"| {div} | {when} | {label} | {v['event']:.3f} | {v['starts']:.2f} | {v['ratio']:.2f} | "
-                         f"{v['cover80']:.0%} | {v['gone']:.0%} | {v['gone_true']:.0%} |")
+                         + " / ".join(f"{x['ratio']:.2f}" for x in seasons)
+                         + f" | {v['cover80']:.0%} | {v['gone']:.0%} | {v['gone_true']:.0%} |")
     L += ["", "Per event and starts are log losses: lower is better. \"Missed most\" is under 40% of the events left.", "",
-          f"## 4. Both: {last}'s regular season from the end of {years[-2]}", "",
-          "| | forecast | 80% range covers | cut log loss | chance given to the player who finished first |",
-          "|---|---|---|---|---|"]
+          "## 5. Both: each regular season from the end of the one before", "",
+          "| | forecast | 80% range covers | by season | cut log loss, all seasons | chance given to the player who finished first |",
+          "|---|---|---|---|---|---|"]
+    lengths = (availability.LIVE.onset_days, availability.LIVE.out_days)
     for div in DIVISIONS:
-        for label, model, absent in (("neither", off, None), ("season-long share", live, None),
-                                     ("absences", off, availability.LIVE), ("both (shipped)", live, availability.LIVE)):
-            g = whole(events, cals[div], model, absent, div, last)
-            L.append(f"| {div} | {label} | {g['cover80']:.0%} | {g['cut_loss']:.1f} | {g['champion']:.0%} |")
+        for label, model, how in (("every event afresh, coin flips for attendance", off, ABSENCES[0]),
+                                  ("+ season-long share", live, ABSENCES[0]), ("+ absences", live, ABSENCES[1]),
+                                  ("+ rates by rating", live, ABSENCES[2]), ("+ some gone (shipped)", live, ABSENCES[3])):
+            g = []
+            for y in graded:
+                m = None if how[1] is None else models[lengths, div, y] if how[3] else availability.Model(*lengths)
+                g.append(whole(events, cals[div, y], model, m, div, y, near=how[2]))
+            L.append(f"| {div} | {label} | {np.mean([x['cover80'] for x in g]):.0%} | "
+                     + " / ".join(f"{x['cover80']:.0%}" for x in g) + f" | {sum(x['cut_loss'] for x in g):.1f} | "
+                     + " / ".join(f"{x['champion']:.0%}" for x in g) + " |")
     return "\n".join(L)
 
 

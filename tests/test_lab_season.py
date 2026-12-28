@@ -85,3 +85,21 @@ def test_a_replayed_season_covers_what_it_should():
 def test_shipped_model_carries_a_share(shipped_model):
     assert set(scoremodel.LIVE.season_share) == {"MPO", "FPO"}
     assert "season-long share" in scoremodel.LIVE.signature()
+
+
+def test_who_does_not_come_back_is_recovered():
+    from dgpt import availability
+    rng = np.random.default_rng(4)
+    n, truth = 6000, (-2.5, -0.4, -3.0)
+    rating, usual = rng.normal(1020, 15, n), rng.uniform(0.1, 1.0, n)
+    q = availability.Model(1000.0, 150.0, away={"MPO": truth}).leaves("MPO", rating, usual)
+    gone, missed_all = rng.random(n) < q, (1 - usual) ** 8
+    came = ~gone & (rng.random(n) > missed_all)
+    like = np.log(np.where(came, 1 - missed_all, np.maximum(missed_all, 1e-12)))
+    got = season.fit_gone([(rating, usual, like, came)], "MPO")
+    assert got == pytest.approx(truth, abs=0.4)
+
+
+def test_the_card_list_only_speaks_for_the_seasons_it_names():
+    assert season._cards([{"season": 2025}]) == set()
+    assert season._cards([{"season": season.CARDS_FROM}]) is None

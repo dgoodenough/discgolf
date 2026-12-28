@@ -48,21 +48,21 @@ EVENT = ("par4", "length", "course")
 NAMES = PLAYER + EVENT
 CENTRE = {"MPO": 1000.0, "FPO": 930.0}     # a middling tour rating, where `course` moves nobody
 
-# Fitted by `python -m dgpt.lab.signals` on 2025-2026: strokes a round per unit of
+# Fitted by `python -m dgpt.lab.signals` on 2022-2026: strokes a round per unit of
 # each (negative: more of it is better), the tour average it is measured
 # from, and the 1st and 99th percentiles it is held within, so nobody is
 # extrapolated past the players it was learned from.
 WEIGHT = {
-    "MPO": {"trend": 0.486, "number": -0.104, "age": 0.224, "style": 0.029,
-            "par4": 0.284, "length": 0.687, "course": -0.217},
-    "FPO": {"trend": 0.072, "number": -0.221, "age": 0.017, "style": 0.05,
-            "par4": 0.365, "length": 0.443, "course": -0.661},
+    "MPO": {"trend": 0.419, "number": -0.101, "age": 0.37, "style": -0.021,
+            "par4": 0.338, "length": 0.769, "course": -0.533},
+    "FPO": {"trend": 0.049, "number": -0.335, "age": 0.058, "style": 0.057,
+            "par4": 0.091, "length": 0.714, "course": -1.02},
 }
 RANGE = {
-    "MPO": {"trend": (0.055, -0.8, 1.3), "number": (-0.232, -1.769, 2.572), "age": (-0.29, -1.18, 1.16), "style": (-0.068, -3.172, 2.382),
-            "par4": (0.002, -0.268, 0.265), "length": (-0.009, -0.967, 0.947), "course": (0.112, -0.555, 1.183)},
-    "FPO": {"trend": (0.226, -1.4, 3.994), "number": (0.326, -1.443, 3.557), "age": (-0.136, -1.38, 1.57), "style": (-0.122, -4.668, 3.262),
-            "par4": (0.004, -0.209, 0.224), "length": (-0.008, -0.697, 0.668), "course": (-0.093, -1.058, 0.756)},
+    "MPO": {"trend": (0.125, -1.2, 2.0), "number": (-0.448, -1.833, 2.036), "age": (-0.307, -1.19, 1.08), "style": (-0.024, -2.678, 1.976),
+            "par4": (-0.001, -0.294, 0.239), "length": (-0.005, -0.782, 0.837), "course": (0.057, -0.511, 0.832)},
+    "FPO": {"trend": (0.401, -1.4, 4.3), "number": (-0.013, -1.693, 2.752), "age": (-0.137, -1.35, 1.53), "style": (-0.044, -4.1, 2.935),
+            "par4": (0.001, -0.223, 0.234), "length": (-0.007, -0.645, 0.611), "course": (-0.073, -0.991, 1.012)},
 }
 
 
@@ -125,7 +125,7 @@ def _today(when: dt.date) -> dict[str, _Today]:
     """What the archive says on `when`, read once a run."""
     from . import season
     from .lab import data, holes, lag
-    events = data.load(data.live_seasons(), features=False)
+    events = data.load(features=False)
     known = {int(k): int(v) for k, v in (season.current().raw.get("venues") or {}).items() if k.isdigit()}
     book = lag.ledger(events)
     probes, visits = {}, {}
@@ -209,7 +209,7 @@ def main(argv=None) -> None:
     now = current.current(div)
     know = _today(dt.date.today())[div]
     from .lab import data
-    names = {int(p): n for e in data.load(data.live_seasons(), features=False) if e.division == div for p, n in zip(e.pdga, e.names)}
+    names = {int(p): n for e in data.load(features=False) if e.division == div for p, n in zip(e.pdga, e.names)}
     pdga = [p for p in know.entries if now.get(p)]
     rtg = np.array([float(now[p]) for p in pdga])
     values = today(div, pdga, rtg)

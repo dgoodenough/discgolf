@@ -240,16 +240,17 @@ try { var t = localStorage.getItem("theme");
 
   <div class="band">6 · How the forecast works</div>
   <p>The forecast simulates the rest of the season 100,000 times. Scores are
-  drawn from PDGA ratings, with two adjustments tested on every 2025 and 2026
-  tour event: higher-rated players are drawn steadier, and a player who has
+  drawn from PDGA ratings, with adjustments tested on every tour event since
+  2022. The main two: higher-rated players are drawn steadier, and a player who has
   beaten or trailed their rating at tour events in the last six months is drawn
   a little above or below it, because a rating takes months to catch up. The
   ratings shown are always the official ones. Two things last beyond one event.
   A rating can be wrong all year, so each simulated season makes every player a
   little better or worse than theirs throughout. And players get hurt: about one
   in eight is out in any given week, usually for months, and a long absence
-  doesn't count as choosing to play less. The site never knows who is
-  injured; it only sees the events they missed. Fields come from registration lists, or from past
+  doesn't count as choosing to play less. Some don't come back the next season,
+  mostly players who weren't there much. The site never knows who is
+  injured or done; it only sees the events they missed. Fields come from registration lists, or from past
   attendance where registration isn't open, or from the qualification rules
   where a field is invited. Live events are projected from the holes left. Every
   rule above applies in every simulated season, and each percentage is how
@@ -352,6 +353,7 @@ try { var t = localStorage.getItem("theme");
   <div class="band">Changelog</div>
   <table class="table-ledger">
     <tbody>
+      <tr><td class="changelog-date">Dec 28</td><td><b>The 2027 model is refitted on five seasons instead of two.</b> Three older seasons, 2022 to 2024, are now in the archive. Tested on seasons it wasn't fitted on, the refit predicts scores slightly better for both divisions. Two things changed in who plays. Some players now don't come back at all: about one in eight of those with three or more starts one season had none the next, mostly players who weren't there much. And a player with little history is expected to turn up as often as others rated like them, not as often as the whole tour. That makes starts easier to predict, but not who finishes where. Most Cup chances move by 5 points or less. The top of FPO comes down a little (Eveliina Salonen 95% to 91%), because anyone might not be back.</td></tr>
       <tr><td class="changelog-date">Dec 28</td><td><b>The forecast allows for injuries, and for ratings that are wrong all year.</b> Until now a missed event was a coin flip, so no simulated player ever missed four months, and a rating that was off was only off for a week at a time. Both made the season look more settled than it is. Forecasting 2026 from the end of 2025, a player's range of finishes that should have held 80% of the time held 53% for MPO and 42% for FPO; now it is 75% and 69%. The visible effect: nobody is above 99% for the Cup before the season starts, and favorites come down (Gannon Buhr's chance of the No. 1 seed goes from over 99% to 82%). Players who lost months of 2026 go up, because that time no longer reads as playing part-time: Cadence Burge's Cup chance goes from 29% to 62%, Paul McBeth's from 58% to 75%. Odds of winning a single event barely move.</td></tr>
       <tr><td class="changelog-date">Dec 28</td><td><b>The 2027 score model counts seven more small things.</b> The rating a player is simulated at now also moves a little for: which way their rating has gone over six months, how new their PDGA number is, their age, whether their long game or their putting carries them, their record on par 4s, their record on long holes, and how hard the course is. The last three need a known course, so events somewhere new go without. Each is held close to zero until the results support it. Tested on the 2025 and 2026 tour events, together they predict scores better for MPO at every range from the next event to a year out, and for FPO from about three months out. They have not been shown to pick winners better. The visible effect today is mostly around the cut lines, where a few rating points move a player's chance of a bid a long way.</td></tr>
       <tr><td class="changelog-date">Dec 28</td><td><b>New column under Advanced: Age.</b> A plain number is a published age, from Ultiworld's list of the 2026 Pro Worlds field. A range in italics is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions a player has entered, and when they started, bound how old they can be. Checked against the published ages, the ranges hold the true age more than 9 times in 10. They are a few years wide for players with a junior or masters season, and 15 to 20 years wide for players without. Tap one to see what it rests on. Ages are not estimated for players who are probably under 18. The forecast itself does not use age: tested, it did not help.</td></tr>

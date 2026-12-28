@@ -20,23 +20,23 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   doubles team curve, Jomez bonuses. Totals match StatMando, the official
   administrator, exactly. A CI check re-verifies that after every weekly
   refresh and fails loudly if we ever drift.
-- **A calibrated simulation.** Scores are drawn from PDGA ratings. I refit
-  the model against all 6,667 completed 2026 player-rounds: about 6 rating
-  points equal one stroke per round in MPO (7.3 in FPO), with a 4.5-stroke
-  event-level round spread (refitted on the ratings players held at each
-  2025 and 2026 tour event), narrower for higher-rated players and wider for
-  lower-rated ones. Each player is drawn at a *model rating*: their rating,
+- **A calibrated simulation.** Scores are drawn from PDGA ratings. The
+  model is fitted on every tour event from 2022 to 2026, against the ratings
+  players held at the time: about 6.2 rating points equal one stroke per round
+  in MPO (7.3 in FPO), with a 4.5-stroke event-level round spread, narrower for
+  higher-rated players and wider for lower-rated ones. Each player is drawn at a *model rating*: their rating,
   moved by part of how far they have beaten or trailed it at tour events in
-  the last six months, since PDGA ratings lag, and a little for seven smaller
+  the last six months, since PDGA ratings lag, or against a rating that has
+  since caught up, and a little for seven smaller
   things a rating leaves out: its six-month trend, how new the player's PDGA
   number is, age, long game against putting, and, where the course is known,
   their record on par 4s and long holes and how hard it is
   (`notes/LAB_SIGNALS.md`). All were graded walking
-  forward over every 2025 and 2026 tour event, on the ratings players held at
-  the time (`notes/MODEL_IDEAS.md` §3); the ratings shown stay official.
+  forward over those five seasons, or on seasons they were not fitted on
+  (`notes/MODEL_IDEAS.md` §3, §8); the ratings shown stay official.
   Part of each player's spread lasts the whole season rather than one event,
   because a wrong rating is wrong every week, and players can be out for months
-  at a time (`dgpt/availability.py`); `notes/LAB_SEASON.md` grades both on
+  at a time, or not come back the next season (`dgpt/availability.py`); `notes/LAB_SEASON.md` grades both on
   whole seasons. Fields use real registration lists where they
   exist and cohort-based participation rates (tour card, European) where
   they don't. The playoffs read their published signup lists and take them
@@ -112,8 +112,8 @@ is shown on the page above the numbers. In short:
   triples to seven all-counting stops.
 - **Players carry today's ratings and this year's attendance rate.** Each is
   projected to play the same *share* of US stops, European stops and JomezPro
-  stops as in 2026 — on a longer calendar, so more starts. Nobody improves,
-  retires or turns pro, and a 2027 rookie does not exist.
+  stops as in 2026 — on a longer calendar, so more starts. Some won't be back
+  at all. Nobody improves or turns pro, and a 2027 rookie does not exist.
 - **The EuroTour's points structure is the published one.** Three categories
   paying 250 / 200 / 150 for a win, counted best 1-of-2, 2-of-3 and 3-of-3 —
   six results, and 1,100 for a perfect season, which `season2027.max_points()`

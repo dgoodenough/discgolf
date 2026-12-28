@@ -120,10 +120,12 @@ def _roster(spec: season2027.TourSpec, table: list[dict],
             countries: dict[int, str]) -> list[dict]:
     """Who is in the table: last season's standings, with a rating.
 
-    Nobody is added and nobody ages. A 2027 rookie, a player who quits, a
-    2026 also-ran who spends the winter getting good — none of them exist
-    here, which is the honest limit of forecasting a season from the one
-    before it and is said as much on the page.
+    Nobody is added and nobody ages. A 2027 rookie, a 2026 also-ran who spends
+    the winter getting good — neither exists here, which is the honest limit of
+    forecasting a season from the one before it and is said as much on the page.
+    Some of these players won't be back: availability.py draws that. First-timers
+    are about a sixth of a real field, but filling fields with them moved nobody's
+    odds, so they are left out (notes/MODEL_IDEAS.md §8).
     """
     rows = [r for r in table if r.get("rating")]
     if spec.european_only:
@@ -441,6 +443,7 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         {r["pdga_number"]: {tid for tid, *_ in r["events"]} for r in table if r.get("rating")},
         division,
         {r["pdga_number"]: r["name"] for r in table},
+        ratings={r["pdga_number"]: float(r["rating"]) for r in table if r.get("rating")},
     )
     rates = reading.rates
 

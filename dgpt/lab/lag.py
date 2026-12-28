@@ -57,9 +57,8 @@ def window_name(lo: int, hi: int | None) -> str:
 
 NAMES = ("premium",) + tuple(window_name(a, b) for a, b in WINDOWS) + tuple(f"trend_{d}" for d in TRENDS)
 # What dgpt/record.py computes for the forecast: the premium, and the lag from
-# events under 180 days old. The switch weights only the lag (SWITCH_FEATURES):
-# the premium earned nothing in the lab, and older windows and the trends
-# added nothing either (notes/LAB.md), so those stay lab-only.
+# events under 180 days old. Older windows and the trends added nothing
+# (notes/LAB.md), so those stay lab-only. SWITCH_FEATURES is the lag alone.
 RECORD_FEATURES = ("premium", "lag_0_60", "lag_60_180")
 SWITCH_FEATURES = ("lag_0_60", "lag_60_180")
 

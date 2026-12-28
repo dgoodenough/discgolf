@@ -116,18 +116,6 @@ def seasons() -> list[int]:
                   if p.name.isdigit() and (p / "events.csv").exists())
 
 
-# The live model (dgpt/record.py, dgpt/signals.py) reads this season on. Its
-# weights were fitted on features built from 2025 and 2026; the older seasons
-# move some players by 3 to 5 rating points through them and double the time a
-# refresh spends here. Bring it back when the weights are refitted on them.
-LIVE_SINCE = 2025
-
-
-def live_seasons() -> list[int]:
-    """The archived seasons the live model reads. The lab reads them all."""
-    return [y for y in seasons() if y >= LIVE_SINCE]
-
-
 def load(years: int | list[int] | None = None, features: bool = True,
          ratings: str | None = None) -> list[Event]:
     """Every singles event-division of the given seasons (default: every

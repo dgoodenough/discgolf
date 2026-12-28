@@ -70,11 +70,12 @@ def test_todays_values_match_what_the_lab_would_say(season_2027, monkeypatch):
     from dgpt.lab import data
     # the suite sandboxes the archive; this test reads the tracked one on purpose
     monkeypatch.setattr(archive, "ROOT", config.DATA_DIR / "archive")
-    events = data.load(data.live_seasons())
+    years = [2025, 2026]                 # two seasons say it as well as five, sooner
+    events = data.load(years)
     e = next(x for x in events if x.tid == 96419 and x.division == "MPO")
     signals._today.cache_clear()
     # only what the archive held then: the lab's own view of the day
-    before = [x for x in data.load(data.live_seasons(), features=False) if x.end < e.start]
+    before = [x for x in data.load(years, features=False) if x.end < e.start]
     monkeypatch.setattr(data, "load", lambda *a, **k: before)
     got = signals.today("MPO", e.pdga, e.rating, e.start)
     skill = signals._today(e.start)["MPO"].skill
@@ -84,20 +85,6 @@ def test_todays_values_match_what_the_lab_would_say(season_2027, monkeypatch):
         np.testing.assert_allclose(got[n], e.signals[n], atol=0.02 if n == "style" else 1e-9, err_msg=n)
     for n in ("par4", "length"):
         np.testing.assert_allclose([skill[n].get(int(p), 0.0) for p in e.pdga] * e.exposure[n], e.signals[n], atol=1e-9)
-
-
-def test_the_live_model_reads_only_the_seasons_it_was_fitted_on(monkeypatch):
-    from dgpt import archive, record
-    from dgpt.lab import data
-    monkeypatch.setattr(archive, "ROOT", config.DATA_DIR / "archive")
-    assert min(data.seasons()) == 2022 and data.live_seasons()[0] == data.LIVE_SINCE == 2025
-    asked = []
-    monkeypatch.setattr(data, "load", lambda years=None, **k: asked.append(years) or [])
-    for cached, call in ((record._ledgers, record._ledgers), (signals._today, lambda: signals._today(dt.date(2027, 1, 1)))):
-        cached.cache_clear()
-        call()
-        cached.cache_clear()
-    assert asked == [data.live_seasons()] * 2
 
 
 def test_a_course_is_found_by_calendar_or_tournament_id(season_2027, monkeypatch):

@@ -321,20 +321,20 @@ SHAPE_2026 = {
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
 
-# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Five
-# changes from 2026's model, each graded on the ratings players held at the time:
+# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 and §8 have the grades).
+# Changes from 2026's model, each graded on the ratings players held at the time
+# and fitted on 2022-2026 but for the spread's shape:
 #   since 2026-12-27, the spread by rating
-#   since 2026-12-27, the rating's lag, at the lab's weights (record.WEIGHT)
+#   since 2026-12-27, the rating's lag, and for 2027 a tour premium (record.WEIGHT)
 #   since 2026-12-28, a spread of 4.5: 4.2 was fitted against ratings published
 #   after the rounds, which explain them a little too well
 #   for 2027, the small signals, at weights pulled toward zero (signals.WEIGHT,
 #   notes/LAB_SIGNALS.md)
-#   for 2027, a season-long share of the spread. Fitted, 2025 and 2026 agree on
-#   MPO 0.16 (0.15 / 0.17) and FPO 0.29 (0.31 / 0.26); FPO's is pulled up by a few
-#   players far from their ratings, and 0.22 is where replayed seasons land
-#   inside their 80% ranges 80% of the time (notes/LAB_SEASON.md)
-LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT,
-               signals=signals.WEIGHT, season_share={"MPO": 0.17, "FPO": 0.22})
+#   for 2027, a stroke worth 6.2 rating points in MPO (notes/LAB_CORE.md)
+#   for 2027, a season-long share of the spread: seasons fitted alone run from 0.15
+#   to 0.21 in MPO and 0.23 to 0.30 in FPO (notes/LAB_SEASON.md)
+LIVE = replace(MODEL_2026, points_per_stroke={"MPO": 6.2, "FPO": 7.3}, spread_level=4.5,
+               spread_shape=SHAPE_2026, lag=record.WEIGHT, signals=signals.WEIGHT, season_share={"MPO": 0.19, "FPO": 0.27})
 #
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.
