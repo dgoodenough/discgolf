@@ -147,16 +147,18 @@ def _playoff_role(tid: int, sched: list[dict] | None = None) -> tuple[str | None
     return season.roles(sched).role_of(tid), sched
 
 
-def _completed_tids() -> set[int]:
-    """Tournament ids the committed schedule marks banked ({} if unreadable).
+def _completed_tids(sched: list[dict] | None = None) -> set[int]:
+    """Tournament ids the schedule marks banked ({} if unreadable).
 
     Unreadable reads as "nothing completed", which holds a result-gated phase
     shut: the conservative direction, since an open phase is what lets a
     staged roster read as final.
     """
     try:
-        from . import schedule  # local: schedule imports the PDGA client
-        return {r["tournament_id"] for r in schedule.load() if r["completed"]}
+        if sched is None:
+            from . import schedule  # local: schedule imports the PDGA client
+            sched = schedule.load()
+        return {r["tournament_id"] for r in sched if r["completed"]}
     except Exception:  # noqa: BLE001
         return set()
 
@@ -195,7 +197,8 @@ def _previous_event_done(tid: int, sched: list[dict], division: str | None,
 
 
 def _waves_all_open(tid: int, now: dt.datetime | None = None,
-                    completed: set[int] | None = None, division: str | None = None) -> bool:
+                    completed: set[int] | None = None, division: str | None = None,
+                    sched: list[dict] | None = None) -> bool:
     """Has every registration window for this event opened yet?
 
     A staged PDGA Live roster is normally the final field — but the DGPT
@@ -225,7 +228,7 @@ def _waves_all_open(tid: int, now: dt.datetime | None = None,
     """
     from . import season
     try:
-        role, sched = _playoff_role(tid)
+        role, sched = _playoff_role(tid, sched)
     except Exception:  # noqa: BLE001 - unreadable schedule: hold every gate shut
         return False
     if role is None:
@@ -237,7 +240,7 @@ def _waves_all_open(tid: int, now: dt.datetime | None = None,
     role_tids = {p["role"]: r["tournament_id"] for p, r in zip(season.current().playoffs, roles.playoffs)}
     gated = spec.get("final_after") == "previous_event"
     if completed is None and (gated or any("after_role" in ph or "after_event" in ph for ph in phases)):
-        completed = _completed_tids()
+        completed = _completed_tids(sched)
     completed = completed or set()
     if gated and not _previous_event_done(tid, sched, division, completed):
         return False
@@ -255,7 +258,8 @@ class Signups(NamedTuple):
     final: bool
 
 
-def signed_up(tournament_id: int, division: str, players: list[int]) -> Signups | None:
+def signed_up(tournament_id: int, division: str, players: list[int],
+              sched: list[dict] | None = None) -> Signups | None:
     """Which of `players` have actually signed up for a qualification-gated event.
 
     The playoffs and the Worlds play-in do not take open registration: the
@@ -278,7 +282,7 @@ def signed_up(tournament_id: int, division: str, players: list[int]) -> Signups 
         return None
     entries, staged = listed if listed is not None else ({}, False)
     seen = set(entries)
-    final = staged and not ov and _waves_all_open(tournament_id, division=division)
+    final = staged and not ov and _waves_all_open(tournament_id, division=division, sched=sched)
     return Signups({p for p in players if ov.get(p, p in seen)}, final)
 
 

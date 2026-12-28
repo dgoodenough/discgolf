@@ -8,7 +8,8 @@ data/cache/
 # never committed to main (notes/HARDENING.md item 6). Cross-run STATE that the
 # pipeline reads back — data/live_signature.txt, data/current_ratings.json,
 # data/live_odds.csv, data/hole_swings.csv, data/ratings_archive.csv,
-# data/round_quality.csv, predictions/history_*.csv, predictions/outcomes.json
+# data/round_quality.csv, data/archive/, data/player_ages.csv,
+# predictions/history_*.csv, predictions/outcomes.json
 # — stays tracked.
 docs/data/
 results/

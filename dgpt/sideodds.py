@@ -54,11 +54,13 @@ CHUNK = 5_000
 
 # ------------------------------------------------------------------- rows
 
-def load() -> list[dict]:
-    """The odds-only events on disk (empty before the first build)."""
-    if not SIDE_CSV.exists():
+def load(path=None) -> list[dict]:
+    """The odds-only events on disk (empty before the first build): the live
+    season's, or the file at `path`."""
+    path = path or SIDE_CSV
+    if not path.exists():
         return []
-    with open(SIDE_CSV, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8") as f:
         out = []
         for r in csv.DictReader(f):
             r["tournament_id"] = int(r["tournament_id"])
@@ -192,9 +194,14 @@ def _heal(rows: list[dict]) -> list[dict]:
     return rows
 
 
+def load_healed() -> list[dict]:
+    """load(), plus any id-pinned entry live scoring can supply (see _heal)."""
+    return _heal(load())
+
+
 def live_events(rows: list[dict] | None = None) -> list[dict]:
     """Odds-only events in progress, by the points schedule's own window."""
-    rows = rows if rows is not None else _heal(load())
+    rows = rows if rows is not None else load_healed()
     return schedule.live_events(rows)
 
 
@@ -242,7 +249,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     # is what an unrated entrant at an elite event usually is.
     floor = min(known) if known else 1000.0
     unrated = [state[p].get("name") or str(p) for p in pdga if not rated[p]]
-    rtg = np.array([float(rated[p] or floor) for p in pdga])
+    rtg = simulate.draw_ratings(division, pdga, [float(rated[p] or floor) for p in pdga])
     cur = np.array([float(state[p]["cur"]) + head.get(p, 0.0) for p in pdga])
     rem = np.array([float(state[p]["rem"]) for p in pdga])
     tie = np.array([simulate.TIE_EPS * (state[p].get("place") or 0) for p in pdga])
@@ -392,7 +399,7 @@ def run(division: str, rows: list[dict], n_sims: int = DEFAULT_SIMS,
     return res
 
 
-def record(division: str, n_sims: int = DEFAULT_SIMS) -> str:
+def record(division: str, n_sims: int = DEFAULT_SIMS, ctx=None) -> str:
     """Simulate and record every live odds-only event in `division`.
 
     Never raises — the failure is printed as a workflow warning, so it shows on
@@ -401,7 +408,7 @@ def record(division: str, n_sims: int = DEFAULT_SIMS) -> str:
     from . import liveodds  # imports this module for write_json
 
     try:
-        live = [r for r in live_events() if r[division.lower()]]
+        live = [r for r in (ctx.side_live if ctx else live_events()) if r[division.lower()]]
         if not live:
             return f"{division}: no odds-only event live"
         res = run(division, live, n_sims=n_sims)

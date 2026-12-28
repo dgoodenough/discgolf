@@ -619,7 +619,215 @@ bundle's `meta.notes` then carries `season2027.DRIFT_NOTE` automatically, so
 the page says what the code did). Refit with `python -m dgpt.ratingdrift`
 once a few 2027 updates exist, and move `asof` with it.
 
+### Refit with age and other confounders, 2026-12-27
+
+The archive now holds the rating each player had at every tour event since
+February 2025 (`event_ratings.csv`), so drift can be measured over 3 to 12
+months instead of the 3.9-month window above, and graded the way that
+matters: `python -m dgpt.lab.horizon` predicts each archived event from what
+was known about each player 2-4, 5-8 or 9-12 months earlier (their latest
+archived event in that window, and the rating they held there) and grades it
+like the rest of the lab. Report: [LAB_HORIZON.md](LAB_HORIZON.md).
+
+*How the rating moves is not how the player plays.* Regressed on what was
+known at the start, the **rating** six months on reverts (MPO −0.53 points per
+10 above 1000, FPO −0.57 per 10 above 930), catches up to recent play
+(+1.7 / +2.6 per 10 points of over-performance in the last 60 days), rises for
+newer PDGA members, and in MPO falls with age (−1.8 per 10 years, from the 68
+players with a known age). But how a player **plays** against the field six
+months on, measured from the old rating, shows little of that: in MPO no
+reversion and nothing that beats a constant out of sample. The forecast needs
+the second.
+
+*Graded months ahead* (log score gain over the model as it stood before
+2026-12-28: the old rating, the spread by rating, at 4.2 strokes. LAB_HORIZON.md
+is regenerated against what ships now, so its reference is the 4.5 below):
+
+| | MPO 3 / 6 / 9-12 mo | FPO 3 / 6 / 9-12 mo |
+|---|---|---|
+| spread level refitted for the next event | +0.005 / +0.011 / +0.009 | +0.011 / +0.009 / +0.021 |
+| ... + wander + PDGA number | +0.006 / +0.014 / +0.013 | +0.027 / +0.024 / +0.083 |
+| December drift fit (pull + spread) | +0.007 / +0.014 / +0.016 | +0.009 / +0.011 / +0.034 |
+| age, where known | -0.001 / -0.009 / -0.009 | -0.001 / -0.013 / +0.001 |
+| *ceiling: the at-event rating* | +0.024 / +0.029 / +0.041 | +0.088 / +0.118 / +0.206 |
+
+Read plainly:
+
+- **Much of the drift's value is the spread's level, not drift.** The shipped
+  spread is too narrow for the *next* event already: refitted on next-event
+  data it is x1.079 [1.043, 1.121] MPO and x1.068 [1.032, 1.111] FPO, about
+  4.5 strokes instead of 4.2. Over the shipped model that is clear of zero in
+  MPO at every horizon ([+0.000, +0.011], [+0.002, +0.020], [+0.000, +0.018])
+  and in FPO at 9-12 months ([+0.011, +0.032]); FPO at 3 and 6 months touches
+  zero. It buys most of what the December fit does out to six months, and a
+  little over half of it at 9-12.
+- **The pull to the mean adds nothing** to how players play months later
+  (December fit's pull alone: under +0.001 MPO at six months; FPO has none).
+- **Age adds nothing**, at any horizon, in either division. The rating-level
+  link above is real in MPO but does not make events more predictable, and
+  the known ages are 116 Worlds players (survivors).
+- **PDGA number, in FPO, is a real tendency and a clear forecast gain only far
+  out.** Newer members out-play their rating as the months pass: per 50,000
+  numbers newer, +3.9 [+2.0, +5.7] rating points at 3 months, +5.5 [+2.4, +8.3]
+  at 6, +6.2 [+3.2, +9.5] at 9-12 (players resampled; MPO about +1). On top of
+  the refitted spread it gains +0.017 [-0.008, +0.040], +0.014 [-0.012, +0.039]
+  and **+0.058 [+0.032, +0.081]**: only the last is clear of zero. It does not
+  help pick winners, and may hurt (3 months: -0.11 [-0.24, +0.04]).
+- Also tried, nothing usable: the rating's move over the six months before,
+  catch-up (recent over-performance; it is a next-event effect, already in the
+  lag switch), layoffs, activity, volatility of round ratings.
+
+*Two caveats on the PDGA number, from the owner.* A few numbers are misleadingly
+early (Simon Lizotte, #8332: German, from numbers set aside for Europe; now
+listed as US), and children of players can get a number soon after birth. Neither
+drives the FPO result: without European residents the slope is +2.9 / +4.5 /
++3.9 and without likely childhood joiners +3.7 / +5.7 / +6.3, all clear of zero.
+The early-number case is MPO, where the number adds almost nothing; if a drift
+term ships, treat Lizotte as a one-off exception, not a rule.
+
+*Corrected 2026-12-28.* The first version of this section measured gains
+against 2026's flat-spread model while calling it today's, and gave the
+PDGA-number slope an interval from resampling pairs (+4.1 to +7.0), which is too
+narrow because one player contributes many pairs.
+
+*Shipped 2026-12-28 (owner's call): the spread's level, `simulate.ROUND_SD` 4.2
+to 4.5, both divisions.* Over 4.2 it gains +0.007 / +0.013 / +0.010 MPO and
++0.011 / +0.011 / +0.022 FPO at 3 / 6 / 9-12 months; MPO at 9-12 and FPO at 6
+touch zero. At the **next** event the case is calibration more than accuracy:
+81% of totals in the central 80% (4.2: 78%), log score +0.0056 [-0.0005,
++0.0119] MPO and +0.0009 [-0.0045, +0.0061] FPO, where 4.35 would do as well or
+better. 4.5 is the width for a forecast that spends most of its year looking
+months ahead. It applies to every draw, doubles teams and the play-in
+included, though it was measured on singles. On the 2027 preseason table Gannon
+Buhr's Cup chance is 53% (57% with the switches at 4.2, 48% under 2026's
+model).
+
+*Left.* The December drift fit has nothing clear to add over the 4.5 spread at
+any horizon, so `season2027.RATING_DRIFT` stays off and can be retired. The FPO
+PDGA-number drift is still worth having for events most of a season away
+(+0.061 [+0.034, +0.085] over what ships now at 9-12 months, with the wander);
+phase it in with the horizon rather than applying it to the next few months.
+
 ---
+
+## 3. The lab (2026-12-27)
+
+`python -m dgpt.lab` (`dgpt/lab/`) grades candidate score models on the round
+archive, walking forward through every archived season: each event is
+predicted by models fitted only on the events that ended before it started,
+and graded on each player's total over the event's common rounds (the rounds
+nearly the whole field played, so a finals cut does not choose who is graded).
+The full tables are [LAB.md](LAB.md), regenerated by the command; this section
+is what they say. With 2025 and 2026 archived: 45 events graded per division,
+4,718 MPO and 2,019 FPO player-events. A log-score gain is per player-event,
+against a baseline refitted the same way; the bracket is a 95% interval from
+resampling events, and a bracket that includes zero is not yet a finding.
+
+**A correction first.** Until 2026-12-27 every grade here used look-ahead
+ratings. Both seasons were archived from live scoring in December 2026, and
+live scoring shows a player's rating *as of the day it is read*, not as of the
+event: Kyle Klein is 1032 at all 34 of his 2025-2026 events. So a February
+2025 event was "predicted" with a December 2026 rating that already knew how
+each player would go on to play. The archive now keeps the rating each player
+held at each event, from the event's PDGA results page (`event_ratings.csv`;
+94% of 2025's archived rounds carry a different rating there), and the lab
+uses it. `python -m dgpt.lab --ratings capture` reruns the old way. What
+moved most: the pooled "record against rating", which was the headline (+0.0240
+MPO), falls to +0.0035 in MPO. Most of it was the future rating, not the player.
+
+**The record, taken apart** (`dgpt/lab/lag.py`). A player's strokes beyond their
+rating at tour events mix two things, now measured separately:
+
+- **Tour premium**: strokes beyond a *caught-up* rating, the one the player held
+  at their first archived event 180 days or more later, which counts that
+  event's rounds and the ones around it. This is "do they raise their game on
+  tour". **Nothing**, in either division: MPO +0.0006 [−0.0007, +0.0017], FPO
+  −0.0001 [−0.0007, +0.0004]. One limit: the caught-up rating counts tour
+  rounds too, and for a touring pro most rated rounds are tour rounds, so only a
+  large premium would show. A clean measure needs their non-tour rounds, which
+  the archive does not hold (PDGA's per-player rating history is behind a bot
+  check).
+- **Rating lag**: strokes beyond the rating held at the time, by how long ago
+  the event ended. Its shape is the lag's: the most recent events carry most,
+  and the carry fades as the rating catches up. FPO +0.0211 [+0.0074, +0.0357],
+  31 of 45 events, carrying 0.45 (under 60 days) → 0.17 (60–180) → 0.12
+  (180–365) → 0.10 (over a year). MPO the same shape, much smaller: 0.26 under
+  60 days, about nothing after; +0.0030, interval includes zero. The rating's
+  own move over 90, 180 and 365 days adds nothing in either division.
+- The two under-180-day windows alone, the shape the forecast switch uses:
+  MPO +0.0038 [+0.0002, +0.0074], FPO +0.0208 [+0.0077, +0.0347] (33 of 45).
+  Adding the premium beside them changes nothing.
+- Recent form (last 8 round ratings minus the rating) is the same lag measured
+  another way, and does as well in FPO (+0.0216).
+
+**What helps, on honest ratings:**
+
+- **Spread by rating** (better players more consistent): MPO +0.0117
+  [+0.0033, +0.0210], FPO +0.0146 [+0.0093, +0.0194], beating the baseline in
+  33 and 35 of 45 events. The clearest, steadiest finding the lab has, and
+  already a switch (`simulate.SD_BY_RATING`).
+- **Rating lag**, above: real in FPO, small in MPO.
+- **Combinations.** Course + form + spread by rating: MPO +0.0171, FPO +0.0368
+  [+0.0203, +0.0546], the best FPO model. Lag + spread by rating: MPO +0.0145,
+  FPO +0.0316.
+
+**What does not help:**
+
+- **The tour premium**, above.
+- **Hole effects by par and length.** A par 4 separates the field about 1.5
+  times as much as a par 3 and a par 5 about twice as much (MPO: 12.6, 19.1 and
+  25.7 strokes per 100 rating points over 18 such holes); no help to a forecast
+  (MPO +0.0026, FPO −0.0010). Hole-type specialists by par and length: MPO
+  +0.0012, FPO +0.0057 [+0.0005, +0.0111], marginal at best.
+- **Course difficulty as PDGA prices it** (a stroke is about 21.1 − 0.22 × SSA
+  rating points): +0.0015 / +0.0034, intervals include zero.
+- **Age.** MPO's "+ age" (+0.0069) still comes from the flag "on the age list at
+  all" (+0.0065 alone), and that list is of 2026 Worlds competitors, published
+  25 August: look-ahead for every earlier event, so not a finding.
+- **Rest, layoffs, travel, curvature in rating:** nothing in either division.
+
+**The published model**, graded on honest ratings, is a little too confident:
+78% (MPO) and 76% (FPO) of totals inside its central 80%. Refitted, the
+spread is wider than the published 4.2 strokes per sqrt(round): 4.52 MPO, 4.66
+FPO, and the rating slope flatter, 6.24 and 7.83 rating points a stroke
+against the published 6.0 and 7.3. The spread's level went to 4.5 on
+2026-12-28 (§2); the slopes are still the published ones.
+
+**Hole attributes are ready for data that does not exist yet.**
+`data/hole_attributes.csv` takes one fact per row (course, optional layout,
+hole, attribute, value, source), so elevation change, the direction a hole
+plays, how wooded it is, OB or water are new rows, not new code. Every hole
+candidate picks up every attribute in the file.
+
+Next, in order of what each would buy:
+
+1. ~~Decide on spread by rating~~ and 2. ~~the lag switch~~: **both on since
+   2026-12-27** (`simulate.SD_BY_RATING = SD_SHAPE_2026`, `simulate.RATING_RECORD
+   = record.WEIGHT`). Graded the way the forecast uses them, the published
+   constants plus each switch, walking forward on at-event ratings (the lag's
+   two weights refitted on earlier events only at each step):
+
+   | | MPO gain | better in | FPO gain | better in |
+   |---|---|---|---|---|
+   | + spread by rating | +0.0142 [+0.0056, +0.0235] | 32 of 45 | +0.0209 [+0.0117, +0.0301] | 34 of 45 |
+   | + rating lag | +0.0042 [+0.0003, +0.0079] | 27 of 45 | +0.0272 [+0.0100, +0.0461] | 30 of 45 |
+   | + both | +0.0176 [+0.0078, +0.0274] | 34 of 45 | +0.0427 [+0.0218, +0.0657] | 31 of 45 |
+
+   The spread's shape was fitted on 2026's rounds; on 2025's events alone,
+   which it never saw, it still gains +0.0134 MPO / +0.0197 FPO. Neither
+   improves picking winners: the eventual winner's average probability moves
+   from 6.3% to 6.1-6.3% MPO and 12.2-12.7% FPO. Coverage of the central 80%
+   stays at 78% / 76-78%: the level of the spread is still too narrow (item 3).
+   On the 2027 preseason table the spread raised Gannon Buhr's Cup odds from
+   48% to 57%; the lag moved FPO Cup bids by up to 12 points and MPO almost
+   nothing, since no tour event has ended in the last 60 days.
+3. **Refit the rating slopes** on at-event ratings (above); the spread's level
+   is done.
+4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
+5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
+   scoring still serves them, would add a third; the ratings pass reads its
+   results pages the same way.
+6. **Weather**, which still needs a source.
 
 ## Backlog (unfleshed — one-liners to expand later)
 
