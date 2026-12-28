@@ -1,0 +1,164 @@
+"""The score model: how a rating becomes a score. The one place it is written.
+
+Every score the forecast simulates, whoever simulates it, is
+
+    expected strokes against the field  +  spread x a standard normal draw
+
+and a score model is what answers the three questions in that line:
+
+    ratings(division, pdga_numbers, official)    the rating each player is drawn at
+    expected(division, ratings, field, rounds)   strokes against the field (negative is better)
+    spread(division, ratings, rounds)            the standard deviation of the total
+
+`simulate` (singles, doubles teams, the play-in, the Cup, live events),
+`project` and `sideodds` all ask LIVE, and nothing else. The browser's
+what-ifs draw with the same model from the bundle (docs/js/sim.js, one copy of
+the same two formulas).
+
+Trying another model
+--------------------
+1. Make one. A change of numbers is `dataclasses.replace(LIVE, spread_level=4.4)`;
+   a different idea is a subclass of ScoreModel that overrides a method, or any
+   object with the same methods.
+2. Add it to MODELS. `python -m dgpt.lab` grades every model there on the
+   archived events, next to the one that is live.
+3. To ship it, point LIVE at it. The refresh dates the change
+   (dgpt/modelchange.py) and the movers panel says so.
+
+One thing a new kind of model must also do is reach the browser: `bundle()` is
+all docs/js/sim.js knows about it.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from . import record
+
+DIVISIONS = ("MPO", "FPO")
+
+
+@dataclass(frozen=True)
+class ScoreModel:
+    """Ratings to strokes by one straight line, with a normal spread.
+
+    points_per_stroke   rating points worth one stroke a round, per division
+    spread_level        standard deviation of an event total, per sqrt(round)
+    spread_shape        how the spread varies with rating, per division:
+                        level x clip(a + b x (rating - center), lo, hi).
+                        None: one spread for everyone
+    lag                 {division: {component: share that carries}} of each
+                        player's record against their rating (dgpt/record.py).
+                        None: players are drawn at their official rating
+    """
+    points_per_stroke: dict
+    spread_level: float
+    spread_shape: dict | None = None
+    lag: dict | None = None
+
+    # ------------------------------------------------- the three questions
+
+    def ratings(self, division: str, pdga_numbers, official, components=None) -> np.ndarray:
+        """The rating each player is drawn at: the official one, moved by their
+        recent record against it. Read wherever a rating is: the field average,
+        the spread, teams, the Cup. `components` overrides what record.py reads
+        from the archive for today; the lab passes what was known at the time."""
+        official = np.asarray(official, dtype=float)
+        if self.lag is None:
+            return official
+        return record.model_ratings(division, pdga_numbers, official, self.lag[division],
+                                    self.points_per_stroke[division], known=components)
+
+    def expected(self, division: str, ratings, field, rounds):
+        """Strokes against a field averaging `field`, over `rounds` rounds
+        (or the part of them still to play)."""
+        return -(ratings - field) / self.points_per_stroke[division] * rounds
+
+    def spread(self, division: str, ratings, rounds):
+        """Standard deviation of each player's total over `rounds` rounds."""
+        if self.spread_shape is None:
+            return self.spread_level * np.sqrt(rounds)
+        s = self.spread_shape[division]
+        relative = np.clip(s["a"] + s["b"] * (np.asarray(ratings, dtype=float) - s["center"]),
+                           s["lo"], s["hi"])
+        return self.spread_level * relative * np.sqrt(rounds)
+
+    def flat_spread(self, rounds):
+        """The spread where rating does not shape it: doubles teams, the Worlds
+        play-in, and the pre-event line on a live event. The shape was fitted
+        on singles events."""
+        return self.spread_level * np.sqrt(rounds)
+
+    # ------------------------------------------------- saying which model it is
+
+    @property
+    def moves_ratings(self) -> bool:
+        return self.lag is not None
+
+    def signature(self) -> str:
+        """One line naming the model. dgpt/modelchange.py records it whenever it
+        changes, so rewording it reads as a change of model."""
+        k = self.points_per_stroke
+        parts = [f"rating points a stroke MPO {k['MPO']:g} / FPO {k['FPO']:g}",
+                 f"spread {self.spread_level:g}, " + ("by rating" if self.spread_shape else "flat")]
+        if self.lag is None:
+            parts.append("no rating lag")
+        else:
+            parts.append("rating lag " + ", ".join(
+                f"{d} " + "/".join(f"{w:g}" for w in self.lag[d].values()) for d in DIVISIONS))
+        return "; ".join(parts)
+
+    def bundle(self, division: str) -> dict:
+        """What the browser needs to draw with this model (bundle meta)."""
+        out = {"rating_pts_per_stroke": self.points_per_stroke[division],
+               "round_sd": self.spread_level}
+        if self.spread_shape is not None:
+            out["sd_shape"] = self.spread_shape[division]
+        return out
+
+    def notes(self) -> list[str]:
+        """What a reader should know about it, for the projection tabs' notes."""
+        out = []
+        if self.spread_shape is not None:
+            out.append("Round-to-round spread depends on rating: the higher a player's "
+                       "rating, the more consistent their scores, as fitted on 2026's rounds.")
+        if self.lag is not None:
+            out.append("Each player is simulated at a model rating: their rating, moved by part of "
+                       "how far they have beaten or trailed it at tour events in the last six months "
+                       "(the rating catching up). The rating shown is the official one.")
+        return out
+
+
+def scores(rng: np.random.Generator, shape: tuple, expected, spread) -> np.ndarray:
+    """Simulated totals: `expected` plus normal noise of `spread`."""
+    return expected + rng.normal(0.0, 1.0, shape) * spread
+
+
+# ------------------------------------------------------------------ the models
+
+# The model that published 2026. Fitted on 94 rounds / 6,667 player-rounds of
+# 2026 (dgpt/calibrate.py); 2021 used 6.0 / 6.0 and 6.82. The spread is the
+# event-level figure: pure round noise is 3.65, and the rest is form carrying
+# from round to round, which counts because an event's total is drawn at once.
+MODEL_2026 = ScoreModel(points_per_stroke={"MPO": 6.0, "FPO": 7.3}, spread_level=4.2)
+
+# How the spread narrows as rating rises, around a level of 1: the full-2026
+# event-level fit (`python -m dgpt.calibrate --sd-study`) divided by its pooled
+# spread. lo / hi are the fit at its 1st / 99th percentile ratings, so nobody is
+# extrapolated past the data.
+SHAPE_2026 = {
+    "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
+    "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
+}
+
+# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Three
+# changes from 2026's model, each graded on the ratings players held at the time:
+#   since 2026-12-27, the spread by rating
+#   since 2026-12-27, the rating's lag, at the lab's weights (record.WEIGHT)
+#   since 2026-12-28, a spread of 4.5: 4.2 was fitted against ratings published
+#   after the rounds, which explain them a little too well
+LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT)
+
+# Every model the lab grades by name. LIVE has to be one of them.
+MODELS = {"2026": MODEL_2026, "live": LIVE}

@@ -208,8 +208,8 @@ time, `event_ratings.csv` with the rating each player held at the event, read
 from its PDGA results page by `archive.rate`). Model with `event_ratings.csv`:
 `rounds.csv`'s `rating` is what live scoring showed on the day the sheet was
 read, which for a season backfilled later is a rating from after the event
-(look-ahead; 2025 and 2026 both were). The model lab reads it back, and so does `record.py` while
-`simulate.RATING_RECORD` is on; it exists so model research does not depend on
+(look-ahead; 2025 and 2026 both were). The model lab reads it back, and so does `record.py` for the
+live model's rating lag; it exists so model research does not depend on
 the evictable results cache. A few event-divisions per refresh
 (`refresh.capture`); a past season by hand, `python -m dgpt.archive --season
 2026`, since live scoring still serves finished events. A season the pipeline
@@ -252,9 +252,8 @@ from events that ended before), fits each candidate in `lab/models.py` on
 earlier events only, and grades it walking forward (`lab/backtest.py`):
 log-likelihood of each player's total, winner and top-10 odds, 80% coverage,
 against a refitted baseline with intervals from resampling events. A
-candidate is a feature set plus a spread model and returns the published
-model's shape (mu and sd per player), so a winner can replace the formula in
-`simulate` later. `lab/lag.py` splits the record against rating into a tour premium and the
+candidate is a feature set plus a spread model and answers in the score model's
+terms (mu and sd per player), so a winner can become a `scoremodel.ScoreModel`. `lab/lag.py` splits the record against rating into a tour premium and the
 rating's lag at several cutoffs. `lab/horizon.py` grades forecasting an event
 months ahead, from what was known 3, 6 or 9-12 months before (the rating drift
 question; `notes/LAB_HORIZON.md`). `lab/holes.py` reads every hole of every card: what a hole
@@ -272,24 +271,34 @@ looking. An unread rules box must stay unknown, never "no OB", and a row
 entered by hand is never overwritten. Results:
 `notes/LAB.md`, read with MODEL_IDEAS §3.
 
-`record.py` is the first lab finding wired into the forecast, behind
-`simulate.RATING_RECORD` (on since 2026-12-27, `record.WEIGHT`; None is off),
-beside `simulate.SD_BY_RATING` (on, `SD_SHAPE_2026`).
+`scoremodel.py` is how a rating becomes a score, and the only place that is
+written: the rating each player is drawn at, their expected strokes against the
+field, and the spread. `simulate`, `project` and `sideodds` ask
+`scoremodel.LIVE` and nothing else; `docs/js/sim.js` keeps the browser's one
+copy, fed by `LIVE.bundle()`. To try a model, make one (`dataclasses.replace(LIVE,
+...)`, or a subclass that overrides a method) and add it to `scoremodel.MODELS`:
+`python -m dgpt.lab` then grades it exactly as it would run, beside the live
+one. To ship it, point `LIVE` at it. Never write the formula out at a draw site.
+The test suite runs `MODEL_2026` unless a test asks for `shipped_model`
+(`tests/conftest.py`), so its goldens pin the 2026 forecast byte for byte
+(`tests/test_scoremodel.py`). `modelchange.py` dates every change of
+`LIVE.signature()` in `predictions/model_changes.csv`, recorded by the refresh
+before it simulates; the movers panel reads it to say "model change" rather
+than "field drift".
+
+`throws.py` reads where every throw of an archived card landed (PDGA Live's public
+throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:
+`python -m dgpt.throws --season 2026`, resumable. A hole is kept only if its
+throws and penalties add up to its score.
+
+`record.py` is the live model's rating lag (`ScoreModel.lag`, `record.WEIGHT`).
 It takes a player's record against their rating apart the way `lab/lag.py`
 does, with the lab's own code (held to it by `tests/test_record.py`): a tour
 premium (against a rating that caught up, weighted 0: the lab finds none) and
 the rating's lag (strokes beyond the rating then, in events under 60 and
-60-180 days old). On, every score draw takes its rating from
-`simulate.draw_ratings`: the official rating moved by the weighted lag. That
-covers `simulate`, `project`, `sideodds` and, through `players[].model_rating`,
-`docs/js/sim.js`; the shown rating stays official. With both levers off the
-bundle is byte-identical to the 2026 model's (`tests/test_experimental_flags.py`),
-and that is the model the test suite runs unless a test asks for the shipped
-one (`tests/conftest.py`, `shipped_model`). `python -m dgpt.record` lists
-every player's components. `modelchange.py` dates every change of score
-model (`simulate.model_signature()`) in `predictions/model_changes.csv`,
-recorded by the refresh before it simulates; the movers panel reads it to
-say "model change" rather than "field drift".
+60-180 days old). The official rating moved by the weighted lag is the model
+rating every score is drawn at (`players[].model_rating`); the shown rating
+stays official. `python -m dgpt.record` lists every player's components.
 
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
@@ -302,8 +311,7 @@ Supporting modules: `pdga_api` (authenticated REST, needs `.env`), `live_api`
 shared playoff ladder), `priorseason` (last season's frozen table),
 `calibrate` (refits the score model),
 `evaluate` (the grading functions; `scorecard` publishes them), `banked` (the
-fetch-free points cross-check), `roundquality` (per-round withdrawal summary), `ratingdrift` (offseason
-rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
+fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Rules
 
@@ -370,7 +378,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 745 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 752 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

@@ -13,7 +13,7 @@ notes/LAB.md):
                  days ago: the rating not having caught up yet. Real in FPO,
                  small in MPO, and it fades with the event's age.
 
-The switch is `simulate.RATING_RECORD`: None (off) or WEIGHT below, the share
+A score model carries it as `lag` (dgpt/scoremodel.py): None, or WEIGHT below, the share
 of each component that carries into the next event, as the lab fitted it.
 When on, every score draw uses a *model rating*:
 
@@ -82,10 +82,12 @@ def components(division: str, pdga_numbers, ratings, when: dt.date | None = None
 
 
 def model_ratings(division: str, pdga_numbers, ratings, weights: dict[str, float],
-                  points_per_stroke: float, when: dt.date | None = None) -> np.ndarray:
-    """`ratings` moved by each weighted component, in rating points."""
+                  points_per_stroke: float, when: dt.date | None = None,
+                  known: dict[str, np.ndarray] | None = None) -> np.ndarray:
+    """`ratings` moved by each weighted component, in rating points.
+    `known` stands in for today's components, read from the archive."""
     ratings = np.asarray(ratings, dtype=float)
-    comp = components(division, pdga_numbers, ratings, when)
+    comp = components(division, pdga_numbers, ratings, when) if known is None else known
     strokes = sum(w * comp[name] for name, w in weights.items())
     return ratings - strokes * points_per_stroke
 
@@ -95,7 +97,7 @@ def main(argv=None) -> None:
     ap.add_argument("--division", choices=("MPO", "FPO"), default="MPO")
     ap.add_argument("--top", type=int, default=15)
     args = ap.parse_args(argv)
-    from . import ratings as current, simulate
+    from . import ratings as current, scoremodel
     from .lab import data
 
     names = {int(p): n for e in data.load(features=False) if e.division == args.division
@@ -103,7 +105,7 @@ def main(argv=None) -> None:
     now = current.current(args.division)
     pdga = [p for p in _ledgers()[args.division] if now.get(p)]
     rtg = np.array([float(now[p]) for p in pdga])
-    k = simulate.RATING_PTS_PER_STROKE[args.division]
+    k = scoremodel.LIVE.points_per_stroke[args.division]
     w = WEIGHT[args.division]
     comp = components(args.division, pdga, rtg)
     shift = model_ratings(args.division, pdga, rtg, w, k) - rtg

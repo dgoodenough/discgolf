@@ -24,7 +24,8 @@ on to play. event_ratings.csv is the rating the PDGA rated the event with,
 read from the results page, and is the one to model with.
 
 It is the research record. The forecast reads it back only while the
-rating-lag switch is on (dgpt/record.py, simulate.RATING_RECORD). Rows are keyed so they join on their own: rounds to layouts on
+live score model carries the rating's lag (dgpt/record.py). Rows are keyed so
+they join on their own: rounds to layouts on
 (tournament_id, layout_id), to events on (tournament_id, division).
 
 When it runs. refresh.capture() archives every event-division the schedule has

@@ -1,8 +1,8 @@
 """Monte Carlo season simulation.
 
 Carries over the original model's core: a player's expected round score
-relative to the field average is -(rating - field_avg) / RATING_PTS_PER_STROKE
-strokes, with per-round noise N(0, ROUND_SD). Each sim draws fields for the
+relative to the field average and its noise come from the score model
+(dgpt/scoremodel.py). Each sim draws fields for the
 remaining events from participation probabilities, ranks the finishers, and
 awards 2026 points; banked points from completed events are fixed.
 
@@ -28,92 +28,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import (asis, config, context, fields, live_api, points, postseason, priorseason, ratings,
-               record, schedule, season, sideodds, standings)
+               schedule, scoremodel, season, sideodds, standings)
 
-# Score-model constants, recalibrated against all completed 2026 rounds
-# (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
-# were 6.0 / 6.82: the MPO rating slope was spot-on (fit 6.01) but FPO
-# rating gaps are worth fewer strokes (fit 7.34), and the old SD nearly
-# doubled the real per-round noise. That fit's event-level figure was 4.2
-# (pure round noise is 3.65; the extra is within-event form correlation,
-# which matters because the sim draws event totals in one shot).
-#
-# 4.5 since 2026-12-28. The 4.2 was fitted against ratings published after the
-# rounds, which explain them a little too well. Against the ratings players
-# held at the time (2025-2026 archive) the spread is x1.08 MPO, x1.07 FPO. At
-# the next event 4.5 puts 81% of totals in the central 80% (4.2: 78%); its
-# gain is clearest months ahead (notes/MODEL_IDEAS.md §2, LAB_HORIZON.md).
-RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
-ROUND_SD = 4.5
-
-# ON since 2026-12-27: rating-dependent noise (notes/MODEL_IDEAS.md item 1;
-# the lab grades it +0.0142 MPO / +0.0209 FPO log score over the flat spread,
-# MODEL_IDEAS §3). None is the model that published 2026 — one ROUND_SD for
-# everyone, and every draw site below takes its original branch.
-# SD_SHAPE_2026 makes a player's event-level SD
-#     ROUND_SD * clip(a + b * (rating - center), lo, hi)
-# i.e. the same calibrated level, reshaped so the better player is the more
-# consistent one. The shape is the full-2026 event-level linear fit
-# (`python -m dgpt.calibrate --sd-study`) divided by that fit's pooled SD, so
-# the flag changes the spread's *shape*, not its level; lo/hi clip at the fit's
-# 1st/99th-percentile ratings so nobody is extrapolated past the data.
-# Covered: singles events (pre-event and live), the Cup (season draw and
-# live, via sideodds), side events, and project.py's
-# draws. Not yet: doubles teams, the Worlds play-in, and the
-# pre-event display stats (_live_projections) — they keep ROUND_SD.
-SD_SHAPE_2026 = {
-    "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
-    "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
-}
-SD_BY_RATING: dict | None = SD_SHAPE_2026
-
-
-def player_sd(division: str, ratings) -> np.ndarray | None:
-    """Per-player event-level SD per sqrt(round), or None when the flag is off."""
-    if SD_BY_RATING is None:
-        return None
-    m = SD_BY_RATING[division]
-    rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
-    return ROUND_SD * rel
-
-
-# ON since 2026-12-27: each player's record against their rating, taken apart
-# into a tour premium and the rating's lag (dgpt/record.py, notes/MODEL_IDEAS.md
-# §3; the lab grades it +0.0042 MPO / +0.0272 FPO log score). record.WEIGHT is
-# {division: {component: share that carries}}; None is off. The score model
-# draws every player at their *model rating*, the official rating moved by
-# those components, and reads it wherever it read the rating: the field
-# average, the spread under SD_BY_RATING, doubles teams, the play-in, the Cup,
-# the pre-event display stats, side events (sideodds) and project.py. The
-# official rating stays what is shown and recorded; the bundle carries
-# players[].model_rating and meta.rating_record. Off, nothing reads the
-# archive and every number is the 2026 model's.
-RATING_RECORD: dict | None = record.WEIGHT
-
-
-def model_signature() -> str:
-    """One line naming the score model in force (dgpt/modelchange.py records it
-    whenever it changes, so the movers panel can tell a model change from the
-    field moving)."""
-    k = RATING_PTS_PER_STROKE
-    parts = [f"rating points a stroke MPO {k['MPO']:g} / FPO {k['FPO']:g}",
-             f"spread {ROUND_SD:g}, " + ("by rating" if SD_BY_RATING is not None else "flat")]
-    if RATING_RECORD is None:
-        parts.append("no rating lag")
-    else:
-        parts.append("rating lag " + ", ".join(
-            f"{d} " + "/".join(f"{w:g}" for w in RATING_RECORD[d].values()) for d in ("MPO", "FPO")))
-    return "; ".join(parts)
-
-
-def draw_ratings(division: str, pdga_numbers, ratings) -> np.ndarray:
-    """The ratings the score model draws with: `ratings` as given while
-    RATING_RECORD is off, else each shifted by the player's record."""
-    ratings = np.asarray(ratings, dtype=float)
-    if RATING_RECORD is None:
-        return ratings
-    return record.model_ratings(division, pdga_numbers, ratings, RATING_RECORD[division],
-                                RATING_PTS_PER_STROKE[division])
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
 
@@ -216,7 +132,7 @@ class SimResult:
     invite_meta: dict = field(default_factory=dict)    # key -> {label, tid, unmodelled, ...}
     preseason: bool = False                            # nothing banked yet this season
     prior: dict = field(default_factory=dict)          # pdga -> {rank, points} last season
-    model_ratings: list | None = None                  # drawn-with ratings, RATING_RECORD on
+    model_ratings: list | None = None                  # drawn-at ratings, when not the official ones
 
 
 def _curve_vector(division: str, cls: str, size: int) -> np.ndarray:
@@ -255,7 +171,7 @@ class _Roster:
     player_ratings: np.ndarray     # (n,) official rating per table position
     idx: dict[int, int]            # pdga number -> table position
     # (n,) the rating each player is drawn at: player_ratings, or the model
-    # rating while RATING_RECORD is on (draw_ratings)
+    # rating the score model moves it to (scoremodel.ratings)
     draw_ratings: np.ndarray | None = None
 
     def __post_init__(self):
@@ -318,7 +234,7 @@ def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = N
         pdga_numbers=pdga_numbers,
         player_ratings=player_ratings,
         idx={p: i for i, p in enumerate(pdga_numbers)},
-        draw_ratings=draw_ratings(division, pdga_numbers, player_ratings),
+        draw_ratings=scoremodel.LIVE.ratings(division, pdga_numbers, player_ratings),
     )
 
 
@@ -655,8 +571,8 @@ class _Drawer:
         self.doubles = doubles
         self.live = live
         self.rng = rng
-        self.rpps = RATING_PTS_PER_STROKE[division]
-        self.sd_vec = player_sd(division, roster.draw_ratings)  # None: flag off
+        self.division = division
+        self.model = scoremodel.LIVE
         self.events_meta = events_meta
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
@@ -707,16 +623,15 @@ class _Drawer:
             # the team's standing, off either member (see _share_team_state)
             tie = self.live.tie[ev_i]
             t_tie = np.array([next((tie[i] for i in m if in_field[i]), 0.0) for m in teams])
-            mu_t = t_cur - (team_ratings - tavg) / self.rpps * t_rem + t_tie
-            sd_t = ROUND_SD * np.sqrt(t_rem)
-            tscores = mu_t[None, :] + self.rng.normal(0.0, 1.0, (c, T)) * sd_t[None, :]
+            mu_t = t_cur + self.model.expected(self.division, team_ratings, tavg, t_rem) + t_tie
+            tscores = scoremodel.scores(self.rng, (c, T), mu_t, self.model.flat_spread(t_rem))
             tscores = np.where(t_in[None, :], tscores, np.inf)
         else:
             n_rounds = self.events_meta[ev_i]["rounds"]
             t_in = np.ones(T, dtype=bool)
             tavg = team_ratings.mean() if T else 1000.0
-            mu_t = -(team_ratings - tavg) / self.rpps * n_rounds
-            tscores = mu_t[None, :] + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, T))
+            mu_t = self.model.expected(self.division, team_ratings, tavg, n_rounds)
+            tscores = scoremodel.scores(self.rng, (c, T), mu_t, self.model.flat_spread(n_rounds))
         torder = np.argsort(tscores, axis=1)
         tplace = np.empty_like(torder)
         tplace[rows_ix, torder] = np.arange(1, T + 1)[None, :]
@@ -764,24 +679,17 @@ class _Drawer:
             # in progress: lock in the score so far, project the holes left
             cur, rem, in_field, favg = self.live.data[ev_i]
             plays = np.broadcast_to(in_field, (c, n))
-            mu = (cur[None, :] - (rtg[None, :] - favg) / self.rpps * rem[None, :]
-                  + self.live.tie[ev_i][None, :])
-            if self.sd_vec is None:
-                sd = ROUND_SD * np.sqrt(rem)
-            else:
-                sd = self.sd_vec * np.sqrt(rem)
-            scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * sd[None, :]
+            mu = cur + self.model.expected(self.division, rtg, favg, rem) + self.live.tie[ev_i]
+            scores = scoremodel.scores(self.rng, (c, n), mu, self.model.spread(self.division, rtg, rem))
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
             n_rounds = self.events_meta[ev_i]["rounds"]
             fsum = (plays * rtg).sum(axis=1)
             fcnt = plays.sum(axis=1)
             avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-            mu = -(rtg[None, :] - avg[:, None]) / self.rpps * n_rounds
-            if self.sd_vec is None:
-                scores = mu + self.rng.normal(0.0, ROUND_SD * np.sqrt(n_rounds), (c, n))
-            else:
-                scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * (self.sd_vec * np.sqrt(n_rounds))[None, :]
+            mu = self.model.expected(self.division, rtg[None, :], avg[:, None], n_rounds)
+            scores = scoremodel.scores(self.rng, (c, n), mu,
+                                       self.model.spread(self.division, rtg, n_rounds))
             scores[~plays] = np.inf
         if first_chunk:
             played = np.where(plays, scores, np.nan)
@@ -976,7 +884,7 @@ class _Playin:
     entered: np.ndarray           # (n,) rostered players in the play-in
     other_ratings: np.ndarray     # ratings of entrants without a roster row
     spots: int
-    rpps: float
+    division: str
     hits: np.ndarray              # (n,) sims in which the player advanced
     decided: np.ndarray | None = None   # (n,) who actually won, once it's played
 
@@ -997,9 +905,11 @@ class _Playin:
             return out
         field_rtg = np.concatenate([ratings_arr[ix], self.other_ratings])
         favg = float(field_rtg.mean())
-        mu = -(field_rtg - favg) / self.rpps * config.PLAYIN_ROUNDS
-        sd = ROUND_SD * np.sqrt(config.PLAYIN_ROUNDS)
-        scores = mu[None, :] + rng.normal(0.0, sd, (c, field_rtg.size))
+        model = scoremodel.LIVE
+        scores = scoremodel.scores(
+            rng, (c, field_rtg.size),
+            model.expected(self.division, field_rtg, favg, config.PLAYIN_ROUNDS),
+            model.flat_spread(config.PLAYIN_ROUNDS))
         order = np.argsort(scores, axis=1)
         place = np.empty_like(order)
         place[np.arange(c)[:, None], order] = np.arange(1, field_rtg.size + 1)[None, :]
@@ -1058,9 +968,10 @@ def _build_playin(remaining: list[dict], roster: _Roster, division: str,
     if not entered.any():
         return None
     return _Playin(
-        ei=ei, entered=entered, other_ratings=draw_ratings(division, others_pdga, others),
+        ei=ei, entered=entered,
+        other_ratings=scoremodel.LIVE.ratings(division, others_pdga, others),
         spots=config.WORLDS_PLAYIN_SPOTS[division],
-        rpps=RATING_PTS_PER_STROKE[division], hits=np.zeros(roster.n),
+        division=division, hits=np.zeros(roster.n),
         decided=_playin_result(division, roster, entered),
     )
 
@@ -1297,7 +1208,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
     # so adding this column changes nothing that was already on the site.
     cup_rng = rng.spawn(1)[0]
     stroke_vals = np.array(qual.stroke_values, dtype=float)
-    cup_sd = ROUND_SD * np.sqrt(config.CUP_ROUNDS)
+    cup_sd = drawer.model.spread(drawer.division, rtg, config.CUP_ROUNDS)
     excluded = set(season.current().postseason.get("invite_exclude_classes") or ())
 
     def draw(ev_i, plays):
@@ -1406,13 +1317,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         # rather than assuming the best player wins.
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
-        cup_mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * config.CUP_ROUNDS
-        if drawer.sd_vec is None:
-            cup_total = cup_mu + cup_rng.normal(0.0, cup_sd, (c, n)) + stroke_vals[seed_bucket]
-        else:
-            cup_total = (cup_mu + cup_rng.normal(0.0, 1.0, (c, n))
-                         * (drawer.sd_vec * np.sqrt(config.CUP_ROUNDS))[None, :]
-                         + stroke_vals[seed_bucket])
+        cup_mu = drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], config.CUP_ROUNDS)
+        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd) + stroke_vals[seed_bucket]
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
@@ -1441,7 +1347,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
                       remaining: list[dict], curves: dict[int, np.ndarray],
                       division: str, doubles: _Doubles) -> dict[int, dict]:
     """Per-player finish + points distribution for each event in progress."""
-    rpps = RATING_PTS_PER_STROKE[division]
+    model = drawer.model
     rtg = roster.draw_ratings
     live_stats: dict[int, dict] = {}
     places = np.arange(1, LIVE_CAP + 1)
@@ -1476,8 +1382,9 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
             ])
         # for singles this is exactly favg_live; for doubles, the team average
         favg_unit = float(opp_r.mean()) if len(opp_r) else favg_live
-        opp_draws = (-(opp_r - favg_unit) / rpps * ev_rounds
-                     + rng_pre.normal(0.0, ROUND_SD * np.sqrt(ev_rounds), (PRE_DRAWS, len(opp_r))))
+        pre_sd = model.flat_spread(ev_rounds)
+        opp_draws = scoremodel.scores(rng_pre, (PRE_DRAWS, len(opp_r)),
+                                      model.expected(division, opp_r, favg_unit, ev_rounds), pre_sd)
         per: dict[int, dict] = {}
         for j in range(roster.n):
             if not in_field[j]:
@@ -1494,8 +1401,8 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
             # pre-event expectation: what this player's rating alone projected
             # against this field, ignoring the score so far. Comparing it to
             # mean_pts is the over/under-performing story the day tracker tells.
-            pre_mu = -(unit_rtg[j] - favg_unit) / rpps * ev_rounds
-            pre_scores = pre_mu + rng_pre.normal(0.0, ROUND_SD * np.sqrt(ev_rounds), PRE_DRAWS)
+            pre_mu = model.expected(division, unit_rtg[j], favg_unit, ev_rounds)
+            pre_scores = scoremodel.scores(rng_pre, (PRE_DRAWS,), pre_mu, pre_sd)
             beat = (opp_draws < pre_scores[:, None]).sum(axis=1)
             pre_place = np.clip(beat + 1, 1, LIVE_CAP)
             per[roster.pdga_numbers[j]] = {
@@ -1735,7 +1642,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
                      for inv in invitationals},
         preseason=not any(r["completed"] for r in sched if r[division.lower()]),
         prior={r["pdga_number"]: {"rank": r["rank"], "points": r["points"]} for r in prior},
-        model_ratings=list(roster.draw_ratings) if RATING_RECORD is not None else None,
+        model_ratings=list(roster.draw_ratings) if scoremodel.LIVE.moves_ratings else None,
     )
 
 

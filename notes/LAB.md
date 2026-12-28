@@ -9,31 +9,33 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
 | 2026's published constants (reference) | -0.0040 [-0.0111, +0.0031] | 22 of 45 | 2.700 | 0.0674 | 0.78 |
+| The live forecast's model | +0.0202 [+0.0101, +0.0312] | 32 of 45 | 2.713 | 0.0673 | 0.81 |
 | Baseline: rating, refitted | — | — | 2.697 | 0.0678 | 0.80 |
-| + spread by rating | +0.0117 [+0.0033, +0.0210] | 33 of 45 | 2.704 | 0.0675 | 0.79 |
-| + recent form | +0.0030 [-0.0003, +0.0065] | 26 of 45 | 2.648 | 0.0671 | 0.79 |
-| Rating gap scaled by course (SSA from the layout) | -0.0002 [-0.0067, +0.0052] | 21 of 45 | 2.674 | 0.0678 | 0.80 |
-| Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0005 [-0.0104, +0.0089] | 24 of 45 | 2.674 | 0.0677 | 0.80 |
-| + age | +0.0069 [+0.0027, +0.0113] | 30 of 45 | 2.693 | 0.0677 | 0.79 |
-| + on the age list at all (no age) | +0.0065 [+0.0022, +0.0106] | 31 of 45 | 2.707 | 0.0678 | 0.79 |
-| + curvature in rating | +0.0007 [-0.0025, +0.0037] | 28 of 45 | 2.692 | 0.0675 | 0.80 |
-| + rest and travel | -0.0001 [-0.0034, +0.0030] | 24 of 45 | 2.710 | 0.0676 | 0.79 |
-| Course + form + spread by rating | +0.0155 [+0.0045, +0.0258] | 29 of 45 | 2.623 | 0.0669 | 0.79 |
-| Holes: rating gap's worth by par and length | +0.0022 [-0.0014, +0.0055] | 25 of 45 | 2.684 | 0.0677 | 0.80 |
-| + each player's record against their rating, every hole | +0.0035 [+0.0003, +0.0064] | 26 of 45 | 2.730 | 0.0679 | 0.79 |
-| + tour premium: strokes beyond a caught-up rating | +0.0006 [-0.0007, +0.0017] | 24 of 45 | 2.714 | 0.0679 | 0.80 |
-| + rating lag: strokes beyond the rating then, by age of event | +0.0030 [-0.0007, +0.0066] | 24 of 45 | 2.736 | 0.0678 | 0.80 |
-| + rating lag: the rating's move over 90 / 180 / 365 days | +0.0006 [-0.0016, +0.0027] | 25 of 45 | 2.710 | 0.0674 | 0.80 |
-| + premium and lag, apart | +0.0042 [+0.0002, +0.0085] | 26 of 45 | 2.746 | 0.0678 | 0.80 |
-| + rating lag, last 180 days (the forecast switch's shape) | +0.0038 [+0.0002, +0.0074] | 24 of 45 | 2.727 | 0.0677 | 0.80 |
-| Rating lag + spread by rating | +0.0145 [+0.0044, +0.0248] | 32 of 45 | 2.739 | 0.0674 | 0.79 |
-| + each player's record on par 4s and on long holes (contrasts) | +0.0019 [+0.0004, +0.0034] | 30 of 45 | 2.699 | 0.0675 | 0.80 |
-| + both records | +0.0054 [+0.0021, +0.0088] | 31 of 45 | 2.733 | 0.0676 | 0.79 |
-| Holes: slope + both records + form + spread by rating | +0.0207 [+0.0105, +0.0308] | 35 of 45 | 2.677 | 0.0669 | 0.79 |
+| + spread by rating | +0.0117 [+0.0036, +0.0209] | 33 of 45 | 2.704 | 0.0675 | 0.79 |
+| + recent form | +0.0030 [-0.0003, +0.0062] | 26 of 45 | 2.648 | 0.0671 | 0.79 |
+| Rating gap scaled by course (SSA from the layout) | -0.0002 [-0.0065, +0.0050] | 21 of 45 | 2.674 | 0.0678 | 0.80 |
+| Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0005 [-0.0106, +0.0093] | 24 of 45 | 2.674 | 0.0677 | 0.80 |
+| + age | +0.0069 [+0.0025, +0.0110] | 30 of 45 | 2.693 | 0.0677 | 0.79 |
+| + on the age list at all (no age) | +0.0065 [+0.0023, +0.0105] | 31 of 45 | 2.707 | 0.0678 | 0.79 |
+| + curvature in rating | +0.0007 [-0.0028, +0.0038] | 28 of 45 | 2.692 | 0.0675 | 0.80 |
+| + rest and travel | -0.0001 [-0.0035, +0.0031] | 24 of 45 | 2.710 | 0.0676 | 0.79 |
+| Course + form + spread by rating | +0.0155 [+0.0052, +0.0256] | 29 of 45 | 2.623 | 0.0669 | 0.79 |
+| Holes: rating gap's worth by par and length | +0.0022 [-0.0015, +0.0054] | 25 of 45 | 2.684 | 0.0677 | 0.80 |
+| + each player's record against their rating, every hole | +0.0035 [+0.0004, +0.0066] | 26 of 45 | 2.730 | 0.0679 | 0.79 |
+| + tour premium: strokes beyond a caught-up rating | +0.0006 [-0.0006, +0.0017] | 24 of 45 | 2.714 | 0.0679 | 0.80 |
+| + rating lag: strokes beyond the rating then, by age of event | +0.0030 [-0.0006, +0.0066] | 24 of 45 | 2.736 | 0.0678 | 0.80 |
+| + rating lag: the rating's move over 90 / 180 / 365 days | +0.0006 [-0.0015, +0.0027] | 25 of 45 | 2.710 | 0.0674 | 0.80 |
+| + premium and lag, apart | +0.0042 [+0.0003, +0.0079] | 26 of 45 | 2.746 | 0.0678 | 0.80 |
+| + rating lag, last 180 days (the forecast switch's shape) | +0.0038 [+0.0002, +0.0072] | 24 of 45 | 2.727 | 0.0677 | 0.80 |
+| Rating lag + spread by rating | +0.0145 [+0.0051, +0.0244] | 32 of 45 | 2.739 | 0.0674 | 0.79 |
+| + each player's record on par 4s and on long holes (contrasts) | +0.0019 [+0.0005, +0.0034] | 30 of 45 | 2.699 | 0.0675 | 0.80 |
+| + both records | +0.0054 [+0.0021, +0.0087] | 31 of 45 | 2.733 | 0.0676 | 0.79 |
+| Holes: slope + both records + form + spread by rating | +0.0207 [+0.0110, +0.0309] | 35 of 45 | 2.677 | 0.0669 | 0.79 |
 
 Weights fitted on every archived event of the division:
 
 - **2026's published constants (reference)**: 6.00 rating points a stroke; sigma 4.20
+- **The live forecast's model**: rating points a stroke MPO 6 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0/0.26/0.04, FPO 0/0.46/0.19
 - **Baseline: rating, refitted**: 6.24 rating points a stroke; sigma 4.52
 - **+ spread by rating**: 6.24 rating points a stroke; sigma 4.41 -2.58 per 100 rating points
 - **+ recent form**: 6.23 rating points a stroke; form -0.25 strokes per 10 points; sigma 4.51
@@ -60,32 +62,34 @@ Weights fitted on every archived event of the division:
 
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
-| 2026's published constants (reference) | -0.0124 [-0.0261, +0.0014] | 22 of 45 | 2.013 | 0.1035 | 0.76 |
+| 2026's published constants (reference) | -0.0124 [-0.0259, +0.0013] | 22 of 45 | 2.013 | 0.1035 | 0.76 |
+| The live forecast's model | +0.0352 [+0.0168, +0.0564] | 30 of 45 | 2.002 | 0.1033 | 0.81 |
 | Baseline: rating, refitted | — | — | 2.049 | 0.1037 | 0.82 |
-| + spread by rating | +0.0146 [+0.0093, +0.0194] | 35 of 45 | 2.048 | 0.1034 | 0.80 |
-| + recent form | +0.0216 [+0.0082, +0.0366] | 27 of 45 | 2.012 | 0.1023 | 0.81 |
-| Rating gap scaled by course (SSA from the layout) | +0.0007 [-0.0053, +0.0074] | 20 of 45 | 2.032 | 0.1038 | 0.81 |
-| Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0034 [-0.0030, +0.0104] | 22 of 45 | 2.043 | 0.1037 | 0.81 |
-| + age | +0.0041 [-0.0045, +0.0122] | 25 of 45 | 2.053 | 0.1038 | 0.81 |
-| + on the age list at all (no age) | +0.0020 [-0.0035, +0.0081] | 25 of 45 | 2.032 | 0.1033 | 0.81 |
-| + curvature in rating | -0.0024 [-0.0066, +0.0008] | 25 of 45 | 2.054 | 0.1037 | 0.81 |
-| + rest and travel | -0.0019 [-0.0093, +0.0055] | 21 of 45 | 2.045 | 0.1042 | 0.81 |
-| Course + form + spread by rating | +0.0339 [+0.0169, +0.0517] | 31 of 45 | 1.996 | 0.1023 | 0.80 |
-| Holes: rating gap's worth by par and length | +0.0039 [-0.0012, +0.0091] | 25 of 45 | 2.037 | 0.1035 | 0.81 |
-| + each player's record against their rating, every hole | +0.0219 [+0.0087, +0.0352] | 33 of 45 | 2.060 | 0.1036 | 0.81 |
+| + spread by rating | +0.0146 [+0.0093, +0.0196] | 35 of 45 | 2.048 | 0.1034 | 0.80 |
+| + recent form | +0.0216 [+0.0075, +0.0369] | 27 of 45 | 2.012 | 0.1023 | 0.81 |
+| Rating gap scaled by course (SSA from the layout) | +0.0007 [-0.0053, +0.0072] | 20 of 45 | 2.032 | 0.1038 | 0.81 |
+| Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0034 [-0.0033, +0.0109] | 22 of 45 | 2.043 | 0.1037 | 0.81 |
+| + age | +0.0041 [-0.0040, +0.0121] | 25 of 45 | 2.053 | 0.1038 | 0.81 |
+| + on the age list at all (no age) | +0.0020 [-0.0033, +0.0083] | 25 of 45 | 2.032 | 0.1033 | 0.81 |
+| + curvature in rating | -0.0024 [-0.0064, +0.0009] | 25 of 45 | 2.054 | 0.1037 | 0.81 |
+| + rest and travel | -0.0019 [-0.0092, +0.0052] | 21 of 45 | 2.045 | 0.1042 | 0.81 |
+| Course + form + spread by rating | +0.0339 [+0.0176, +0.0507] | 31 of 45 | 1.996 | 0.1023 | 0.80 |
+| Holes: rating gap's worth by par and length | +0.0039 [-0.0012, +0.0092] | 25 of 45 | 2.037 | 0.1035 | 0.81 |
+| + each player's record against their rating, every hole | +0.0219 [+0.0095, +0.0361] | 33 of 45 | 2.060 | 0.1036 | 0.81 |
 | + tour premium: strokes beyond a caught-up rating | -0.0001 [-0.0007, +0.0004] | 13 of 45 | 2.051 | 0.1037 | 0.82 |
-| + rating lag: strokes beyond the rating then, by age of event | +0.0211 [+0.0074, +0.0357] | 31 of 45 | 2.016 | 0.1045 | 0.80 |
-| + rating lag: the rating's move over 90 / 180 / 365 days | +0.0051 [-0.0060, +0.0159] | 22 of 45 | 2.092 | 0.1057 | 0.81 |
-| + premium and lag, apart | +0.0209 [+0.0081, +0.0347] | 33 of 45 | 2.022 | 0.1042 | 0.80 |
-| + rating lag, last 180 days (the forecast switch's shape) | +0.0208 [+0.0077, +0.0347] | 33 of 45 | 2.023 | 0.1042 | 0.80 |
-| Rating lag + spread by rating | +0.0316 [+0.0171, +0.0460] | 35 of 45 | 2.032 | 0.1042 | 0.80 |
+| + rating lag: strokes beyond the rating then, by age of event | +0.0211 [+0.0086, +0.0355] | 31 of 45 | 2.016 | 0.1045 | 0.80 |
+| + rating lag: the rating's move over 90 / 180 / 365 days | +0.0051 [-0.0057, +0.0166] | 22 of 45 | 2.092 | 0.1057 | 0.81 |
+| + premium and lag, apart | +0.0209 [+0.0087, +0.0349] | 33 of 45 | 2.022 | 0.1042 | 0.80 |
+| + rating lag, last 180 days (the forecast switch's shape) | +0.0208 [+0.0087, +0.0350] | 33 of 45 | 2.023 | 0.1042 | 0.80 |
+| Rating lag + spread by rating | +0.0316 [+0.0185, +0.0462] | 35 of 45 | 2.032 | 0.1042 | 0.80 |
 | + each player's record on par 4s and on long holes (contrasts) | -0.0010 [-0.0030, +0.0009] | 23 of 45 | 2.057 | 0.1035 | 0.82 |
-| + both records | +0.0210 [+0.0071, +0.0353] | 32 of 45 | 2.063 | 0.1034 | 0.80 |
-| Holes: slope + both records + form + spread by rating | +0.0419 [+0.0242, +0.0600] | 34 of 45 | 2.021 | 0.1020 | 0.80 |
+| + both records | +0.0210 [+0.0085, +0.0355] | 32 of 45 | 2.063 | 0.1034 | 0.80 |
+| Holes: slope + both records + form + spread by rating | +0.0419 [+0.0257, +0.0597] | 34 of 45 | 2.021 | 0.1020 | 0.80 |
 
 Weights fitted on every archived event of the division:
 
 - **2026's published constants (reference)**: 7.30 rating points a stroke; sigma 4.20
+- **The live forecast's model**: rating points a stroke MPO 6 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0/0.26/0.04, FPO 0/0.46/0.19
 - **Baseline: rating, refitted**: 7.83 rating points a stroke; sigma 4.66
 - **+ spread by rating**: 7.83 rating points a stroke; sigma 4.59 -1.64 per 100 rating points
 - **+ recent form**: 7.82 rating points a stroke; form -0.48 strokes per 10 points; sigma 4.56

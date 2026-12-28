@@ -1,8 +1,7 @@
 """Recalibrate the score model against actual 2026 rounds.
 
 The simulation's two physics constants are inherited from the 2021 model:
-RATING_PTS_PER_STROKE = 6 (how many rating points equal one stroke per round)
-and ROUND_SD = 6.82 (per-round noise). This fits both from every completed
+6 rating points a stroke per round and a per-round noise of 6.82. This fits both from every completed
 2026 round in the local cache and checks the event model's calibration:
 
     python -m dgpt.calibrate
@@ -21,7 +20,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from . import config, live_api, schedule, simulate
+from . import config, live_api, schedule, scoremodel
 
 LIVE_CACHE = config.CACHE_DIR / "live"
 
@@ -231,9 +230,9 @@ def residual_obs(round_rows: list[dict], slope: float | None = None, *,
 def event_obs(obs: dict):
     """Per (event, player) event-level residuals: sum over rounds / sqrt(R).
 
-    The simulation draws an event's total in one shot with SD ROUND_SD*sqrt(R),
-    so its ROUND_SD is this quantity's SD (4.2 on this data; the forecast uses
-    4.5, see simulate.ROUND_SD), not the round residual's (3.65): within-event form correlation is the difference. Only players with
+    The simulation draws an event's total in one shot with SD level*sqrt(R), so
+    its level is this quantity's SD (4.2 on this data; the forecast uses 4.5,
+    see scoremodel.LIVE), not the round residual's (3.65): within-event form correlation is the difference. Only players with
     every round of the event scored are kept, so R is the event's own count.
     """
     import numpy as np
@@ -575,7 +574,7 @@ def main() -> None:
         print_variance_by_rating(rounds)
         return
 
-    print(f"current constants: RATING_PTS_PER_STROKE={simulate.RATING_PTS_PER_STROKE}  ROUND_SD={simulate.ROUND_SD}")
+    print(f"live model: rating points a stroke={scoremodel.LIVE.points_per_stroke}  spread={scoremodel.LIVE.spread_level}")
     overall = fit(rounds)
     print(f"\nOVERALL fit: rating_pts_per_stroke={overall['rating_pts_per_stroke']:.2f}  "
           f"round_sd={overall['round_sd']:.2f}  ({overall['n_rounds']} rounds, {overall['n_obs']} obs)")
@@ -587,10 +586,10 @@ def main() -> None:
         f = fit([r for r in rounds if r["cls"] == cls])
         print(f"  {cls:<11}: rpps={f['rating_pts_per_stroke']:.2f}  sd={f['round_sd']:.2f}  ({f['n_rounds']} rounds)")
 
-    cur_rpps = simulate.RATING_PTS_PER_STROKE
+    cur_rpps = scoremodel.LIVE.points_per_stroke
     cur_rpps = cur_rpps.get("MPO", 6.0) if isinstance(cur_rpps, dict) else cur_rpps
     print("\nPIT (should be ~10% per bucket; peaked middle = SD too wide, fat ends = too narrow)")
-    for label, cur in (("current", (cur_rpps, simulate.ROUND_SD)),
+    for label, cur in (("current", (cur_rpps, scoremodel.LIVE.spread_level)),
                        ("refit", (overall["rating_pts_per_stroke"], overall["round_sd"]))):
         vals = pit(rounds, *cur)
         cells = " ".join(f"{frac:.0%}" for _, frac in pit_table(vals))

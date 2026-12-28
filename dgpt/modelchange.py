@@ -2,7 +2,7 @@
 
 predictions/model_changes.csv holds one row per score model the forecast has
 run, in order: when it first ran (`at`, the same clock as the snapshots'
-`taken_at`), the one-line description `simulate.model_signature()` gives of
+`taken_at`), the one-line description `scoremodel.LIVE.signature()` gives of
 it, and a note. The refresh calls `record()` before it simulates: when the
 model in force differs from the last row's, it appends one. The movers panel
 asks `between()` whether a window's two snapshots straddle a change, and
@@ -16,7 +16,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 
-from . import config
+from . import config, scoremodel
 
 PATH = config.REPO_ROOT / "predictions" / "model_changes.csv"
 FIELDS = ["at", "model", "note"]
@@ -32,8 +32,7 @@ def history() -> list[dict]:
 
 def record(note: str = "", now: str | None = None) -> str:
     """Append the model in force if it is not the last one recorded; a log line."""
-    from . import simulate
-    model = simulate.model_signature()
+    model = scoremodel.LIVE.signature()
     rows = history()
     if rows and rows[-1]["model"] == model:
         return "score model: unchanged"
