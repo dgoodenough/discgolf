@@ -175,8 +175,7 @@ def test_record_shifts_the_drawn_rating_by_the_lab_weights(monkeypatch):
     got = scoremodel.LIVE.ratings("MPO", [1, 2, 3], [1000.0, 1000.0, 1000.0])
     w, k = record.WEIGHT["MPO"], scoremodel.LIVE.points_per_stroke["MPO"]
     assert got[0] == pytest.approx(1000 + 2.0 * w["lag_0_60"] * k)   # beat the rating lately
-    assert got[1] == pytest.approx(1000 - w["lag_60_180"] * k)        # premium carries 0
-    assert w["premium"] == 0.0
+    assert got[1] == pytest.approx(1000 - (w["premium"] + w["lag_60_180"]) * k)
     assert got[2] == 1000.0                                            # no archived holes
 
 

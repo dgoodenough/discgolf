@@ -92,7 +92,7 @@ def _played(div: str, origin: lag.Entry, later: lag.Entry) -> float:
     """How the player played at `later`, against the field, in rating points
     relative to the origin rating (positive: better than it said)."""
     per_hole = later.resid / later.holes + (origin.rating - later.rating) * holes.HOLE_SLOPE[div]
-    return -per_hole * 18 * K[div]
+    return -per_hole / holes.HOLE_SLOPE[div]      # back at the price the residuals were taken at
 
 
 def build(events):

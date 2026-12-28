@@ -158,6 +158,46 @@ def scales(history, names) -> dict:
     return out
 
 
+class _Means:
+    """Each attribute's mean on its common scale over the events added so far:
+    np.mean(standardised(...)) over all of them, from running sums. Going back
+    over every earlier hole for each new event was most of the live refresh's
+    time in here once it read five seasons."""
+
+    def __init__(self, names):
+        self.rows = 0
+        self.names = names
+        self.raw = {n: [0.0, 0] for n in names}                      # sum and count where known
+        self.feet = defaultdict(lambda: [0.0, 0])                    # the same for length, by par
+
+    def add(self, e) -> None:
+        self.rows += len(e.h_no)
+        for n in self.names:
+            v = attribute(e, n)
+            known = ~np.isnan(v)
+            if n == "length":
+                for p in np.unique(e.h_par[known]):
+                    at = known & (e.h_par == p)
+                    self.feet[int(p)][0] += float(v[at].sum())
+                    self.feet[int(p)][1] += int(at.sum())
+            else:
+                self.raw[n][0] += float(v[known].sum())
+                self.raw[n][1] += int(known.sum())
+
+    def on(self, scale: dict) -> dict[str, float]:
+        out = {}
+        for n in self.names:
+            total, count = self.raw[n]
+            if n == "length":
+                typical = scale["length_by_par"]
+                total = sum(s - c * typical[p] for p, (s, c) in self.feet.items()) / 100.0
+            elif n not in BUILT_IN:
+                mean, sd = scale[n]
+                total = (total - count * mean) / sd if sd > 0 else 0.0
+            out[n] = total / self.rows if self.rows else float("nan")
+        return out
+
+
 def hole_columns(e, names, scale) -> np.ndarray:
     """(m, 1 + len(names)): an intercept, then each named attribute, per hole row."""
     cols = [np.ones(len(e.h_no))] + [standardised(e, n, scale) for n in names]
@@ -232,14 +272,14 @@ def add_skills(events, names=None, shrink: float = SKILL_SHRINK, clip: float | N
         hist_scale = {}
         sums = {n: (defaultdict(float), defaultdict(float), defaultdict(float)) for n in names}
         normal = {n: [0.0, 0.0] for n in names}
-        added = 0
+        added, means = 0, _Means(names)
         for e in sorted(evs, key=lambda e: e.start):
             while added < len(order) and order[added].end < e.start:
                 b = order[added]
                 added += 1
                 hist_scale = scales(order[:added], names)
-                hist_scale["means"] = {n: float(np.mean(np.concatenate(
-                    [standardised(x, n, hist_scale) for x in order[:added]]))) for n in names}
+                means.add(b)
+                hist_scale["means"] = means.on(hist_scale)
                 y, x = relative(b)
                 resid = y + x * HOLE_SLOPE[div]
                 for n in names:

@@ -121,9 +121,9 @@ function projNotesHtml(d, view) {
         <li>Player ratings as they stand today: nobody improves, declines or turns pro.</li>
         <li>Attendance as a rate: each player plays the same <i>share</i> of US, European
           and JomezPro stops as in ${m.base_season}, so a bigger calendar means more starts. Months lost to a long absence
-          don't count against that share.</li>
+          don't count against that share, and some players won't be back at all.</li>
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
-          round in ${m.division}, fitted on every completed ${m.base_season} round, with a
+          round in ${m.division}, fitted on every tour event from 2022 to ${m.base_season}, with a
           ${m.round_sd}-stroke event-level spread${m.sd_shape ? " that narrows as rating rises" : ""}.</li>
         <li>The ${m.base_season} field: ${m.roster_size} players with a standings row and a
           rating. No 2027 rookies.</li>

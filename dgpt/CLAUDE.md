@@ -216,8 +216,7 @@ the evictable results cache. A few event-divisions per refresh
 never ran has no schedule file: `--discover` builds `data/archive/<season>/
 schedule.csv` from PDGA's public event search (2022 to 2025 are archived this
 way; their classes come from event names, and only 2025 has `throws.csv`). The lab
-reads every season; the live model reads only `lab/data.py`'s `LIVE_SINCE` on,
-the seasons its weights were fitted on. `ages.py` reads
+and the live model read every season. `ages.py` reads
 `data/player_ages.csv` (ages as a published list printed them on a date, matched
 to PDGA numbers by exact name through the archive); a player not on it has no
 known age, and `ages.age_on` returns None.
@@ -330,13 +329,17 @@ model rating with the lag. Three are about the player at a course, so
 `ScoreModel.at_event` gives each event its own ratings
 (`players[].course_shift` in the bundle); the course comes from the season file's
 `venues`, by calendar id. Doubles, the play-in and events with no venue use the
-plain model rating. Refit with `python -m dgpt.lab.signals` and paste the block it
-ends with. `python -m dgpt.signals --event 270022` lists who moves and why.
+plain model rating. Refit with `python -m dgpt.lab.core` first (`points_per_stroke`,
+`record.WEIGHT`), then `python -m dgpt.lab.signals`, and paste the block it ends with. `python -m dgpt.signals --event 270022` lists who moves and why.
 `throws.csv` is not collected by the refresh: run `python -m dgpt.throws --season
 <year>` now and then to keep `style` current.
 
 `availability.py` is long absences (injury, family, a break): each player is
-available or out, read off attendance alone, since nobody publishes who is hurt.
+available, out, or gone for the season (`Model.away`: decided at the turn of the
+year, likelier for players who were there less and, in MPO, for lower ratings),
+read off attendance alone, since nobody publishes who is hurt. Being on any
+published list clears `gone`. Given ratings, a player's rate leans on players rated
+like them (`fields.NEARBY`) instead of on the whole tour.
 `read` gives the rates `fields.play_probabilities` uses (P(plays | available), so
 a lost summer does not read as part-time) and how likely each player is out now;
 `Paths.draw` gives whole absences per simulated season, which `simulate` and
@@ -432,7 +435,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 842 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 853 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

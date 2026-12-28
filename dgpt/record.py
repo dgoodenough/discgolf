@@ -1,4 +1,4 @@
-"""Tour premium and rating lag, for the score model. Off by default.
+"""Tour premium and rating lag, for the score model.
 
 A player's strokes beyond their rating at tour events mix two things, and the
 model lab measures them apart (dgpt/lab/lag.py, notes/MODEL_IDEAS.md §3,
@@ -6,22 +6,22 @@ notes/LAB.md):
 
     premium      how they play at tour events against a rating that has caught
                  up (the one they held six months or more later): the "raises
-                 their game on tour" effect. The lab finds none, so the switch
-                 gives it no weight; it is computed so it can be looked at.
+                 their game on tour" effect. Two seasons showed none; five
+                 show a small one.
     lag          how they have played against the rating they held at the
                  time, in events that ended in the last 60 days, and 60 to 180
-                 days ago: the rating not having caught up yet. Real in FPO,
-                 small in MPO, and it fades with the event's age.
+                 days ago: the rating not having caught up yet. It fades
+                 with the event's age.
 
 A score model carries it as `lag` (dgpt/scoremodel.py): None, or WEIGHT below, the share
 of each component that carries into the next event, as the lab fitted it.
-When on, every score draw uses a *model rating*:
+With it, every score draw uses a *model rating*:
 
     model rating = rating - (sum of weight x component, strokes a round) x rating points a stroke
 
 so an FPO player who has beaten their rating by two strokes a round over the
-last 60 days plays about 7 points above it. Between seasons the last-60-days
-window is empty, so the switch moves little until the season is under way. The official rating is still what
+last 60 days plays about 5 points above it. Between seasons the last-60-days
+window is empty, so the lag moves little until the season is under way. The official rating is still what
 the site shows, the history records and players[].rating exports.
 
 Everything here reads only the tracked round archive (data/archive/<season>/,
@@ -42,15 +42,11 @@ import numpy as np
 
 from .lab import lag
 
-# The lab's fitted carries, 2025-2026 archive on at-event ratings: notes/LAB.md,
-# "+ rating lag, last 180 days (the forecast switch's shape)". Refit by
-# rerunning `python -m dgpt.lab` and copying that line's weights. The premium
-# is computed (and listed by the CLI) but carries nothing: it earned nothing in
-# the lab, alone or beside the lag. Its fitted weights there, 0.20 MPO / 0.11
-# FPO, are what to try if a later archive says otherwise.
+# Fitted on 2022-2026, together with what a stroke is worth and beside the small
+# signals: refit with `python -m dgpt.lab.core` (notes/LAB_CORE.md).
 WEIGHT = {
-    "MPO": {"premium": 0.0, "lag_0_60": 0.26, "lag_60_180": 0.04},
-    "FPO": {"premium": 0.0, "lag_0_60": 0.46, "lag_60_180": 0.19},
+    "MPO": {"premium": 0.24, "lag_0_60": 0.30, "lag_60_180": 0.14},
+    "FPO": {"premium": 0.22, "lag_0_60": 0.34, "lag_60_180": 0.14},
 }
 
 
@@ -59,7 +55,7 @@ def _ledgers() -> dict[str, dict[int, list[lag.Entry]]]:
     """{division: {pdga: archived entries in start order}}, read once."""
     from .lab import data
     out: dict[str, dict[int, list[lag.Entry]]] = {"MPO": {}, "FPO": {}}
-    for (div, p), entries in lag.ledger(data.load(data.live_seasons(), features=False)).items():
+    for (div, p), entries in lag.ledger(data.load(features=False)).items():
         out.setdefault(div, {})[p] = entries
     return out
 
@@ -100,7 +96,7 @@ def main(argv=None) -> None:
     from . import ratings as current, scoremodel
     from .lab import data
 
-    names = {int(p): n for e in data.load(data.live_seasons(), features=False) if e.division == args.division
+    names = {int(p): n for e in data.load(features=False) if e.division == args.division
              for p, n in zip(e.pdga, e.names)}
     now = current.current(args.division)
     pdga = [p for p in _ledgers()[args.division] if now.get(p)]
