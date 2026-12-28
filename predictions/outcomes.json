@@ -26,6 +26,14 @@
      229526
     ]
    },
+   "finished_first": {
+    "k": 1,
+    "source": "final bundle",
+    "through": "2026-09-27",
+    "yes": [
+     48976
+    ]
+   },
    "made_cup": {
     "k": 20,
     "source": "final bundle",
@@ -155,6 +163,15 @@
      277832
     ]
    },
+   "mvp_bid": {
+    "k": 4,
+    "source": "final bundle",
+    "through": "2026-09-27",
+    "yes": [
+     77385,
+     85484
+    ]
+   },
    "won_cup": {
     "k": 1,
     "source": "final bundle",
@@ -198,6 +215,14 @@
      102119,
      122356,
      153363
+    ]
+   },
+   "finished_first": {
+    "k": 1,
+    "source": "final bundle",
+    "through": "2026-09-27",
+    "yes": [
+     75412
     ]
    },
    "made_cup": {
@@ -425,6 +450,17 @@
      145206,
      153363,
      158640
+    ]
+   },
+   "mvp_bid": {
+    "k": 8,
+    "source": "final bundle",
+    "through": "2026-09-27",
+    "yes": [
+     65266,
+     72844,
+     121715,
+     135125
     ]
    },
    "won_cup": {
