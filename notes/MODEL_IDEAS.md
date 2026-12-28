@@ -924,6 +924,78 @@ Next, in order of what each would buy:
    results pages the same way.
 6. **Weather**, which still needs a source.
 
+## 4. The lie on the hole being played (2026-12-28)
+
+**Built, graded, off.** Between hole scores the live forecast treats a player five
+feet from the basket and one in the woods alike. `dgpt/lies.py` reads where the disc
+lies from the round sheet the pipeline already fetches; `ScoreModel.remaining` puts
+strokes thrown plus strokes expected from there in place of the whole hole, with that
+lie's own spread. Turning it on is `lies=True` on `scoremodel.LIVE`.
+
+**What a lie is worth.** `data/lie_strokes.csv`, fitted on 22,060 cards of 2025 and
+2026 (`python -m dgpt.lies`). Strokes to hole out, MPO / FPO: circle 1 1.11 / 1.17,
+circle 2 1.82 / 1.95. Further out it goes by par, throws made and hole length.
+
+**The feet in the archive leak the outcome.** A made putt always has its distance; a
+missed one usually does not. Taken at face value, MPO makes 94% of putts from 45-66 ft
+in cards that never give a distance for a miss. On cards that do (judged on their other
+holes) it is 16%, and by band:
+
+| feet | 0-10 | 11-20 | 21-33 | 34-44 | 45-66 |
+|---|---|---|---|---|---|
+| MPO made (circle 1 to 33 ft, then circle 2) | 99% | 94% | 68% | 35% | 16% |
+
+Anything else built on throws.csv has to respect this. The backtest uses no feet at
+all, because a live putt has none until it is made (below).
+
+**The backtest** (`python -m dgpt.liereplay`): 90 final rounds of 48 tournaments,
+replayed on their tee times and frozen at 15 moments, each lie valued only from events
+that ended earlier, against the live model without its rating lag. "Measured" knows the
+lie of a random 23.5% of cards, about the share recorded throw by throw; "all" knows
+every recorded one. Change against today, negative is better, 95% intervals from
+resampling tournaments:
+
+| measure | today | measured | all |
+|---|---|---|---|
+| winner, -log P | 0.6739 | -0.0052 [-0.0098, -0.0009] | -0.0295 [-0.0441, -0.0166] |
+| win odds, Brier | 0.3650 | -0.0021 [-0.0046, +0.0004] | -0.0140 [-0.0216, -0.0069] |
+| projected final score, RMSE, players still out | 1.7526 | -0.0387 [-0.0465, -0.0317] | -0.1614 [-0.1868, -0.1381] |
+
+The bar, set beforehand: at "measured", the winner score better by 1% with an interval
+clear of zero, and nothing else worse. The gain is real but 0.8%, so **it misses the
+bar and stays off**. With every throw in time it would be 4.4%, and 12% over the last
+card's final two holes. So the open question is not the model but how many throws
+arrive before the hole is scored.
+
+(The clock inside a hole was corrected once, after a run on 2026 alone: it had spaced
+throws by how many the player went on to need, which gave the result away. The bar and
+the model did not change.)
+
+**How many throws arrive in time.** Throws carry database ids, which count up across
+every card. On 720 holes of 40 cards sampled from both seasons, 76% of holes had their
+throws numbered consecutively (entered together, almost certainly after the hole), and
+24% had at least one gap (169 holes: entered as play went on, wholly or in part). It
+goes by card and scorer: some cards are throw by throw all round, most not at all. In
+the gapped holes every putt that dropped had its distance and none of 68 that missed
+did, so the feet come with the make.
+
+**Established about PlayerThrowStatus**, on 22,411 finished cards: it is the last throw
+recorded; ThrowOrdinal counts throws; ThrowCount adds the penalties of earlier throws
+(it equals the hole's score); Distance is the length of the throw just made, not what
+is left. It can stop at a hole the scorer stopped recording and stay there. **Assumed**,
+because no sheet was ever saved mid-hole: that it updates during a hole at all, and
+that ThrowCount counts a penalty at once (if not, a first out-of-bounds is ignored
+rather than misread, but a later one on a hole already penalised would read one short).
+
+**Next, at the first live event of 2027.** The live loop saves each changed sheet in
+`data/cache/flight/`. After a round, run `python -m dgpt.lies --check
+data/cache/flight` where that cache is: it prints how many throws arrived before their
+hole was scored, any status not understood, and any hole that finished in fewer strokes
+than its lie implied. Turn `lies` on if more than about a third of the players mid-hole
+have one (the gain grows about in proportion, so that is where it clears 1%) and nothing
+is at odds. The caches from the 2026 season's last live rounds may still hold such
+sheets; the same command would settle it sooner.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

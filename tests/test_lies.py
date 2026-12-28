@@ -278,6 +278,10 @@ def test_the_replay_stops_a_card_where_the_clock_does():
     cur, rem, where = liereplay.freeze(f, 4.4)
     assert cur.tolist() == [-2 + 5, 4] and rem.tolist() == [13 / 18, 14 / 18]
     assert where == [lies.Lie(2, 1, None, 3, 350.0, 1), None]     # no distance: a live putt has none
+    # two throws in on the clock is still only two, however many they went on to need
+    assert liereplay.freeze(f, 4.7)[2][0] == lies.Lie(3, 3, None, 3, 350.0, 2)
+    cur, rem, where = liereplay.freeze(f, 4.9)                    # and after three they are in
+    assert where[0] is None and rem[0] == 12 / 18
     cur, rem, where = liereplay.freeze(f, 30)
     assert cur.tolist() == f.total.tolist() and not rem.any() and where == [None, None]
 

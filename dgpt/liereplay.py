@@ -3,9 +3,11 @@
     python -m dgpt.liereplay [--archive DIR]      # by hand, a minute or two
 
 Every archived final round is played again on the clock. Cards go off at their
-real tee times and take PACE minutes a hole, throws evenly spaced within it. At
-FREEZES moments (set by how far the last card out has got) the event is frozen,
-and the score model forecasts the finish three ways:
+real tee times and take PACE minutes a hole. Within a hole the clock says how
+many throws a player has made from its par alone, never from how many they went
+on to need; whoever is in by then has the hole on their score, in every
+forecast. At FREEZES moments (set by how far the last card out has got) the
+event is frozen, and the score model forecasts the finish three ways:
 
     today      from hole scores alone, as the site does now
     all        knowing the lie of everyone whose throws were recorded
@@ -41,6 +43,7 @@ import numpy as np
 from . import archive, lies, scoremodel
 
 PACE = 14.0                         # minutes a hole: an 18-hole round in about 4h10
+# holes played by the last card, on an 18-hole layout (scaled for a shorter one)
 FREEZES = [hole + part for hole in (4, 9, 13, 16, 17) for part in (0.35, 0.65, 0.9)]
 COVERAGE = 0.235                    # notes/MODEL_IDEAS.md §4: 169 of 720 holes sampled
 DRAWS = 10                          # random choices of which cards are covered
@@ -133,21 +136,22 @@ def finals(year: int, root: Path | None = None) -> list[Final]:
 
 def freeze(f: Final, at: float) -> tuple[np.ndarray, np.ndarray, list]:
     """(score so far, rounds left, lie or None) per player when the last card
-    has played `at` holes."""
+    has played `at` holes of 18."""
     cur, rem, where = f.before.astype(float).copy(), np.zeros(len(f.scores)), []
     for i, (scores, pars) in enumerate(zip(f.scores, f.pars)):
         n = len(scores)
-        gone = min(max(at - f.tee[i] / PACE, 0.0), n)
+        gone = min(max(at * n / 18 - f.tee[i] / PACE, 0.0), n)
         done = int(gone)
+        made = int((gone - done) * (pars[done] + 0.5)) if done < n else 0
+        hole = f.holes[i][done] if done < n else []
+        if made and made >= (len(hole) or scores[done]):
+            done, made = done + 1, 0                      # in already
         cur[i] += sum(scores[:done]) - sum(pars[:done])
         rem[i] = (n - done) / 18
         lie = None
-        if done < n and f.holes[i][done]:
-            hole = f.holes[i][done]
-            made = int((gone - done) * len(hole))
-            if made:
-                taken = made + sum(t.strokes for t in hole[:made])
-                lie = lies.Lie(taken, hole[made - 1].lie[0], None, pars[done], f.lengths[i][done], made)
+        if made and hole:
+            taken = made + sum(t.strokes for t in hole[:made])
+            lie = lies.Lie(taken, hole[made - 1].lie[0], None, pars[done], f.lengths[i][done], made)
         where.append(lie)
     return cur, rem, where
 
@@ -180,6 +184,8 @@ def grade(f: Final, table: dict, model: scoremodel.ScoreModel, rng: np.random.Ge
     for at in FREEZES:
         cur, rem, where = freeze(f, at)
         playing = rem > 0
+        if not playing.any():
+            continue
         used += sum(w is not None for w in where)
         out_there += int(playing.sum())
 
