@@ -42,7 +42,7 @@ cross-check) skips the day's snapshot rather than recording it.
 
 The pipeline grades these itself: `dgpt/scorecard.py` runs on every refresh,
 records each market's outcome in `outcomes.json` once it is decided (who made
-the Cup field, the auto bids, the GMC and MVP Open fields, the Cup winner, and
+the Cup field, the auto bids, the No. 1 seed, the MVP Bids, the GMC and MVP Open fields, the Cup winner, and
 the last snapshot date that still counts as a forecast), and publishes the
 grading as the site's Scorecard tab. `python -m dgpt.scorecard` prints the
 summary; `python -m dgpt.evaluate --division MPO` grades against the recorded
