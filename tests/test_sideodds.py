@@ -242,3 +242,18 @@ def test_a_live_points_event_outranks_an_odds_only_one(side, fake_api, monkeypat
     liveodds.write_json()
     out = json.loads(liveodds.OUT.read_text())["mpo"]
     assert out["tid"] == cup and "side" not in out
+
+
+def test_side_event_places_are_logged_for_the_whole_field(side, fake_api):
+    from dgpt import oddslog
+    stage(fake_api)
+    sideodds.build([])
+    assert "live projection log, 1 event(s) updated" in sideodds.record("MPO", n_sims=500)
+    (path,) = oddslog.LOG_DIR.glob("*/*-mpo.csv")
+    lines = path.read_text().splitlines()
+    header, rows = lines[0].split(","), [dict(zip(lines[0].split(","), x.split(","))) for x in lines[1:]]
+    assert header == oddslog.FIELDS
+    n = len(rows)
+    # everyone's mean place averages to the middle of the board, exactly
+    assert sum(float(r["mean_place"]) for r in rows) / n == pytest.approx((n + 1) / 2, abs=0.1)
+    assert all(int(r["q10"]) <= int(r["q50"]) <= int(r["q90"]) <= n for r in rows)

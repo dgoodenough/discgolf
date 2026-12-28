@@ -1,33 +1,48 @@
-"""The permanent record of the in-play odds, one block per quarter-hour.
+"""The permanent record of the live model's projections, one block per
+quarter-hour, for the whole field.
 
-`data/live_odds.csv` has every refresh, but only for the newest two events
-(`liveodds.KEEP_EVENTS`): it feeds a chart. Measuring the live model needs the
-odds themselves for every event, so that they can be graded again when the
-question changes (by round, by holes left, against a refitted model). This
-keeps them, thinned, in `data/live_odds_log/<season>/<tid>-<division>.csv`:
+`data/live_odds.csv` has every refresh, but only the contenders' win odds and
+only for the newest two events (`liveodds.KEEP_EVENTS`): it feeds a chart.
+Measuring the live model needs more. An event has one winner, so win odds
+build evidence slowly; every player has a finishing place, so the projected
+places build it fast. This keeps both, straight from the simulation, in
+`data/live_odds_log/<season>/<tid>-<division>.csv`:
 
-- the first block recorded in each clock quarter-hour, exactly as published;
-- the newest block, so a finished event's file ends where the recording did.
+    taken_at, pdga_number
+    thru, rem, place, cur      where they stood: holes played, rounds left,
+                               place, score (the Cup's head start included)
+    win                        P(wins)
+    mean_place                 mean simulated finishing place
+    q10 q25 q50 q75 q90        quantiles of it (simulate.PLACE_Q)
 
-One file per event, so a finished event's file never changes again. A
-quarter-hour with no block means nothing was recorded in it: `liveodds` writes
-only when the odds change, so the previous block still stood (or the loop was
-down, which this cannot tell apart). Players are left out as `liveodds` leaves
-them out: once someone has appeared, missing from a block means 0% in it.
+The simulation breaks every tie, so its places are 1, 2, 3...: grade a tied
+result against the span of places it covers. At the doubles event a place is
+the team's.
 
-Never fatal: `write` swallows its own failures, like `swings.write`.
+Kept: the first block recorded in each clock quarter-hour, exactly as
+published, and the newest one, so a finished event's file ends where the
+recording did. One file per event, so a finished event's file never changes
+again. A quarter-hour with no block means the projection had not changed, so
+the previous block still stood (or the loop was down, which this cannot tell
+apart).
+
+**The 2026 files are thinner.** They were cut from the git history of
+`live_odds.csv`, so they have no place columns, and a player who has appeared
+and is then missing from a block was at 0% in it.
+
+Never fatal: `record` turns its own failures into a workflow warning.
 """
 from __future__ import annotations
 
 import csv
 import datetime as dt
-from collections import defaultdict
 from pathlib import Path
 
 from . import config
 
 LOG_DIR = config.DATA_DIR / "live_odds_log"
-FIELDS = ["taken_at", "pdga_number", "thru", "rem", "place", "cur", "win"]
+QUANTILES = ["q10", "q25", "q50", "q75", "q90"]   # simulate.PLACE_Q, by name
+FIELDS = ["taken_at", "pdga_number", "thru", "rem", "place", "cur", "win", "mean_place", *QUANTILES]
 MINUTES = 15
 
 
@@ -36,14 +51,24 @@ def _slot(taken_at: str) -> int:
 
 
 def thin(rows: list[dict]) -> list[dict]:
-    """One event and division's rows, cut to the blocks worth keeping."""
+    """One file's rows, cut to the blocks worth keeping."""
     stamps = sorted({r["taken_at"] for r in rows})
     first: dict[int, str] = {}
     for t in stamps:
         first.setdefault(_slot(t), t)
     keep = {*first.values(), *stamps[-1:]}
-    out = [{k: str(r[k]) for k in FIELDS} for r in rows if r["taken_at"] in keep]
-    out.sort(key=lambda r: (r["taken_at"], int(r["pdga_number"])))
+    return [r for r in rows if r["taken_at"] in keep]
+
+
+def _block(stats: dict[int, dict], taken: str) -> list[dict]:
+    out = []
+    for pdga in sorted(stats):
+        st = stats[pdga]
+        row = {"taken_at": taken, "pdga_number": pdga, "thru": st.get("thru", 0), "rem": st["rem"],
+               "place": "" if st.get("place") is None else st["place"], "cur": st["cur"],
+               "win": st["win"], "mean_place": st["mean_place"],
+               **dict(zip(QUANTILES, st["place_q"], strict=True))}
+        out.append({k: str(v) for k, v in row.items()})
     return out
 
 
@@ -54,41 +79,34 @@ def _read(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def update(live_rows: list[dict]) -> int:
-    """Bring every event in `live_rows` up to date; returns files written.
+def _append(path: Path, block: list[dict]) -> bool:
+    """Add one block and re-thin; False if the projection has not changed."""
+    old = _read(path)
 
-    What a file already holds is merged in rather than replaced, so a live
-    history that has lost its early blocks cannot shorten the record."""
-    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
-    for r in live_rows:
-        groups[(str(r["tid"]), r["division"])].append(r)
-    written = 0
-    for (tid, div), rows in groups.items():
-        season = min(r["taken_at"] for r in rows)[:4]
-        path = LOG_DIR / season / f"{tid}-{div.lower()}.csv"
-        old = _read(path)
-        seen = {(r["taken_at"], r["pdga_number"]) for r in old}
-        new = thin(old + [r for r in rows if (r["taken_at"], str(r["pdga_number"])) not in seen])
-        if new == old:
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
-            w.writeheader()
-            w.writerows(new)
-        written += 1
-    return written
+    def shape(rows):
+        return [{k: r.get(k) for k in FIELDS[1:]} for r in rows]
+    if old and shape(r for r in old if r["taken_at"] == old[-1]["taken_at"]) == shape(block):
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(thin(old + block))
+    return True
 
 
-def write() -> str:
+def record(res, division: str) -> str:
+    """Log this refresh's projection of every live event in `res`."""
     try:
         from . import liveodds
-        return f"live odds log: {update(_read(liveodds.HISTORY))} event files updated"
+        taken = liveodds._now()
+        n = 0
+        for tid, stats in sorted(res.live_stats.items()):
+            if stats:
+                path = LOG_DIR / str(config.SEASON) / f"{tid}-{division.lower()}.csv"
+                n += _append(path, _block(stats, taken))
+        return f"{division}: live projection log, {n} event(s) updated"
     except Exception as e:  # noqa: BLE001 - never fails the publish
-        # loud on the run: a gap here is only recoverable from git history
-        print(f"::warning::live odds log skipped ({type(e).__name__}: {e})")
-        return "live odds log: skipped"
-
-
-if __name__ == "__main__":
-    print(write())
+        # loud on the run: nothing else keeps these numbers
+        print(f"::warning::{division} live projection log skipped ({type(e).__name__}: {e})")
+        return f"{division}: live projection log skipped"

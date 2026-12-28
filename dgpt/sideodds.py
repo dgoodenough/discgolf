@@ -260,7 +260,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     sd = simulate.ROUND_SD * np.sqrt(rem) if psd is None else psd * np.sqrt(rem)
     n = len(pdga)
     wins = np.zeros(n, dtype=np.int64)
-    place_sum = np.zeros(n)
+    place_hist = np.zeros((n, n), dtype=np.int64)   # [player, place - 1]
     done = 0
     while done < n_sims:
         c = min(CHUNK, n_sims - done)
@@ -269,7 +269,8 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
         wins += np.bincount(order[:, 0], minlength=n)
         place = np.empty_like(order)
         place[np.arange(c)[:, None], order] = np.arange(1, n + 1)[None, :]
-        place_sum += place.sum(axis=0)
+        place_hist += np.bincount((np.arange(n)[None, :] * n + place - 1).ravel(),
+                                  minlength=n * n).reshape(n, n)
         done += c
 
     stats = {
@@ -279,7 +280,8 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
             "thru": int(state[p].get("thru") or 0),
             "place": state[p].get("place"),
             "win": round(float(wins[j] / n_sims), 4),
-            "mean_place": round(float(place_sum[j] / n_sims), 1),
+            "mean_place": round(float((place_hist[j] * np.arange(1, n + 1)).sum() / n_sims), 1),
+            "place_q": simulate.place_quantiles(place_hist[j]),
         }
         for j, p in enumerate(pdga)
     }
@@ -405,7 +407,7 @@ def record(division: str, n_sims: int = DEFAULT_SIMS, ctx=None) -> str:
     Never raises — the failure is printed as a workflow warning, so it shows on
     the run without turning the forecast's publish red.
     """
-    from . import liveodds  # imports this module for write_json
+    from . import liveodds, oddslog  # liveodds imports this module for write_json
 
     try:
         live = [r for r in (ctx.side_live if ctx else live_events()) if r[division.lower()]]
@@ -417,7 +419,7 @@ def record(division: str, n_sims: int = DEFAULT_SIMS, ctx=None) -> str:
                   f"field's lowest rating: {', '.join(who)}")
         if not res.live_stats:
             return f"{division}: odds-only event live, no scores readable yet"
-        return "odds-only " + liveodds.record(res, division)
+        return f"odds-only {liveodds.record(res, division)}; {oddslog.record(res, division)}"
     except Exception as exc:  # noqa: BLE001 - a side panel never fails the run
         print(f"::warning::{division} odds-only events skipped ({type(exc).__name__}: {exc})")
         return f"{division}: odds-only events skipped"

@@ -152,6 +152,16 @@ MAX_HIST_RANK = 50   # per-position histogram depth for the app
 # depth. At 130 that was already short of Ledgestone's 156 MPO; Pro Worlds
 # runs ~200 across two courses.
 LIVE_CAP = 230
+# Quantiles of a live player's simulated finishing place, kept by dgpt.oddslog
+# to grade the live model on every player rather than on one winner an event.
+PLACE_Q = (0.10, 0.25, 0.50, 0.75, 0.90)
+
+
+def place_quantiles(hist: np.ndarray) -> list[int]:
+    """The place at each of PLACE_Q, from one player's counts by place (1st
+    first): the best place that at least that share of the sims reached."""
+    cum = np.cumsum(hist)
+    return [int(np.searchsorted(cum, f * cum[-1])) + 1 for f in PLACE_Q]
 
 
 @dataclass
@@ -1495,6 +1505,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
                 "place": live.place.get(ev_i, {}).get(j),   # current standing
                 "win": round(float(w[0] / tot), 4),
                 "mean_place": round(float((places * w).sum() / tot), 1),
+                "place_q": place_quantiles(w),   # not exported (export.py)
                 "mean_pts": round(float((pts_by_place * w).sum() / tot), 1),
                 "pre_place": int(np.median(pre_place)),
                 "pre_pts": round(float(np.median(pts_by_place[pre_place - 1])), 1),

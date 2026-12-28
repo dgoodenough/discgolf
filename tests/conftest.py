@@ -155,6 +155,7 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     monkeypatch.setattr(sideodds, "SIDE_CSV", tmp_path / "_side" / "side_events.csv")
     # Tracked append-only captures: never let a test append to the real ones.
     monkeypatch.setattr(ratings, "ARCHIVE_FILE", tmp_path / "_capture" / "ratings_archive.csv")
+    monkeypatch.setattr(oddslog, "LOG_DIR", tmp_path / "_capture" / "live_odds_log")
     monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
     monkeypatch.setattr(archive, "ROOT", tmp_path / "_capture" / "archive")
     monkeypatch.setattr(modelchange, "PATH", tmp_path / "_capture" / "model_changes.csv")
