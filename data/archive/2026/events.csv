@@ -1,0 +1,52 @@
+season,tournament_id,division,name,cls,tier,start_date,end_date,location,country,time_zone,sheets,rounds,entrants,captured
+2026,96401,MPO,DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast,elite,Disc Golf Pro Tour,2026-02-27,2026-03-01,"Brooksville, Florida",United States,America/New_York,1;2;3,3,96,2026-12-27
+2026,96401,FPO,DGPT - Discraft’s Supreme Flight Open Presented by Florida’s Adventure Coast,elite,Disc Golf Pro Tour,2026-02-27,2026-03-01,"Brooksville, Florida",United States,America/New_York,1;2;3,3,44,2026-12-27
+2026,96402,MPO,DGPT - MVP Big Easy Open presented by Flight Factory,elite,Disc Golf Pro Tour,2026-03-13,2026-03-15,"New Orleans, Louisiana",United States,America/Chicago,1;2;3,3,99,2026-12-27
+2026,96402,FPO,DGPT - MVP Big Easy Open presented by Flight Factory,elite,Disc Golf Pro Tour,2026-03-13,2026-03-15,"New Orleans, Louisiana",United States,America/Chicago,1;2;3,3,37,2026-12-27
+2026,96403,MPO,DGPT - Queen City Classic presented by Another Round,elite,Disc Golf Pro Tour,2026-03-27,2026-03-29,"Charlotte, North Carolina",United States,America/New_York,1;2;3,3,112,2026-12-27
+2026,96403,FPO,DGPT - Queen City Classic presented by Another Round,elite,Disc Golf Pro Tour,2026-03-27,2026-03-29,"Charlotte, North Carolina",United States,America/New_York,1;2;3,3,52,2026-12-27
+2026,97336,MPO,2026 PDGA Champions Cup Presented by Vessi,major,Major,2026-04-09,2026-04-12,"Lynchburg & Bedford County, Virginia",United States,America/New_York,1;2;3;12,4,100,2026-12-27
+2026,97336,FPO,2026 PDGA Champions Cup Presented by Vessi,major,Major,2026-04-09,2026-04-12,"Lynchburg & Bedford County, Virginia",United States,America/New_York,1;2;3;12,4,48,2026-12-27
+2026,96404,MPO,DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs,elite,Disc Golf Pro Tour,2026-04-17,2026-04-19,"Jonesboro, Arkansas",United States,America/Chicago,1;2;3,3,109,2026-12-27
+2026,96404,FPO,DGPT - Play it Again Sports Jonesboro Open presented by Westside Discs,elite,Disc Golf Pro Tour,2026-04-17,2026-04-19,"Jonesboro, Arkansas",United States,America/Chicago,1;2;3,3,38,2026-12-27
+2026,96407,MPO,DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf,elite,Disc Golf Pro Tour,2026-04-24,2026-04-26,"Liberty, Missouri",United States,America/Chicago,1;2;12,3,108,2026-12-27
+2026,96407,FPO,DGPT - GRIPeq 44th Kansas City Wide Open presented by Nexus Disc Golf,elite,Disc Golf Pro Tour,2026-04-24,2026-04-26,"Liberty, Missouri",United States,America/Chicago,1;2;12,3,40,2026-12-27
+2026,102001,MPO,DGPT JomezPro - Innova presents WACO powered by Legit Disc Golf,jomez,A-Tier,2026-05-01,2026-05-03,"Waco, Texas",United States,America/Chicago,1;2;3,3,113,2026-12-27
+2026,102001,FPO,DGPT JomezPro - Innova presents WACO powered by Legit Disc Golf,jomez,A-Tier,2026-05-01,2026-05-03,"Waco, Texas",United States,America/Chicago,1;2;3,3,34,2026-12-27
+2026,96408,MPO,DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East,elite_plus,Disc Golf Pro Tour,2026-05-07,2026-05-10,"Austin, Texas",United States,America/Chicago,1;2;3;12,4,108,2026-12-27
+2026,96408,FPO,DGPT+ Barbasol Open at Austin presented by Hampton Inn/Home2 Suites Austin East,elite_plus,Disc Golf Pro Tour,2026-05-07,2026-05-10,"Austin, Texas",United States,America/Chicago,1;2;3;12,4,50,2026-12-27
+2026,96409,MPO,DGPT+ / WGE - OTB Open by MVP Disc Sports,elite_plus,Disc Golf Pro Tour,2026-05-21,2026-05-24,"Stockton, California",United States,America/Los_Angeles,1;2;3;12,4,108,2026-12-27
+2026,96409,FPO,DGPT+ / WGE - OTB Open by MVP Disc Sports,elite_plus,Disc Golf Pro Tour,2026-05-21,2026-05-24,"Stockton, California",United States,America/Los_Angeles,1;2;3;12,4,45,2026-12-27
+2026,98193,MPO,DGPT JomezPro - Discraft Cascade Challenge,jomez,A-Tier,2026-05-29,2026-05-31,"Shelton, Washington",United States,America/Los_Angeles,1;2;3,3,100,2026-12-27
+2026,98193,FPO,DGPT JomezPro - Discraft Cascade Challenge,jomez,A-Tier,2026-05-29,2026-05-31,"Shelton, Washington",United States,America/Los_Angeles,1;2;3,3,37,2026-12-27
+2026,96410,MPO,DGPT+ Northwest Championship Presented by Latitude 64°,elite_plus,Disc Golf Pro Tour,2026-06-04,2026-06-07,"Portland, Oregon",United States,America/Los_Angeles,1;2;3;12,4,111,2026-12-27
+2026,96410,FPO,DGPT+ Northwest Championship Presented by Latitude 64°,elite_plus,Disc Golf Pro Tour,2026-06-04,2026-06-07,"Portland, Oregon",United States,America/Los_Angeles,1;2;3;12,4,44,2026-12-27
+2026,97339,MPO,2026 PDGA European Open,major,Major,2026-06-18,2026-06-21,"Tallinn, 37, Estonia",Estonia,Europe/Helsinki,1;2;3;12,4,112,2026-12-27
+2026,97339,FPO,2026 PDGA European Open,major,Major,2026-06-18,2026-06-21,"Tallinn, 37, Estonia",Estonia,Europe/Helsinki,1;2;3;12,4,45,2026-12-27
+2026,96411,MPO,DGPT - Swedish Open presented by Kastaplast,elite,Disc Golf Pro Tour,2026-06-26,2026-06-28,"Boras, Sweden",Sweden,Europe/Amsterdam,1;2;3,3,112,2026-12-27
+2026,96411,FPO,DGPT - Swedish Open presented by Kastaplast,elite,Disc Golf Pro Tour,2026-06-26,2026-06-28,"Boras, Sweden",Sweden,Europe/Amsterdam,1;2;3,3,46,2026-12-27
+2026,96412,MPO,DGPT - Ale Open presented by Discraft,elite,Disc Golf Pro Tour,2026-07-03,2026-07-05,"Nol, Sweden",Sweden,Europe/Amsterdam,1;2;3,3,112,2026-12-27
+2026,96412,FPO,DGPT - Ale Open presented by Discraft,elite,Disc Golf Pro Tour,2026-07-03,2026-07-05,"Nol, Sweden",Sweden,Europe/Amsterdam,1;2;3,3,47,2026-12-27
+2026,96413,MPO,DGPT - Heinola Open presented by MVP,elite,Disc Golf Pro Tour,2026-07-10,2026-07-12,"Heinola, Finland",Finland,Europe/Helsinki,1;2;3,3,105,2026-12-27
+2026,96413,FPO,DGPT - Heinola Open presented by MVP,elite,Disc Golf Pro Tour,2026-07-10,2026-07-12,"Heinola, Finland",Finland,Europe/Helsinki,,0,0,2026-12-27
+2026,97341,FPO,2026 PDGA United States Women's Disc Golf Championships,major,Major,2026-07-16,2026-07-19,"Salt Lake City, Utah",United States,America/Denver,1;2;3;12,4,77,2026-12-27
+2026,100195,MPO,DGPT JomezPro Champions Landing Open presented by Dynamic Discs,jomez,A-Tier,2026-07-24,2026-07-26,"Emporia, Kansas",United States,America/Chicago,1;2;3,3,76,2026-12-27
+2026,100195,FPO,DGPT JomezPro Champions Landing Open presented by Dynamic Discs,jomez,A-Tier,2026-07-24,2026-07-26,"Emporia, Kansas",United States,America/Chicago,1;2;3,3,14,2026-12-27
+2026,96414,MPO,DGPT+ Ledgestone Open,elite_plus,Disc Golf Pro Tour,2026-07-30,2026-08-02,"Peoria, Illinois",United States,America/Chicago,1;2;3;12,4,156,2026-12-27
+2026,96414,FPO,DGPT+ Ledgestone Open,elite_plus,Disc Golf Pro Tour,2026-07-30,2026-08-02,"Peoria, Illinois",United States,America/Chicago,1;2;3;12,4,55,2026-12-27
+2026,96415,MPO,DGPT - Discmania Challenge presented by TruBank,elite,Disc Golf Pro Tour,2026-08-07,2026-08-09,"Indianola, Iowa",United States,America/Chicago,1;2;3,3,116,2026-12-27
+2026,96415,FPO,DGPT - Discmania Challenge presented by TruBank,elite,Disc Golf Pro Tour,2026-08-07,2026-08-09,"Indianola, Iowa",United States,America/Chicago,1;2;3,3,50,2026-12-27
+2026,96416,MPO,2026 DGPT Doubles Championship at The Preserve presented by Simon Line,doubles,Disc Golf Pro Tour,2026-08-14,2026-08-16,"Clearwater, Minnesota",United States,America/Chicago,1;2;3,3,56,2026-12-27
+2026,96416,FPO,2026 DGPT Doubles Championship at The Preserve presented by Simon Line,doubles,Disc Golf Pro Tour,2026-08-14,2026-08-16,"Clearwater, Minnesota",United States,America/Chicago,1;2;3,3,20,2026-12-27
+2026,97344,MPO,2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm,major,Major,2026-08-26,2026-08-30,"Milford, Michigan",United States,America/New_York,1;2;3;4;12,5,208,2026-12-27
+2026,97344,FPO,2026 PDGA Professional Disc Golf World Championships presented by 1st Phorm,major,Major,2026-08-26,2026-08-30,"Milford, Michigan",United States,America/New_York,1;2;3;4;12,5,92,2026-12-27
+2026,96417,MPO,DGPT - LWS Open at Idlewild,elite,Disc Golf Pro Tour,2026-09-04,2026-09-06,"Burlington, Kentucky",United States,America/New_York,1;2;3,3,100,2026-12-27
+2026,96417,FPO,DGPT - LWS Open at Idlewild,elite,Disc Golf Pro Tour,2026-09-04,2026-09-06,"Burlington, Kentucky",United States,America/New_York,1;2;3,3,43,2026-12-27
+2026,96418,MPO,DGPT Playoffs - Green Mountain Championship presented by Discmania,playoff,Disc Golf Pro Tour,2026-09-17,2026-09-20,"Jeffersonville, Vermont",United States,America/New_York,1;2;3;4,4,78,2026-12-27
+2026,96418,FPO,DGPT Playoffs - Green Mountain Championship presented by Discmania,playoff,Disc Golf Pro Tour,2026-09-17,2026-09-20,"Jeffersonville, Vermont",United States,America/New_York,1;2;3;4,4,45,2026-12-27
+2026,96419,MPO,DGPT Playoffs - MVP Open x OTB,playoff,Disc Golf Pro Tour,2026-09-24,2026-09-27,"Leicester, Massachusetts",United States,America/New_York,1;2;3,3,76,2026-12-27
+2026,96419,FPO,DGPT Playoffs - MVP Open x OTB,playoff,Disc Golf Pro Tour,2026-09-24,2026-09-27,"Leicester, Massachusetts",United States,America/New_York,1;2;3,3,39,2026-12-27
+2026,96421,MPO,DGPT Playoffs - DGPT Powerball Cup,championship,Disc Golf Pro Tour,2026-10-15,2026-10-18,"Lynchburg, Virginia",United States,America/New_York,2;3;4;5,4,32,2026-12-27
+2026,96421,FPO,DGPT Playoffs - DGPT Powerball Cup,championship,Disc Golf Pro Tour,2026-10-15,2026-10-18,"Lynchburg, Virginia",United States,America/New_York,2;3;4;5,4,20,2026-12-27
+2026,97346,MPO,2026 United States Disc Golf Championship,odds_only,Major,2026-10-08,2026-10-11,"Rock Hill, South Carolina",United States,America/New_York,1;2;3;12,4,101,2026-12-27
+2026,102613,FPO,Throw Pink Women's Disc Golf Championship,odds_only,A-Tier,2026-10-08,2026-10-11,"Rock HIll, South Carolina",United States,America/New_York,1;2;3;12,4,46,2026-12-27

@@ -27,23 +27,30 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import (asis, config, fields, live_api, points, postseason, priorseason, ratings, schedule,
-               season, sideodds, standings)
+from . import (asis, config, context, fields, live_api, points, postseason, priorseason, ratings,
+               record, schedule, season, sideodds, standings)
 
 # Score-model constants, recalibrated against all completed 2026 rounds
 # (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
 # were 6.0 / 6.82: the MPO rating slope was spot-on (fit 6.01) but FPO
 # rating gaps are worth fewer strokes (fit 7.34), and the old SD nearly
-# doubled the real per-round noise. 4.2 is the event-level figure (pure
-# round noise is 3.65; the extra is within-event form correlation, which
-# matters because the sim draws event totals in one shot).
+# doubled the real per-round noise. That fit's event-level figure was 4.2
+# (pure round noise is 3.65; the extra is within-event form correlation,
+# which matters because the sim draws event totals in one shot).
+#
+# 4.5 since 2026-12-28. The 4.2 was fitted against ratings published after the
+# rounds, which explain them a little too well. Against the ratings players
+# held at the time (2025-2026 archive) the spread is x1.08 MPO, x1.07 FPO. At
+# the next event 4.5 puts 81% of totals in the central 80% (4.2: 78%); its
+# gain is clearest months ahead (notes/MODEL_IDEAS.md §2, LAB_HORIZON.md).
 RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
-ROUND_SD = 4.2
+ROUND_SD = 4.5
 
-# EXPERIMENTAL, OFF: rating-dependent noise (notes/MODEL_IDEAS.md item 1).
-# None is the published model — one ROUND_SD for everyone, and every draw
-# site below takes its original, unchanged branch. Set it to
-# SD_SHAPE_2026 to make a player's event-level SD
+# ON since 2026-12-27: rating-dependent noise (notes/MODEL_IDEAS.md item 1;
+# the lab grades it +0.0142 MPO / +0.0209 FPO log score over the flat spread,
+# MODEL_IDEAS §3). None is the model that published 2026 — one ROUND_SD for
+# everyone, and every draw site below takes its original branch.
+# SD_SHAPE_2026 makes a player's event-level SD
 #     ROUND_SD * clip(a + b * (rating - center), lo, hi)
 # i.e. the same calibrated level, reshaped so the better player is the more
 # consistent one. The shape is the full-2026 event-level linear fit
@@ -58,7 +65,7 @@ SD_SHAPE_2026 = {
     "MPO": {"center": 1020.0, "a": 0.9663, "b": -0.004882, "lo": 0.771, "hi": 1.284},
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
-SD_BY_RATING: dict | None = None
+SD_BY_RATING: dict | None = SD_SHAPE_2026
 
 
 def player_sd(division: str, ratings) -> np.ndarray | None:
@@ -68,6 +75,45 @@ def player_sd(division: str, ratings) -> np.ndarray | None:
     m = SD_BY_RATING[division]
     rel = np.clip(m["a"] + m["b"] * (np.asarray(ratings, dtype=float) - m["center"]), m["lo"], m["hi"])
     return ROUND_SD * rel
+
+
+# ON since 2026-12-27: each player's record against their rating, taken apart
+# into a tour premium and the rating's lag (dgpt/record.py, notes/MODEL_IDEAS.md
+# §3; the lab grades it +0.0042 MPO / +0.0272 FPO log score). record.WEIGHT is
+# {division: {component: share that carries}}; None is off. The score model
+# draws every player at their *model rating*, the official rating moved by
+# those components, and reads it wherever it read the rating: the field
+# average, the spread under SD_BY_RATING, doubles teams, the play-in, the Cup,
+# the pre-event display stats, side events (sideodds) and project.py. The
+# official rating stays what is shown and recorded; the bundle carries
+# players[].model_rating and meta.rating_record. Off, nothing reads the
+# archive and every number is the 2026 model's.
+RATING_RECORD: dict | None = record.WEIGHT
+
+
+def model_signature() -> str:
+    """One line naming the score model in force (dgpt/modelchange.py records it
+    whenever it changes, so the movers panel can tell a model change from the
+    field moving)."""
+    k = RATING_PTS_PER_STROKE
+    parts = [f"rating points a stroke MPO {k['MPO']:g} / FPO {k['FPO']:g}",
+             f"spread {ROUND_SD:g}, " + ("by rating" if SD_BY_RATING is not None else "flat")]
+    if RATING_RECORD is None:
+        parts.append("no rating lag")
+    else:
+        parts.append("rating lag " + ", ".join(
+            f"{d} " + "/".join(f"{w:g}" for w in RATING_RECORD[d].values()) for d in ("MPO", "FPO")))
+    return "; ".join(parts)
+
+
+def draw_ratings(division: str, pdga_numbers, ratings) -> np.ndarray:
+    """The ratings the score model draws with: `ratings` as given while
+    RATING_RECORD is off, else each shifted by the player's record."""
+    ratings = np.asarray(ratings, dtype=float)
+    if RATING_RECORD is None:
+        return ratings
+    return record.model_ratings(division, pdga_numbers, ratings, RATING_RECORD[division],
+                                RATING_PTS_PER_STROKE[division])
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
 
@@ -160,6 +206,7 @@ class SimResult:
     invite_meta: dict = field(default_factory=dict)    # key -> {label, tid, unmodelled, ...}
     preseason: bool = False                            # nothing banked yet this season
     prior: dict = field(default_factory=dict)          # pdga -> {rank, points} last season
+    model_ratings: list | None = None                  # drawn-with ratings, RATING_RECORD on
 
 
 def _curve_vector(division: str, cls: str, size: int) -> np.ndarray:
@@ -197,13 +244,21 @@ class _Roster:
     pdga_numbers: list[int]
     player_ratings: np.ndarray     # (n,) official rating per table position
     idx: dict[int, int]            # pdga number -> table position
+    # (n,) the rating each player is drawn at: player_ratings, or the model
+    # rating while RATING_RECORD is on (draw_ratings)
+    draw_ratings: np.ndarray | None = None
+
+    def __post_init__(self):
+        if self.draw_ratings is None:
+            self.draw_ratings = self.player_ratings
 
     @property
     def n(self) -> int:
         return len(self.table)
 
 
-def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = None) -> _Roster:
+def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = None,
+                  table: list[dict] | None = None) -> _Roster:
     """Standings rows with a known rating, plus last season's table, plus
     registered first-timers.
 
@@ -215,7 +270,9 @@ def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = N
     this season in the forecast. Those rows follow the current table in last
     season's order.
     """
-    table = [r for r in standings.compute(division) if r["rating"]]
+    if table is None:
+        table = standings.compute(division, sched)
+    table = [r for r in table if r["rating"]]
 
     have = {r["pdga_number"] for r in table}
     max_rank = max((r["rank"] for r in table), default=0)
@@ -245,11 +302,13 @@ def _build_roster(division: str, sched: list[dict], prior: list[dict] | None = N
             })
 
     pdga_numbers = [r["pdga_number"] for r in table]
+    player_ratings = np.array([float(r["rating"]) for r in table])
     return _Roster(
         table=table,
         pdga_numbers=pdga_numbers,
-        player_ratings=np.array([float(r["rating"]) for r in table]),
+        player_ratings=player_ratings,
         idx={p: i for i, p in enumerate(pdga_numbers)},
+        draw_ratings=draw_ratings(division, pdga_numbers, player_ratings),
     )
 
 
@@ -349,20 +408,12 @@ def _prior_rows(prior_season: int | None) -> list[dict]:
     fields._event_group reads that season's European swing)."""
     if not prior_season:
         return []
-    spec = season.load(prior_season)
-    import csv as _csv
-    path = config.DATA_DIR / spec.schedule["live_csv"]
+    path = config.DATA_DIR / season.load(prior_season).schedule["live_csv"]
     if not path.exists():
         return []
-    rows = []
-    with open(path, newline="", encoding="utf-8") as f:
-        for r in _csv.DictReader(f):
-            r["tournament_id"] = int(r["tournament_id"])
-            for k in ("mpo", "fpo", "fpo_points", "completed", "placeholder"):
-                if k in r:
-                    r[k] = r[k] == "True"
-            r["season"] = prior_season
-            rows.append(r)
+    rows = schedule.load(path)
+    for r in rows:
+        r["season"] = prior_season
     return rows
 
 
@@ -462,7 +513,7 @@ def _build_doubles(remaining: list[dict], roster: _Roster,
         # model. A team draw over zero teams put nobody in the field and paid
         # the doubles points to no one.
         return _Doubles(ei=ei)
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     involved = sorted({i for pr in pairs for i in pr} | set(solos))
     favg_players = float(rtg[involved].mean()) if involved else 1000.0
     team_ratings = np.array(
@@ -561,7 +612,7 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
                 thru_now[j] = int(info.get("thru") or 0)
         if ev_i == doubles.ei and doubles.staged:
             _share_team_state(cur, rem, in_field, place_now, thru_now, doubles.pairs)
-        favg = float(roster.player_ratings[in_field].mean()) if in_field.any() else 1000.0
+        favg = float(roster.draw_ratings[in_field].mean()) if in_field.any() else 1000.0
         tie = np.zeros(n)
         for j, standing in place_now.items():
             tie[j] = TIE_EPS * standing
@@ -595,7 +646,7 @@ class _Drawer:
         self.live = live
         self.rng = rng
         self.rpps = RATING_PTS_PER_STROKE[division]
-        self.sd_vec = player_sd(division, roster.player_ratings)  # None: flag off
+        self.sd_vec = player_sd(division, roster.draw_ratings)  # None: flag off
         self.events_meta = events_meta
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
@@ -697,7 +748,7 @@ class _Drawer:
     def _draw_singles(self, ev_i: int, plays: np.ndarray, c: int, rows_ix: np.ndarray,
                       first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         n = self.roster.n
-        rtg = self.roster.player_ratings
+        rtg = self.roster.draw_ratings
         row = self.remaining[ev_i]
         if ev_i in self.live.data:
             # in progress: lock in the score so far, project the holes left
@@ -783,8 +834,9 @@ class _Qual:
         return next((k for k, p in enumerate(self.playoffs) if p.role == name), None)
 
 
-def _signup_mask(tid: int, division: str, roster: _Roster) -> tuple[np.ndarray | None, bool]:
-    signed = fields.signed_up(tid, division, roster.pdga_numbers)
+def _signup_mask(tid: int, division: str, roster: _Roster,
+                 sched: list[dict] | None = None) -> tuple[np.ndarray | None, bool]:
+    signed = fields.signed_up(tid, division, roster.pdga_numbers, sched)
     if signed is None:
         return None, False
     mask = np.array([p in signed.players for p in roster.pdga_numbers], dtype=bool)
@@ -803,7 +855,7 @@ def _stroke_ladder(division: str) -> tuple[tuple[int, ...], np.ndarray]:
 
 
 def _build_qual(remaining: list[dict], division: str, roster: _Roster,
-                roles: season.Roles | None = None) -> _Qual:
+                roles: season.Roles | None = None, sched: list[dict] | None = None) -> _Qual:
     """The ladder from the season spec, matched to the schedule by role.
 
     Raises (season.SeasonError) when the schedule does not fit: a playoff row
@@ -825,7 +877,7 @@ def _build_qual(remaining: list[dict], division: str, roster: _Roster,
         if ei is None and not row["completed"] and plays_here:
             raise season.SeasonError(
                 f"{division}: {ps['role']} ({row['name']}) is neither banked nor still to play")
-        reg, final = _signup_mask(tid, division, roster) if ei is not None else (None, False)
+        reg, final = _signup_mask(tid, division, roster, sched) if ei is not None else (None, False)
         perf = ps.get("perf") or {}
         # the numbers through config.PLAYOFF_QUAL (the spec's, re-exported),
         # under the role's 2026 slot name where it has one
@@ -979,6 +1031,7 @@ def _build_playin(remaining: list[dict], roster: _Roster, division: str,
     already_in = event_probs[ei] >= 0.999   # qualified for Worlds directly
     entered = np.zeros(roster.n, dtype=bool)
     others: list[float] = []
+    others_pdga: list[int] = []
     for pdga, info in entries.items():
         i = roster.idx.get(pdga)
         if i is not None:
@@ -991,10 +1044,11 @@ def _build_playin(remaining: list[dict], roster: _Roster, division: str,
         rtg = official.get(pdga) or info.get("rating")
         if rtg:
             others.append(float(rtg))
+            others_pdga.append(pdga)
     if not entered.any():
         return None
     return _Playin(
-        ei=ei, entered=entered, other_ratings=np.array(others, dtype=float),
+        ei=ei, entered=entered, other_ratings=draw_ratings(division, others_pdga, others),
         spots=config.WORLDS_PLAYIN_SPOTS[division],
         rpps=RATING_PTS_PER_STROKE[division], hits=np.zeros(roster.n),
         decided=_playin_result(division, roster, entered),
@@ -1140,7 +1194,7 @@ def _build_invitationals(spec: season.Spec, sched: list[dict], remaining: list[d
                 banked |= postseason.top_k_by_place(place[None, :], elig[None, :],
                                                     spots[short], roster.n)[0]
         ei = index.get(row["tournament_id"]) if row is not None else None
-        reg, final = (_signup_mask(row["tournament_id"], division, roster)
+        reg, final = (_signup_mask(row["tournament_id"], division, roster, sched)
                       if ei is not None else (None, False))
         out.append(_Invitational(
             key=inv["key"], label=inv.get("label") or inv["key"], points=bool(inv.get("points_event")),
@@ -1210,7 +1264,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               invitationals: list[_Invitational] | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n = roster.n
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     invitationals = invitationals or []
     t = _Totals(
         total_pts=np.zeros((n_sims, n)),
@@ -1263,7 +1317,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
             if playin is not None and ev_i == playin.ei:
                 # the play-in is decided immediately before Worlds and adds
                 # its winners to that field (they are drawn with everyone else)
-                drawn = drawn | playin.advance(roster.player_ratings, c, rng)
+                drawn = drawn | playin.advance(roster.draw_ratings, c, rng)
             pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk)
             for inv in invitationals:
                 q = inv_q[inv.key]
@@ -1378,7 +1432,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
                       division: str, doubles: _Doubles) -> dict[int, dict]:
     """Per-player finish + points distribution for each event in progress."""
     rpps = RATING_PTS_PER_STROKE[division]
-    rtg = roster.player_ratings
+    rtg = roster.draw_ratings
     live_stats: dict[int, dict] = {}
     places = np.arange(1, LIVE_CAP + 1)
     PRE_DRAWS = 4000
@@ -1504,16 +1558,22 @@ def _major_tids(spec: season.Spec, sched: list[dict], division: str) -> set[int]
 
 
 def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
-        chunk: int = 500) -> SimResult:
+        chunk: int = 500, ctx: context.Context | None = None) -> SimResult:
+    """Simulate the rest of the season for one division.
+
+    `ctx` is the refresh's shared view of the schedule and standings; without
+    one, they are read from disk.
+    """
     rng = np.random.default_rng(seed)
     spec = season.current()
-    sched = schedule.load()
-    roles = season.roles(sched)   # raises if the schedule does not fit the spec
+    ctx = ctx or context.Context.from_disk()
+    sched = ctx.schedule
+    roles = ctx.roles   # raises if the schedule does not fit the spec
     major_tids = _major_tids(spec, sched, division)
     prior_season = (spec.raw.get("participation") or {}).get("prior_season")
     prior = priorseason.load(prior_season, division) if prior_season else []
 
-    roster = _build_roster(division, sched, prior)
+    roster = _build_roster(division, sched, prior, ctx.standings(division))
     if roster.n == 0:
         # Distinct from a small division, which simulates fine. Zero means
         # standings.compute returned nothing AND every remaining event's
@@ -1534,10 +1594,9 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
     curves = {row["tournament_id"]: _curve_vector(division, row["cls"], roster.n) for row in remaining}
     doubles = _build_doubles(remaining, roster, event_probs, division)
     live = _load_live_state(
-        remaining, roster, {r["tournament_id"] for r in schedule.live_events(sched)},
-        division, doubles,
+        remaining, roster, ctx.live_tids, division, doubles,
     )
-    qual = _build_qual(remaining, division, roster, roles)
+    qual = _build_qual(remaining, division, roster, roles, sched)
     worlds = roles.events.get("worlds")
     playin = _build_playin(remaining, roster, division, event_probs,
                            worlds["tournament_id"] if worlds else None)
@@ -1665,6 +1724,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
                      for inv in invitationals},
         preseason=not any(r["completed"] for r in sched if r[division.lower()]),
         prior={r["pdga_number"]: {"rank": r["rank"], "points": r["points"]} for r in prior},
+        model_ratings=list(roster.draw_ratings) if RATING_RECORD is not None else None,
     )
 
 

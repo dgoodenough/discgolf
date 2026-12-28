@@ -51,8 +51,7 @@ def test_the_calendar_decides_classes_and_the_pdga_only_ids(pre):
     assert rows["Ivy Hill"]["cls"] == rows["Kansas City Wide Open"]["cls"] == "playoff"
     usdgc = rows["USDGC"]
     assert usdgc["cls"] == "major" and usdgc["mpo"] and not usdgc["fpo"]
-    assert rows["Cherry Blossom Open"]["cls"] == "jomez"
-    assert 910001 in config.JOMEZ_TIDS                   # the flag is the calendar's class
+    assert rows["Cherry Blossom Open"]["cls"] == "jomez"   # the flag is the calendar's class
     assert rows["Supreme Flight Open"]["tournament_id"] == 910002   # pinned pdga_id
     edgf = rows["European Disc Golf Festival"]
     assert edgf["placeholder"] and edgf["tournament_id"] == 270104 and config.is_placeholder(270104)

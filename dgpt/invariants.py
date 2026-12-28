@@ -174,7 +174,7 @@ def _describe_dark(tid: int, division: str, event: dict) -> None:
         print(f"  invariant: could not describe {tid} {division}: {type(e).__name__} {e}")
 
 
-def live_violations() -> list[str]:
+def live_violations(ctx=None) -> list[str]:
     """The ingest checks over every live points event (no marker written).
 
     refresh runs this BEFORE recording the day's prediction snapshot, so a
@@ -182,8 +182,8 @@ def live_violations() -> list[str]:
     state as the day of record (notes/HARDENING.md item 8). The fetches are
     memoized per process, so running it early costs nothing extra.
     """
-    violations: list[str] = unlinked_events()
-    for row in schedule.live_events():
+    violations: list[str] = unlinked_events(ctx.schedule if ctx else None)
+    for row in (ctx.live if ctx else schedule.live_events()):
         for division in ("MPO", "FPO"):
             if not row[division.lower()]:
                 continue
@@ -232,14 +232,14 @@ def for_division(violations: list[str], division: str) -> list[str]:
 
 
 def run_checks(write_marker: bool = True, *, live: list[str] | None = None,
-               extra: list[str] | None = None) -> list[str]:
+               extra: list[str] | None = None, ctx=None) -> list[str]:
     """Check every live points event; write the marker file (empty = clean).
 
     `live` reuses violations refresh already computed with live_violations();
     `extra` folds in other publish-gate keys (dgpt.banked) so the workflows
     read one marker for every check.
     """
-    violations = list(live_violations() if live is None else live) + list(extra or ())
+    violations = list(live_violations(ctx) if live is None else live) + list(extra or ())
     if write_marker:
         MARKER.parent.mkdir(parents=True, exist_ok=True)
         MARKER.write_text("".join(v + "\n" for v in sorted(violations)), encoding="utf-8")

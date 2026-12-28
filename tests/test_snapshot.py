@@ -93,7 +93,7 @@ def test_the_gate_is_per_division():
 
 
 def test_ingest_checks_report_none_when_they_crash(monkeypatch):
-    def boom():
+    def boom(ctx=None):
         raise RuntimeError("no network")
 
     monkeypatch.setattr(invariants, "live_violations", boom)

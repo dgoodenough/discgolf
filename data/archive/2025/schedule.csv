@@ -1,0 +1,26 @@
+tournament_id,name,cls,start_date,end_date,mpo,fpo,fpo_points,completed
+88276,DGPT - Discraft Supreme Flight Open presented by Florida's Adventure Coast,elite,2025-02-28,2025-03-02,True,True,True,True
+88277,DGPT - Prodigy presents WACO,elite,2025-03-14,2025-03-16,True,True,True,True
+88279,DGPT+ MVP's Open at Austin presented by Flight Factory Discs,elite_plus,2025-03-20,2025-03-23,True,True,True,True
+88282,DGPT -  MVP Music City Open Presented by Another Round,elite,2025-04-04,2025-04-06,True,True,True,True
+88283,DGPT - GRIPeq 43rd Kansas City Wide Open Presented By UnderPar,elite,2025-04-18,2025-04-20,True,True,True,True
+88638,2025 PDGA Champions Cup by OTB & MVP Disc Sports,major,2025-05-01,2025-05-04,True,True,True,True
+88284,DGPT - Discraft's Cascade Challenge,elite,2025-05-16,2025-05-18,True,True,True,True
+88285,DGPT - Konopiště Open presented by Discmania,elite,2025-05-23,2025-05-25,True,True,True,True
+88286,DGPT+ Northwest Disc Golf Championship presented by Latitude 64,elite_plus,2025-05-29,2025-06-01,True,True,True,True
+88287,DGPT - Ale Open presented by Discraft,elite,2025-06-06,2025-06-08,True,True,True,True
+88357,DGPT - Preserve Championship,elite,2025-06-13,2025-06-15,True,True,True,True
+88651,2025 PDGA United States Women's Disc Golf Championships Presented by Discraft & SeehaferNews.com,major,2025-06-19,2025-06-22,False,True,True,True
+88288,DGPT - Discmania Challenge presented by TruBank,elite,2025-06-27,2025-06-29,True,True,True,True
+88289,DGPT - PCS Open presented by Innova,elite,2025-07-04,2025-07-06,True,True,True,True
+90652,DGPT - Krokhol Open presented by Latitude 64,elite,2025-07-11,2025-07-13,True,True,True,True
+89546,Coolbet presents: European Disc Golf Festival 2025,major,2025-07-17,2025-07-20,True,True,True,True
+90947,2025 PDGA Professional World Championships Presented By Discmania,major,2025-07-30,2025-08-03,True,True,True,True
+88290,DGPT - Turku Open powered by Prodigy,elite,2025-08-08,2025-08-10,True,True,True,True
+88293,DGPT+ Discraft Ledgestone Open presented by Züca,elite_plus,2025-08-14,2025-08-17,True,True,True,True
+88294,DGPT - LWS Open at Idlewild,elite,2025-08-22,2025-08-24,True,True,True,True
+88296,DGPT+ Discraft Great Lakes Open presented by Gerrit J. Verburg Co.,elite_plus,2025-09-04,2025-09-07,True,True,True,True
+88299,DGPT Playoffs - Green Mountain Championship,playoff,2025-09-18,2025-09-21,True,True,True,True
+88301,DGPT Playoffs - MVP Open x OTB,playoff,2025-09-25,2025-09-28,True,True,True,True
+88656,2025 United States Disc Golf Championship,odds_only,2025-10-09,2025-10-12,True,False,False,True
+88302,DGPT Playoffs - The 10th Disc Golf Pro Tour Championship presented by Barbasol,championship,2025-10-16,2025-10-19,True,True,True,True

@@ -62,11 +62,13 @@ function moversSpark(x, dates, m, meta) {
 const DRIVER_HELP =
   "Inferred, not measured: the first of these that applies — played an event in the window (result), " +
   "PDGA rating moved 3+ (ratings), signed up for or withdrew from an event (registration), " +
+  "the forecast's score model changed in the window (model change), " +
   "otherwise the field moved around them (field drift: other players' results, simulation noise)";
 const DRIVER_WHY = {
   result: "Played an event in this window",
   ratings: "No event played; PDGA rating moved 3 or more",
   registration: "No event or ratings move; a sign-up or withdrawal changed their schedule",
+  "model change": "None of their own inputs changed; the forecast's score model changed in this window",
   "field drift": "None of their own inputs changed — other players' results, or simulation noise",
 };
 function driverCell(x) {

@@ -18,8 +18,11 @@ import dgpt
 from tests.conftest import GUARDED
 
 # Imported at collection, before any test runs, so each module's paths are
-# bound to the real repo whatever order the suite runs in.
-MODULES = [importlib.import_module(f"dgpt.{m.name}") for m in pkgutil.iter_modules(dgpt.__path__)]
+# bound to the real repo whatever order the suite runs in. Subpackages
+# (dgpt.lab) included; a __main__ is a command, not something to import.
+MODULES = [importlib.import_module(m.name)
+           for m in pkgutil.walk_packages(dgpt.__path__, "dgpt.")
+           if not m.name.endswith(".__main__")]
 
 
 def _guarded(p: Path) -> bool:

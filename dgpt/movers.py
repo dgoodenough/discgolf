@@ -97,20 +97,28 @@ def signup_tids(bundle: dict) -> tuple:
 # left; a registration change adds or removes a start; anything else is the
 # field moving around them (other players' results, sim noise).
 RATING_DRIVER_MIN = 3
-DRIVERS = ("result", "ratings", "registration", "field drift")
+DRIVERS = ("result", "ratings", "registration", "model change", "field drift")
 
 
-def driver(m: dict, playing: bool = False) -> str:
+def driver(m: dict, playing: bool = False, model_changed: bool = False) -> str:
     """The driver tag for one mover row. `playing` = in the field of an event
     that is live right now, which for a live window is a result in the making
-    even though nothing is banked yet."""
+    even though nothing is banked yet. `model_changed` = the window's two ends
+    were simulated with different score models (dgpt/modelchange.py): where
+    none of the player's own inputs moved, that, not the field, is the cause."""
     if m.get("last_result") or playing:
         return "result"
     if m.get("rating_delta") is not None and abs(m["rating_delta"]) >= RATING_DRIVER_MIN:
         return "ratings"
     if m.get("reg_added") or m.get("reg_removed"):
         return "registration"
-    return "field drift"
+    return "model change" if model_changed else "field drift"
+
+
+def _taken_at(rows: list[dict], date: str | None) -> str | None:
+    """When the snapshot for `date` was taken (its latest stamp), or None."""
+    stamps = [r.get("taken_at") or "" for r in rows if r["snapshot_date"] == date]
+    return max(stamps) if stamps and max(stamps) else None
 
 
 def _playing_live(bundle: dict) -> set[int]:
@@ -326,8 +334,11 @@ def _division_movers(division: str, window: str, rows: list[dict], dates: list[s
     movers.sort(key=lambda m: -(abs(m["delta"]) + 0.02 * abs(m["proj_rank_delta"] or 0.0)))
     movers = movers[:TOP_N]
     playing = _playing_live(bundle) if live_latest else set()
+    from . import modelchange
+    changes = modelchange.between(_taken_at(rows, baseline),
+                                  None if live_latest else _taken_at(rows, latest))
     for m in movers:
-        m["driver"] = driver(m, m["pdga"] in playing)
+        m["driver"] = driver(m, m["pdga"] in playing, bool(changes))
 
     # sparkline: p_champ across the window's horizon, forward-filled
     axis = _spark_axis(today, window)

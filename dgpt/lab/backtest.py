@@ -1,0 +1,150 @@
+"""Walk forward through a season, grade every candidate, write the report.
+
+For each event in start order (after a few to learn from), every candidate is
+fitted on the events that ended before it started and then predicts it. Three
+grades per candidate per event:
+
+    log score   the mean log-likelihood of each player's event total relative
+                to the field: rewards the right centre AND the right spread.
+                The headline, because it is what a points forecast is built on.
+    winner      -log P(the actual winner wins), from simulated events: the
+                event-odds tab's question
+    top 10      the Brier score of P(top 10)
+
+and the share of totals inside the model's central 80% range (calibrated is
+0.80). A candidate's log score is compared with the baseline's event by event,
+and the 95% interval on the difference comes from resampling events.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .data import Event
+from .models import Candidate, candidates
+
+WARMUP = 3          # events per division learned from before the first graded one
+SIMS = 4000
+BOOT = 2000
+
+
+def _grade(e: Event, pred, rng: np.random.Generator) -> dict:
+    R = e.rounds
+    obs = e.score - e.score.mean()
+    mean = R * pred.mu
+    sd = pred.sd * math.sqrt(R)
+    z = (obs - mean) / sd
+    ll = -0.5 * z ** 2 - np.log(sd) - 0.5 * math.log(2 * math.pi)
+    inside = np.abs(z) <= 1.2816                      # central 80%
+    draws = mean[None, :] + sd[None, :] * rng.standard_normal((SIMS, e.n))
+    draws += rng.uniform(0, 1e-6, draws.shape)        # break exact ties
+    order = np.argsort(draws, axis=1)
+    p_win = np.bincount(order[:, 0], minlength=e.n) / SIMS
+    top = np.zeros(e.n)
+    np.add.at(top, order[:, :10].ravel(), 1.0)
+    p_top = top / SIMS
+    won = e.place == e.place.min()
+    hit = (e.place <= 10).astype(float)
+    return {
+        "n": e.n, "ll": float(ll.mean()), "cover80": float(inside.mean()),
+        "winner": float(-math.log(max(p_win[won].sum(), 0.5 / SIMS))),
+        "top10": float(np.mean((p_top - hit) ** 2)),
+    }
+
+
+def walk_forward(events: list[Event], cands: list[Candidate] | None = None,
+                 seed: int = 7) -> dict:
+    """{division: {"events": [...], "grades": {name: [grade per event]}, "final": {name: Candidate}}}"""
+    out = {}
+    for div in ("MPO", "FPO"):
+        evs = [e for e in events if e.division == div]
+        cs = cands if cands is not None else candidates()
+        grades = {c.name: [] for c in cs}
+        graded = []
+        for e in evs:
+            history = [b for b in evs if b.end < e.start]
+            if len(history) < WARMUP:
+                continue
+            graded.append(e)
+            for c in cs:
+                c.fit(history)
+                # the same draws for every candidate: differences are the models'
+                rng = np.random.default_rng([seed, e.tid])
+                grades[c.name].append(_grade(e, c.predict(e), rng))
+        final = {}
+        for c in (cands if cands is not None else candidates()):
+            c.fit(evs)                                   # the whole season, for the weights
+            final[c.name] = c
+        out[div] = {"events": graded, "grades": grades, "final": final}
+    return out
+
+
+def _weighted(rows: list[dict], key: str) -> float:
+    n = sum(r["n"] for r in rows)
+    return sum(r[key] * r["n"] for r in rows) / n
+
+
+def summary(result: dict, seed: int = 11) -> dict:
+    """Per division and candidate: means, and the log-score gain over baseline
+    with a 95% interval from resampling events."""
+    rng = np.random.default_rng(seed)
+    out = {}
+    for div, res in result.items():
+        g = res["grades"]
+        base = g["baseline"]
+        n = np.array([r["n"] for r in base], float)
+        rows = {}
+        for name, rs in g.items():
+            diff = np.array([a["ll"] - b["ll"] for a, b in zip(rs, base)])
+            idx = rng.integers(0, len(diff), (BOOT, len(diff)))
+            boot = (diff[idx] * n[idx]).sum(axis=1) / n[idx].sum(axis=1)
+            rows[name] = {
+                "ll": _weighted(rs, "ll"), "gain": float((diff * n).sum() / n.sum()),
+                "lo": float(np.percentile(boot, 2.5)), "hi": float(np.percentile(boot, 97.5)),
+                "winner": float(np.mean([r["winner"] for r in rs])),
+                "top10": _weighted(rs, "top10"), "cover80": _weighted(rs, "cover80"),
+                "beat_events": int((diff > 0).sum()), "events": len(diff),
+            }
+        out[div] = rows
+    return out
+
+
+def report(result: dict, seasons) -> str:
+    s = summary(result)
+    seasons = [seasons] if isinstance(seasons, int) else list(seasons)
+    span = f"{seasons[0]}" if len(seasons) == 1 else f"{seasons[0]}–{seasons[-1]}"
+    lines = [
+        f"# Model lab: {span} walk-forward backtest",
+        "",
+        "Generated by `python -m dgpt.lab` from `data/archive/` "
+        f"({', '.join(str(y) for y in seasons)}). "
+        "Each event is predicted by candidates fitted only on events that ended before it "
+        f"started (the first {WARMUP} per division are learned from, not graded). "
+        "Graded on each player's total over the event's common rounds, relative to the field.",
+        "",
+        "How to read it: **log score gain** is the change in mean log-likelihood per "
+        "player-event against the refitted baseline; above zero is better, and the bracket is "
+        "a 95% interval from resampling events, so a bracket that includes zero is not yet a "
+        "finding. **Winner** is the mean −log P(the actual winner) (lower is better), "
+        "**top 10** the Brier score of P(top 10) (lower is better), and **80% range** the share "
+        "of totals inside the model's central 80% (0.80 is calibrated).",
+        "",
+    ]
+    for div in ("MPO", "FPO"):
+        res, rows = result[div], s[div]
+        evs = res["events"]
+        lines += [f"## {div}: {len(evs)} events graded, {sum(e.n for e in evs):,} player-events", "",
+                  "| candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |",
+                  "|---|---|---|---|---|---|"]
+        labels = {c.name: c.label for c in res["final"].values()}
+        for name, r in rows.items():
+            gain = "—" if name == "baseline" else f"{r['gain']:+.4f} [{r['lo']:+.4f}, {r['hi']:+.4f}]"
+            beat = "—" if name == "baseline" else f"{r['beat_events']} of {r['events']}"
+            lines.append(f"| {labels[name]} | {gain} | {beat} | {r['winner']:.3f} | "
+                         f"{r['top10']:.4f} | {r['cover80']:.2f} |")
+        lines += ["", "Weights fitted on every archived event of the division:", ""]
+        for name, c in res["final"].items():
+            lines.append(f"- **{labels[name]}**: {c.describe()}")
+        lines.append("")
+    return "\n".join(lines)

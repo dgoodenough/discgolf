@@ -24,7 +24,7 @@
 const LIVE = 2027;
 
 const ARCHIVE = [
-  { season: 2026, label: "2026 · final", base: "archive/2026/", rev: 1, split: false,
+  { season: 2026, label: "2026 · final", base: "archive/2026/", rev: 2, split: false,
     views: ["forecast", "possible", "race", "scorecard"],
     how: "archive/2026/how-it-works.html" },
 ];
