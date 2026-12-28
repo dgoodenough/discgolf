@@ -37,6 +37,7 @@ COMMON_SHARE = 0.9   # a round is common when at least this share of the field s
 # measure how much that look-ahead flattered a result.
 RATINGS = "event"
 FORM_ROUNDS, FORM_MIN = 8, 4
+FEET_PER = {"Meters": 3.28084}   # archived lengths are in each layout's own `units`
 
 
 @dataclass
@@ -75,9 +76,11 @@ class Event:
     h_score: np.ndarray = field(default=None, repr=False)
     h_par: np.ndarray = field(default=None, repr=False)
     h_len: np.ndarray = field(default=None, repr=False)      # feet; NaN where unknown
+    ids: tuple = field(default=None, repr=False)             # holes.hole_ids, once asked for
     # hole-type skills (holes.add_skills): name -> (n,) arrays
     skill: dict = field(default_factory=dict, repr=False)
     exposure: dict = field(default_factory=dict, repr=False)
+    evidence: dict = field(default_factory=dict, repr=False)
     # tour premium and rating lag (lag.add_record): name -> (n,) arrays
     record: dict = field(default_factory=dict, repr=False)
 
@@ -96,6 +99,11 @@ def _num(v):
 def _ssa_of(layout: dict, rnd: int) -> float | None:
     vals = dict(x.split("=") for x in (layout.get("ssa") or "").split(";") if "=" in x)
     return _num(vals.get(f"Rd{rnd}") if rnd < 11 else vals.get("Finals"))
+
+
+def _to_feet(layout: dict) -> float:
+    """What to multiply a layout's lengths by to get feet."""
+    return FEET_PER.get(layout.get("units") or "", 1.0)
 
 
 def seasons() -> list[int]:
@@ -183,7 +191,7 @@ def _load_season(year: int, ratings: str = "event") -> list[Event]:
                 holes = _num(lay.get("holes")) or 18
                 pars.append((_num(lay.get("par")) or 54) / holes)
                 if _num(lay.get("length")):
-                    feet.append(_num(lay["length"]) / holes)
+                    feet.append(_num(lay["length"]) * _to_feet(lay) / holes)
         tz = ev.get("time_zone") or ""
         e = Event(
             tid=key[0], division=key[1], name=ev["name"], cls=ev["cls"],
@@ -220,7 +228,7 @@ def _add_holes(e: Event, keep, common, per_player, layouts) -> None:
                     continue
                 length = _num(feet[h - 1]) if h <= len(feet) else None
                 rows.append((i, s, int(r["layout_id"]), course, h, int(strokes), par,
-                             length if length else np.nan))
+                             length * _to_feet(lay) if length else np.nan))
     cols = list(zip(*rows)) if rows else [()] * 8
     e.h_i, e.h_seq, e.h_layout, e.h_course, e.h_no, e.h_score = (
         np.array(c, dtype=int) for c in cols[:6])

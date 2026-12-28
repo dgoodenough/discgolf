@@ -262,7 +262,10 @@ asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
 (`course_id,layout_id,hole,attribute,value,source`), and every hole
-candidate picks up every attribute in it with no code change. Results:
+candidate picks up every attribute in it with no code change, so an attribute
+on trial stays in `data/hole_meta/staged_attributes.csv`, which only
+`lab/holeaudit.py` reads (`notes/LAB_HOLES.md`: how big a hole-type skill must be
+to matter). Results:
 `notes/LAB.md`, read with MODEL_IDEAS §3.
 
 `record.py` is the first lab finding wired into the forecast, behind
@@ -363,7 +366,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 696 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 705 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

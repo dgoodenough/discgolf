@@ -28,7 +28,8 @@ KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
               docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
               player_age_{evidence,estimates}.csv (python -m dgpt.ageest build),
-              player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in)
+              player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in),
+              hole_meta/staged_attributes.csv (on trial; only lab/holeaudit.py reads it)
                  |
 FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)

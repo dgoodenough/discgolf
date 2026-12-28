@@ -767,8 +767,8 @@ rating at tour events mix two things, now measured separately:
   33 and 35 of 45 events. The clearest, steadiest finding the lab has, and
   already a switch (`simulate.SD_BY_RATING`).
 - **Rating lag**, above: real in FPO, small in MPO.
-- **Combinations.** Course + form + spread by rating: MPO +0.0171, FPO +0.0368
-  [+0.0203, +0.0546], the best FPO model. Lag + spread by rating: MPO +0.0145,
+- **Combinations.** Course + form + spread by rating: MPO +0.0155, FPO +0.0339
+  [+0.0169, +0.0517]; slope + records + form + spread, FPO +0.0419 [+0.0242, +0.0600], the best. Lag + spread by rating: MPO +0.0145,
   FPO +0.0316.
 
 **What does not help:**
@@ -777,10 +777,10 @@ rating at tour events mix two things, now measured separately:
 - **Hole effects by par and length.** A par 4 separates the field about 1.5
   times as much as a par 3 and a par 5 about twice as much (MPO: 12.6, 19.1 and
   25.7 strokes per 100 rating points over 18 such holes); no help to a forecast
-  (MPO +0.0026, FPO −0.0010). Hole-type specialists by par and length: MPO
-  +0.0012, FPO +0.0057 [+0.0005, +0.0111], marginal at best.
+  (MPO +0.0022, FPO +0.0039, intervals include zero). Players by par 4: nothing.
+  By length: something in MPO, below.
 - **Course difficulty as PDGA prices it** (a stroke is about 21.1 − 0.22 × SSA
-  rating points): +0.0015 / +0.0034, intervals include zero.
+  rating points): −0.0002 / +0.0007, intervals include zero.
 - **Age.** MPO's "+ age" (+0.0069) still comes from the flag "on the age list at
   all" (+0.0065 alone), and that list is of 2026 Worlds competitors, published
   25 August: look-ahead for every earlier event, so not a finding.
@@ -798,6 +798,47 @@ against the published 6.0 and 7.3. The spread's level went to 4.5 on
 hole, attribute, value, source), so elevation change, the direction a hole
 plays, how wooded it is, OB or water are new rows, not new code. Every hole
 candidate picks up every attribute in the file.
+
+### Is it worth filling in? (2026-12-28)
+
+`python -m dgpt.lab.holeaudit` ([LAB_HOLES.md](LAB_HOLES.md)), run before any
+collecting at scale, on staged facts (`data/hole_meta/staged_attributes.csv`):
+a guessed `wooded` 0-3 for 15 courses, and the caddie-book flags of the 32
+archived layouts whose par and lengths match a book exactly.
+
+**A second correction.** The lab read metric layouts' lengths as feet: 11 of 48
+MPO events, all of Europe, looked like courses of 150-foot holes. Fixed, and
+LAB.md regenerated. FPO's marginal hole-type finding (+0.0057) was that bug and
+is gone (−0.0010); MPO's length skill was hidden by it. The shipped switches
+use no lengths, and their grades and weights did not move.
+
+- **Length is a real skill in MPO.** A player one SD better on long holes gains
+  about 0.5 strokes a round on a layout one SD longer. Alone it earns +0.0039
+  [+0.0019, +0.0063] at shrinkage 1200, and on top of the shipped shape (lag +
+  spread) +0.0050 [+0.0023, +0.0081] at 800, 31 of 45 events. Most of that is
+  2026 (+0.0084); 2025 alone is +0.0011 with zero inside. FPO: nothing clear.
+- **`wooded`: not shown, and the smoke test could not have shown much.** With
+  15 courses tagged, a planted skill of 0.9 strokes a round is noticed 7 times
+  in 20. The size check is the better reading: 0.31 strokes [−0.11, +0.47] MPO,
+  0.18 [−0.33, +0.45] FPO. Rough tags understate it, so hole-by-hole tags could
+  find more.
+- **The size it needs to be.** With an attribute known perfectly on every
+  archived hole, a planted 0.3 earns nothing (−0.0004), 0.6 earns +0.0025 and is
+  noticed half the time in MPO, 0.9 earns +0.0101. So on two seasons an attribute
+  is worth collecting only if its skill SD is about 0.6 strokes a round or more.
+- **OB, water, mando, island, hazard**: no gain and no measurable skill, on 14 MPO
+  and 8 FPO annotated events.
+- **Shrinkage.** 60 is far too light for hole types: length wants about 850, and
+  a course-level attribute thousands, because a player's holes within one event
+  share the week. Much of the harm is undone by the candidate's fitted weight.
+  `holes.SKILL_SHRINK` is also the shipped lag's (`lag.SHRINK`), where 60 is
+  fitted together with its weights: pass `add_skills(shrink=)`, never edit it.
+- **Rating leaks into hole types.** A rating point is worth more on a par 4, but
+  skills were measured against one flat slope, so every high-rated MPO player
+  looked like a par-4 specialist (correlation −0.39). Priced by hole
+  (`rating_lines=True`) the MPO par-4 skill halves, 0.78 to 0.42.
+- **Rare flags**: 5% of holes (island) carry 95% of the flag's evidence, and those
+  holes are noisier (1.03 against 0.60). Clipping at 2.5 changes nothing that matters.
 
 Next, in order of what each would buy:
 
@@ -823,7 +864,10 @@ Next, in order of what each would buy:
    nothing, since no tour event has ended in the last 60 days.
 3. **Refit the rating slopes** on at-event ratings (above); the spread's level
    is done.
-4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
+4. **MPO length skill**: confirm on 2027's events (or an archived 2024), then
+   consider it for the forecast. Hole attributes wait on a skill SD of about 0.6:
+   tag `wooded` hole by hole on the 15 staged courses, rerun the audit, and
+   collect at scale only if the size check says so.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its
    results pages the same way.
