@@ -952,7 +952,11 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
            padding: 0; cursor: pointer; text-align: left; text-decoration: underline dotted var(--ink-3); }
 .sc-on td { background: var(--paper-2); }
 .sc-on .sc-pick { font-weight: 700; text-decoration: none; }
-.sc-rel { max-width: 440px; }
+.sc-rel { max-width: 540px; }
+.sc-tools { margin-bottom: 10px; }
+.sc-gutter { fill: var(--ink-3); fill-opacity: .1; }
+.sc-break { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.sc-exact { font-weight: 700; fill: var(--ink); }
 .sc-svg { cursor: crosshair; }
 .sc-brier { min-width: 480px; max-width: 760px; }
 .sc-diag { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }

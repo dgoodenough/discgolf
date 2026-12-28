@@ -34,10 +34,10 @@ BUNDLE = {"players": [
 def test_actuals_from_bundle_reads_locked_gate_and_zero_fills():
     a = evaluate.actuals_from_bundle(BUNDLE, HIST)
     assert a[1] == {"pdga_number": 1, "auto_bid": 1, "made_cup": 1, "made_gmc": 1,
-                    "made_mvp": 0, "won_cup": 1}
+                    "made_mvp": 0, "won_cup": 1, "finished_first": 0, "mvp_bid": 0}
     assert a[2]["made_gmc"] == 0
     assert a[3] == {"pdga_number": 3, "auto_bid": 0, "made_cup": 0, "made_gmc": 0,
-                    "made_mvp": 0, "won_cup": 0}
+                    "made_mvp": 0, "won_cup": 0, "finished_first": 0, "mvp_bid": 0}
 
 
 def test_actuals_from_bundle_refuses_a_live_bundle():
