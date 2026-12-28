@@ -11,27 +11,33 @@ name: Live refresh
 # odds-only, see dgpt/sideodds.py) or it
 # nears the 6h per-job ceiling, then yields.
 #
-# Continuation across that ceiling needs no PAT: the concurrency group keeps
-# exactly one run active and one queued, and the coarse cron reliably leaves a
-# queued successor during any 5.5h window, so it starts the instant the active
-# run yields. That holds only while this workflow is the group's sole author —
-# a run of ANY workflow in a group evicts whatever is pending there, and a
-# successor that is not a live-refresh run does not continue the loop. It is
-# sole author as of 2026-09-17 (see the concurrency block), and the yield now
-# verifies a successor exists rather than trusting that it does.
+# Continuation across that ceiling is explicit: before it exits, the run
+# dispatches its own successor (.github/dispatch-successor.sh), which waits in
+# the concurrency group and starts the moment this one lets go. The same
+# hand-off restarts the loop after a crash or an invariant alert, both of which
+# end the run red. The cron only has to START the loop when play begins, and is
+# the backstop if a hand-off fails.
+#
+# The group must have this workflow as its sole author: a run of ANY workflow in
+# a group evicts whatever is pending there, and a successor that is not a
+# live-refresh run does not continue the loop (see the concurrency block).
 #
 # Between rounds / overnight the loop idles on the cheap
 # check (no pip, no sim) and, when nothing is live, exits in seconds. Public
 # repo => Actions minutes are free, so holding a runner during an event is fine.
 on:
   schedule:
-    - cron: "*/15 * * * *"   # only needs to (re)start / keep a successor queued
-  workflow_dispatch: {}
+    - cron: "*/15 * * * *"   # only needs to start the loop; it continues itself
+  workflow_dispatch:
+    inputs:
+      after_failure:
+        description: "Set by the loop when it restarts itself after going red; leave as is"
+        default: "false"
 
 permissions:
   contents: write
   pages: write
-  actions: write    # the yield guard lists queued runs; the cache save replaces this week's entry
+  actions: write    # the loop dispatches its successor; the cache save replaces this week's entry
 
 concurrency:
   group: refresh-forecast-v2   # sole author since 2026-09-17 — see below
@@ -115,8 +121,8 @@ jobs:
 
       # Failure posture (added after a season of silent failure modes): any
       # step that throws counts a consecutive failure; three in a row fail the
-      # RUN so the owner is notified, and the cron restarts the loop within
-      # 15 minutes — a persistent crash during play is loud, not a quietly
+      # RUN so the owner is notified, and the loop restarts itself (see
+      # restart_after_red below) — a persistent crash during play is loud, not a quietly
       # stale site. A failed refresh also restores the committed livecheck
       # signature, because livecheck advances it at gate time: without the
       # restore, a crash after the last score change of the night would read
@@ -130,12 +136,14 @@ jobs:
           PDGA_USERNAME: ${{ secrets.PDGA_USERNAME }}
           PDGA_PASSWORD: ${{ secrets.PDGA_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
+          AFTER_FAILURE: ${{ github.event.inputs.after_failure || 'false' }}
         run: |
           set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          BUDGET=$(( $(date +%s) + 330 * 60 ))   # ~5.5h, then yield to the successor
+          STARTED=$(date +%s)
+          BUDGET=$(( STARTED + 330 * 60 ))   # ~5.5h, then yield to the successor
           deps_ready=0
           failures=0
           did_refresh=0     # set once this run re-simulates; gates the validate below
@@ -146,11 +154,25 @@ jobs:
             python -c 'import sys; from dgpt import sideodds; sys.exit(0 if sideodds.any_live() else 3)'
           }
 
+          # Going red notifies the owner, but the run IS the loop, so it also
+          # stops the site. Line up a replacement first. A run that was itself
+          # started this way must have lasted 30 minutes to do it again:
+          # otherwise a persistent crash, or an alert whose de-dup marker was
+          # not saved, would spin red runs back to back. Then it is the cron's.
+          restart_after_red() {
+            if [ "$AFTER_FAILURE" = "true" ] && [ $(( $(date +%s) - STARTED )) -lt 1800 ]; then
+              echo "::warning::Already a restart, and red again within 30 minutes — not restarting again; the cron will."
+              return 0
+            fi
+            .github/dispatch-successor.sh after_failure=true || true   # it reports its own failure
+          }
+
           fail_step() {
             failures=$((failures + 1))
             echo "::warning::$1 (consecutive failures: $failures)"
             if [ "$failures" -ge 3 ]; then
-              echo "::error::Three consecutive live-refresh failures — failing the run so it gets seen. The cron restarts the loop."
+              echo "::error::Three consecutive live-refresh failures — failing the run so it gets seen."
+              restart_after_red
               exit 1
             fi
           }
@@ -237,26 +259,22 @@ jobs:
                 cp "$viol" data/cache/invariant_alerted.txt
                 echo "::error::Live data failed invariant checks (data still published — see dgpt/invariants.py):"
                 cat "$viol"
+                # The successor cannot start until this job ends, so it
+                # restores the marker the cache steps below save.
+                restart_after_red
                 exit 1
               fi
             fi
 
             if [ "$(date +%s)" -ge "$BUDGET" ]; then
-              # Never yield into nothing. The handoff assumes the cron left a
-              # successor queued; on 2026-09-17 it had not (the daily refresh
-              # had evicted it) and this loop exited quietly into an empty
-              # slot. Stopping is the correct move either way at this point —
-              # the job cannot outlast the ceiling — but stopping with no
-              # successor is an outage, so make it red and let the cron
-              # restart be something the owner is told about. `gh` failing is
-              # not evidence of anything: fall through to the normal yield.
-              queued=$(gh run list --workflow live-refresh.yml --status queued \
-                         --json databaseId --jq 'length' 2>/dev/null) || queued=unknown
-              if [ "$queued" = "0" ]; then
-                echo "::error::Budget reached with no queued successor — the live loop stops here and only the (best-effort) cron will restart it."
+              # Never yield into nothing. Not decided by counting `queued`
+              # runs: one waiting on a concurrency group is `pending`, so that
+              # check never saw a successor and failed every yield from
+              # 2026-09-17 to the end of the season.
+              if ! .github/dispatch-successor.sh; then
                 exit 1
               fi
-              echo "Near job time limit — yielding; queued successors: $queued."
+              echo "Near job time limit — yielding to the successor."
               exit_reason=yield
               break
             fi

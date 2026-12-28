@@ -65,7 +65,7 @@ the source note too.
 - [x] **Per-round WD-rate summary** — capture a per-round data-quality / WD-rate summary during refresh for the variance fit. (source: notes/MODEL_IDEAS.md §1 spin-offs; HARDENING.md §2) — Owner: agent: pipeline — **Done 2026-12:** `data/round_quality.csv`.
 - [ ] **Promote invariant violations to hold + banner** — hard violations hold that event's live projection and show a banner instead of publishing suspect odds. (source: notes/HARDENING.md §3) — Owner: needs you
 - [ ] **Last-write-wins daily snapshots** — let a day converge on its final state; sequence after item 6 (done). (source: notes/HARDENING.md §8) — Owner: needs you
-- [ ] **Live loop dispatches its own successor** — needs a PAT; today a missing successor is a loud stall, not a recovery. (source: notes/HARDENING.md incident 11) — Owner: needs you
+- [x] **Live loop dispatches its own successor** — no PAT needed after all. (source: notes/HARDENING.md incidents 11 and 12) — Owner: agent: pipeline — **Done 2026-12:** `.github/dispatch-successor.sh`; also restarts the loop after a crash or an invariant alert.
 - [ ] **Watch `data/current_ratings.json` size** — 200 KB on one line, rewritten on any rating change; left alone deliberately, revisit if it gets chattier (interacts with the dated archive above). (source: notes/HARDENING.md §6 "Remaining") — Owner: unassigned
 
 ## Movers panel
