@@ -69,6 +69,13 @@ only the REST API. The live-scoring API (#6, #7) and the HTML pages are
 undocumented and outside the program, so politeness there is entirely up to
 us. Our only protection is the identifying User-Agent.
 
+The same round sheets carry each card's last throw (`PlayerThrowStatus`), which
+`live_field` reads as the player's lie (`dgpt/lies.py`) at no extra request. The
+per-card feed, `/api/v1/feat/live-scores/{ScoreID}/throw-timelines`, is read only by
+hand (`python -m dgpt.throws`, one request per card): on a 100-player field that is
+100 requests a refresh, about 50 seconds at this client's pace, so it stays out of
+the live loop.
+
 ## Calls per run
 
 R is the number of upcoming events not yet staged for live scoring (about
