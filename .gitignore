@@ -14,3 +14,7 @@ data/cache/
 docs/data/
 results/
 data/standings_*.csv
+
+# Caddie books, hole maps and what is read off them (`python -m dgpt.media`).
+# Large and re-downloadable; only the small CSVs in data/media/ are tracked.
+local_media/

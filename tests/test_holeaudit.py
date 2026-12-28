@@ -6,6 +6,7 @@ import datetime as dt
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from dgpt.lab import backtest, data, holeaudit, holes, models
 from tests.test_holes import _attributes, _event
@@ -125,6 +126,13 @@ def test_strict_records_drop_form_and_length(tmp_path):
     assert len(before[0]) and np.allclose(before[2], after[2])
     first = np.flatnonzero(before[0] == e.pdga[0])
     assert np.allclose(before[1][first], after[1][first], atol=0.05)
+
+
+def test_an_attribute_that_cancels_out_does_not_tell_events_apart(monkeypatch):
+    monkeypatch.setattr(holes, "attribute", lambda e, name: np.array(e[name], dtype=float))
+    evs = [{"turn": [-1, 1, -1, 1], "trees": [0, 0, 0, np.nan]}, {"turn": [1, -1, 1, -1], "trees": [3, 3, 3, 3]}]
+    assert holeaudit.between_events(evs, "turn") == 0
+    assert holeaudit.between_events(evs, "trees") == pytest.approx(1.0, abs=0.02)
 
 
 def test_staged_rows_are_facts_about_archived_holes():

@@ -804,7 +804,8 @@ candidate picks up every attribute in the file.
 `python -m dgpt.lab.holeaudit` ([LAB_HOLES.md](LAB_HOLES.md)), run before any
 collecting at scale, on staged facts (`data/hole_meta/staged_attributes.csv`):
 `wooded` 0-3 for every hole of 15 courses, and the caddie-book flags of the 32
-archived layouts whose par and lengths match a book exactly.
+archived layouts whose par and lengths match a book exactly (173 since the
+scraper ran).
 
 **A second correction.** The lab read metric layouts' lengths as feet: 11 of 48
 MPO events, all of Europe, looked like courses of 150-foot holes. Fixed, and
@@ -845,8 +846,30 @@ use no lengths, and their grades and weights did not move.
   archived hole, a planted 0.3 earns nothing (−0.0004), 0.6 earns +0.0025 and is
   noticed half the time in MPO, 0.9 earns +0.0101. So on two seasons an attribute
   is worth collecting only if its skill SD is about 0.6 strokes a round or more.
-- **OB, water, mando, island, hazard**: no gain and no measurable skill, on 14 MPO
-  and 8 FPO annotated events.
+- **Four more scales off the same maps: no forecast gain either.** `ob_tight` and
+  `green_ob` 0-3, `turn_right` −2..2, `carry` 0-2, same reader and holes. The bar,
+  set before looking: skill clear of zero with length and par 4 taken out, and a
+  gain on annotated events. None passes. Of eight tries (four scales, two
+  divisions) three are real by the first half:
+  - `turn_right` in MPO, 0.54 strokes a round per SD [+0.39, +0.66], the steadiest
+    hole-type skill found: no course carries it (0.45 to 0.59 with one left out)
+    and trees do not explain it. But courses balance their lefts and rights:
+    events differ by 0.18 of a hole's SD, so it separates players by about 0.1
+    strokes a round at a typical event. Gain −0.0016 [−0.0045, +0.0007]. It is
+    spread evenly over players, not a few outliers. Use it hole by hole (live
+    odds, matchups on one hole) if anywhere, not for a tournament.
+  - `green_ob` 0.58 [+0.15, +0.81] and `carry` 0.56 [+0.21, +0.79] in FPO, which
+    no longer clear zero once wooded holes are taken out too.
+  - `ob_tight`: nothing in either division.
+- **OB, water, mando, island, hazard**: no gain, on 43 MPO and 44 FPO annotated
+  events since every map and book was read (14 and 8 before). None is worth more
+  collecting.
+- **The full scraper exists** (`dgpt/media/`, 2026-12-28): 142 of 182 archived
+  layouts have PDGA hole maps, the caddie books cover 33 more. Checked against
+  1,080 hand-tagged facts of six 2026 courses (1,078 match; the miss is a creek
+  only labelled on Sprinkle Valley 14's drawing, kept from the hand tags), 1,815 facts read both off a
+  map and out of a book (all agree), and by eye on every page read as having
+  no rules (272, one wrong, now guarded).
 - **Shrinkage.** 60 is far too light for hole types: length wants about 850, and
   a course-level attribute thousands, because a player's holes within one event
   share the week. Much of the harm is undone by the candidate's fitted weight.
@@ -885,8 +908,8 @@ Next, in order of what each would buy:
    is done.
 4. **MPO length skill**: confirm on 2027's events (or an archived 2024), then
    consider it for the forecast. `wooded` has been tagged hole by hole on 15
-   courses: too small in MPO, about 0.6 in FPO but no forecast gain. No scraper
-   for now; rerun the audit once 2027 events or an archived 2024 add evidence.
+   courses: too small in MPO, about 0.6 in FPO but no forecast gain. Rerun the
+   audit once 2027 events or an archived 2024 add evidence.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its
    results pages the same way.

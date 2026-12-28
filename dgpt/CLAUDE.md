@@ -265,7 +265,11 @@ go in `data/hole_attributes.csv`, one fact per row
 candidate picks up every attribute in it with no code change, so an attribute
 on trial stays in `data/hole_meta/staged_attributes.csv`, which only
 `lab/holeaudit.py` reads (`notes/LAB_HOLES.md`: how big a hole-type skill must be
-to matter). Results:
+to matter). `media/` fills that table from the tour's own hole maps, by hand
+(`python -m dgpt.media discover|text|vision`, `requirements-media.txt`):
+printed rules and elevation by OCR, ratings of trees, bend and OB squeeze by
+looking. An unread rules box must stay unknown, never "no OB", and a row
+entered by hand is never overwritten. Results:
 `notes/LAB.md`, read with MODEL_IDEAS §3.
 
 `record.py` is the first lab finding wired into the forecast, behind
@@ -366,7 +370,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 707 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 745 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

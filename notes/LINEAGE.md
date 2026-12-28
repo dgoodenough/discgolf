@@ -20,6 +20,8 @@ ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
               PDGA event pages (signups; results: at-event ratings, age divisions)   Disc Golf Scene (doubles, 2026 only)
               StatMando (rankings, card lists; player event histories: ageest, by hand)
               pdga.com/news, Nominatim, OSRM (by hand)
+              PDGA Live hole maps (assets.pdga.com), caddie books (dgpt.com -> Google Drive),
+              Tesseract's English data (GitHub): dgpt.media, by hand
               people: DGPT announcements, owner edits, browser captures, credentials,
               Ultiworld's Pro Worlds age list (pasted in by hand)
                  |
@@ -29,7 +31,9 @@ KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
               player_age_{evidence,estimates}.csv (python -m dgpt.ageest build),
               player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in),
-              hole_meta/staged_attributes.csv (on trial; only lab/holeaudit.py reads it)
+              hole_meta/staged_attributes.csv (on trial; dgpt.media writes it, only
+              lab/holeaudit.py reads it), media/{caddie_books,hole_visual_meta}.csv
+              (dgpt.media's index of books and the rules as printed; nothing reads them yet)
                  |
 FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)
