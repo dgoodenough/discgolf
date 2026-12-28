@@ -134,7 +134,7 @@ def test_five_feet_beats_the_woods():
 
 def test_every_lie_the_archive_knows_has_a_worth():
     for division in scoremodel.DIVISIONS:
-        for zone in lies.LIES - {7, 11}:              # hazards and penalties are rare
+        for zone in lies.LIES - {7, 11, 12}:          # hazards, penalties, lost discs: rare
             for par in (3, 4, 5, 6):
                 w = lies.worth(division, lies.Lie(1, zone, None, par, None, 1))
                 assert w.strokes >= 1 and w.variance >= 0 and 0 <= w.share <= 1

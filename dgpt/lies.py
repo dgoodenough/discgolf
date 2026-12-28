@@ -59,8 +59,11 @@ from .throws import C1, C2, DROP_ZONE, HAZARD, OB, PENALTY, TARGET, TEE, decode
 TABLE = config.DATA_DIR / "lie_strokes.csv"
 FIELDS = ["division", "zone", "feet", "par", "throws", "length", "n", "strokes", "variance"]
 
-LIES = {1, 2, C1, C2, OB, HAZARD, TEE, DROP_ZONE, PENALTY}   # every zone but the basket
-PENALISED = {OB, HAZARD, PENALTY}
+# Zone 12 has no name in anything read so far. In the archive it is always a
+# penalised throw replayed from its last lie: a lost disc, by the look of it.
+LOST = 12
+LIES = {1, 2, C1, C2, OB, HAZARD, TEE, DROP_ZONE, PENALTY, LOST}   # every zone but the basket
+PENALISED = {OB, HAZARD, PENALTY, LOST}
 MIN_SEEN = 30
 PRIOR = 30.0
 MOST_THROWS = 15          # more strokes than this on one hole is not read as golf
@@ -119,6 +122,11 @@ def read(row: dict, sheet: dict) -> Lie | None:
     counts only when it names a hole with no score yet, the rest of the row
     agrees about which holes those are, and that hole is the next one up.
     Everything else, including anything not understood, is None.
+
+    ThrowCount includes the penalties of earlier throws on the hole; finished
+    cards show that. Whether it already includes the last throw's own is not
+    known, so an out-of-bounds with no penalty in the count is not used
+    (`python -m dgpt.lies --check` will show which it is).
     """
     status = row.get("PlayerThrowStatus")
     if not isinstance(status, dict):
