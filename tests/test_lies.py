@@ -8,6 +8,7 @@ exactly today's forecast.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import numpy as np
@@ -285,3 +286,17 @@ def test_win_odds_by_integration():
     p = liereplay.win_odds(np.array([0.0, 0.0, 1.0]), np.array([1.0, 1.0, 2.0]))
     draws = np.random.default_rng(0).normal([0, 0, 1], [1, 1, 2], (200_000, 3)).argmin(axis=1)
     assert p == pytest.approx(np.bincount(draws) / 200_000, abs=0.005)
+
+
+# ------------------------------------------------------ checking saved sheets
+
+def test_the_check_reads_saved_sheets_in_order(tmp_path):
+    def save(stamp, *rows):
+        (tmp_path / f"round_1_MPO_1.{stamp}.json").write_text(json.dumps({"data": {"scores": rows, **SHEET}}))
+    save("20270301T100000Z", card(1, NINE, status(zone=2)), card(2, NINE, status(zone=99)),
+         card(3, NINE, status(count=4, throws=4)))
+    save("20270301T100500Z", card(1, NINE + [3], status(count=3, throws=3, zone=5)), card(3, NINE + [2], None))
+    text = "\n".join(lies.check(tmp_path))
+    assert "5 readings of a player mid-round, 3 with a throw" in text
+    assert "holes later scored: 2, at odds with the lie: 1" in text
+    assert "player 3 hole 10: scored 2" in text and "not read, zone 99" in text

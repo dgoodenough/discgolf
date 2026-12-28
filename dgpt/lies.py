@@ -24,6 +24,11 @@ The table is fitted on the archived throws (dgpt/throws.py):
     python -m dgpt.lies                  # refit data/lie_strokes.csv on every season held
     python -m dgpt.lies --archive DIR    # the archive kept somewhere else
 
+and what live scoring really sends mid-hole, which no capture has shown yet, is
+checked against the sheets the pipeline saved while an event was on:
+
+    python -m dgpt.lies --check data/cache/flight
+
 A lie is described from the most to the least specific way the archive can
 support: near the basket by the feet left, elsewhere by the hole's par, the
 throws made so far and the hole's length. A description seen fewer than
@@ -42,11 +47,13 @@ from __future__ import annotations
 import argparse
 import csv
 import functools
+import json
 import math
+from collections import Counter
 from pathlib import Path
 from typing import Iterable, Iterator, NamedTuple
 
-from . import archive, config
+from . import archive, config, live_api
 from .throws import C1, C2, DROP_ZONE, HAZARD, OB, PENALTY, TARGET, TEE, decode
 
 TABLE = config.DATA_DIR / "lie_strokes.csv"
@@ -360,11 +367,65 @@ def standing(division: str, lies: list[Lie | None], tab: dict | None = None):
         return None
 
 
+# ------------------------------------------------- checking saved live sheets
+
+def check(folder: Path) -> list[str]:
+    """What the throw statuses in saved round sheets (live_api's flight recorder)
+    looked like while holes were being played, as lines to read.
+
+    The numbers to look for: some statuses on holes not scored yet (else the
+    lies never arrive in time to use), none of them unread, and no hole that
+    finished in fewer strokes than its lie said were already taken (else
+    ThrowCount does not mean what `read` thinks).
+    """
+    sheets = players = open_holes = 0
+    zones: Counter = Counter()
+    unread: dict[str, dict] = {}
+    waiting: dict[tuple, Lie] = {}
+    finished, wrong = 0, []
+    for path in sorted(folder.glob("round_*.json")):       # by sheet, then time
+        sheet = live_api._body(json.loads(path.read_text(encoding="utf-8")))
+        sheets += 1
+        for row in sheet.get("scores") or []:
+            scores, status = live_api._hole_list(row), row.get("PlayerThrowStatus")
+            card = (path.name.split(".")[0], row.get("PDGANum"))
+            for key in [k for k in waiting if k[:2] == card]:
+                score = _whole(scores[key[2] - 1]) if key[2] <= len(scores) else None
+                if score:
+                    lie = waiting.pop(key)
+                    finished += 1
+                    least = lie.taken + (lie.zone != TARGET)
+                    if score < least or (lie.zone == TARGET and score != lie.taken):
+                        wrong.append(f"{card[0]} player {card[1]} hole {key[2]}: scored {score} from {lie}")
+            if not live_api._started(row) or live_api._done(row):
+                continue
+            players += 1
+            hole = _whole(status.get("HoleOrdinal")) if isinstance(status, dict) else None
+            if not hole or hole > len(scores) or _whole(scores[hole - 1]):
+                continue                                   # nothing about the hole in play
+            open_holes += 1
+            lie = read(row, sheet)
+            if lie is None:
+                unread.setdefault(f"zone {status.get('ZoneID')}", {"row": path.name, **status})
+            else:
+                zones[lie.zone, "with feet" if lie.feet else "no feet"] += 1
+                waiting[(*card, hole)] = lie
+    out = [f"{sheets} sheets; {players} readings of a player mid-round, "
+           f"{open_holes} with a throw on a hole not scored yet",
+           "read: " + (", ".join(f"zone {z} {feet} {n}" for (z, feet), n in sorted(zones.items())) or "none"),
+           f"holes later scored: {finished}, at odds with the lie: {len(wrong)}"]
+    return out + wrong[:20] + [f"not read, {why}: {status}" for why, status in unread.items()]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Refit what each lie is worth from the archived throws.")
     ap.add_argument("--archive", type=Path, default=None, help="another data/archive to read")
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--check", type=Path, metavar="DIR", help="read saved live sheets instead of fitting")
     args = ap.parse_args()
+    if args.check:
+        print("\n".join(check(args.check)))
+        return
     total = Tally()
     seen = 0
     for season in sorted(p for p in (args.archive or archive.ROOT).iterdir() if p.name.isdigit()):
