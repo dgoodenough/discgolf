@@ -138,8 +138,15 @@ pattern across them, not any single bug, is what this backlog addresses.
     confirms it exists (`.github/dispatch-successor.sh`, first written for
     #56 after a 3h16m gap at Worlds on 2026-08-27), and a crash or an
     invariant alert, which end the run and so the loop, restart it the same
-    way, at most once per 30 minutes. What still rides on the cron: starting
+    way, at most once per 30 minutes. What still rode on the cron: starting
     the loop when play begins, and recovery if the runner itself dies.
+    The first is covered since 2026-12-28 by starting early. The cron asks for
+    every 15 minutes and from late October to December got a run every 6.5
+    hours, 26 at worst, which could miss a round. So a run that finds an event
+    starting tomorrow (`schedule.starting_soon`) stays up, hands itself on, and
+    gives the event to a fresh run when its first day (UTC) begins. The same
+    change refreshes at 20,000 seasons during play, not 100,000.
+    `handoff_test` on the workflow's dispatch form tries the hand-off alone.
 
 ## The plan
 

@@ -3,7 +3,7 @@
 **Live: [dgoodenough.github.io/discgolf](https://dgoodenough.github.io/discgolf/)**
 
 I built this to answer one question all season: who makes the Powerball Cup?
-It simulates the 2027 Disc Golf Pro Tour season 100,000 times and
+It simulates the 2027 Disc Golf Pro Tour season 100,000 times (20,000 during live play) and
 publishes qualification odds for every player, updated within 15 minutes
 during events. The DGPT has published 2027's calendar but not its points
 rules, so 2026's are carried forward and marked as assumed. The

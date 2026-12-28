@@ -3,7 +3,8 @@ name: Live refresh
 # Keep the site near-real-time during play.
 #
 # GitHub's scheduled `cron` trigger is best-effort and, under load, only
-# actually fires every 1.5-3h — far too slow to track a live round. So the
+# actually fires every few hours (median 6.5h, worst 26h in late 2026) — far too
+# slow to track a live round. So the
 # cron is NOT the cadence here; it only (re)starts the loop below. Once a run
 # is going, it drives its own tight cadence: every ~5 minutes it runs a cheap
 # change-check (stdlib only, no sim) and re-simulates only when a live event's
@@ -15,8 +16,13 @@ name: Live refresh
 # dispatches its own successor (.github/dispatch-successor.sh), which waits in
 # the concurrency group and starts the moment this one lets go. The same
 # hand-off restarts the loop after a crash or an invariant alert, both of which
-# end the run red. The cron only has to START the loop when play begins, and is
-# the backstop if a hand-off fails.
+# end the run red. The cron only has to START the loop, some time from the day
+# before an event (schedule.starting_soon): that run idles until the event's first
+# day, then hands over to a fresh one. The cron is also the backstop if a
+# hand-off fails.
+#
+# To check the hand-off works on GitHub itself, dispatch this workflow with
+# `handoff_test`: it starts a successor and stops, and touches nothing else.
 #
 # The group must have this workflow as its sole author: a run of ANY workflow in
 # a group evicts whatever is pending there, and a successor that is not a
@@ -33,6 +39,10 @@ on:
       after_failure:
         description: "Set by the loop when it restarts itself after going red; leave as is"
         default: "false"
+      handoff_test:
+        description: "Only start a successor run and stop: checks the hand-off works"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -137,6 +147,7 @@ jobs:
           PDGA_PASSWORD: ${{ secrets.PDGA_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
           AFTER_FAILURE: ${{ github.event.inputs.after_failure || 'false' }}
+          HANDOFF_TEST: ${{ github.event.inputs.handoff_test || 'false' }}
         run: |
           set -uo pipefail
           git config user.name "github-actions[bot]"
@@ -149,10 +160,18 @@ jobs:
           did_refresh=0     # set once this run re-simulates; gates the validate below
           exit_reason=
 
-          # 0 = live, 3 = clean "nothing live", 1 = crashed (traceback shows)
+          waiting=0         # set while the only event is one that starts tomorrow
+
+          # 0 = live, 4 = one starts tomorrow, 3 = neither, 1 = crashed (traceback shows)
           is_live() {
-            python -c 'import sys; from dgpt import sideodds; sys.exit(0 if sideodds.any_live() else 3)'
+            python -c 'import sys; from dgpt import sideodds as s; sys.exit(0 if s.any_live() else 4 if s.any_soon() else 3)'
           }
+
+          if [ "$HANDOFF_TEST" = "true" ]; then
+            .github/dispatch-successor.sh   # -e: a failed hand-off ends the run red
+            echo "Hand-off test passed."
+            exit 0
+          fi
 
           # Going red notifies the owner, but the run IS the loop, so it also
           # stops the site. Line up a replacement first. A run that was itself
@@ -188,9 +207,41 @@ jobs:
               echo "No event live — exiting (cron will restart when one is)."
               exit_reason=idle
               break
+            elif [ "$live_rc" = 4 ] && [ "$did_refresh" = "1" ]; then
+              # One event just finished and the next starts tomorrow: end here
+              # so the finished one gets its cross-check below, and let a
+              # fresh run do the waiting. The cron is the backstop.
+              .github/dispatch-successor.sh || true
+              exit_reason=idle
+              break
+            elif [ "$live_rc" = 4 ]; then
+              [ "$waiting" = 1 ] || echo "An event starts tomorrow — waiting for it."
+              waiting=1
+              failures=0
+              if [ "$(date +%s)" -ge "$BUDGET" ]; then
+                .github/dispatch-successor.sh || exit 1
+                echo "Near job time limit — the successor waits on."
+                exit_reason=yield
+                break
+              fi
+              sleep 300; continue
             elif [ "$live_rc" != 0 ]; then
               fail_step "is_live check crashed"
               sleep 300; continue
+            fi
+
+            # The wait is over. This checkout, its results cache and the
+            # projection bundles it carried across can be hours old, and a
+            # publish from here would put those bundles back over the daily
+            # refresh's. Start the event from a fresh run; if none can be
+            # started, stale projections beat no live scores.
+            if [ "$waiting" = 1 ]; then
+              waiting=0
+              if .github/dispatch-successor.sh; then
+                echo "An event is on — handing over to a fresh run."
+                exit_reason=yield
+                break
+              fi
             fi
 
             # cheap gate (stdlib only): does anything actually need re-simulating?
@@ -221,7 +272,10 @@ jobs:
                   sleep 300; continue
                 fi
               fi
-              if python -m dgpt.refresh --sims 100000 --skip-projection; then
+              # 20,000 seasons, not the daily run's 100,000: about a fifth of
+              # the wait after a score changes, for a standard error of 0.35
+              # points at worst. The next daily refresh is back to 100,000.
+              if python -m dgpt.refresh --sims 20000 --skip-projection; then
                 failures=0
                 did_refresh=1
               else

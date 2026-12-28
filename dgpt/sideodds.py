@@ -46,7 +46,7 @@ FIELDS = ["key", *schedule.FIELDS]
 CLS = "odds_only"
 
 # Sims per refresh when the caller does not say. The refresh passes its own
-# count (100,000 in the live loop), which on a 150-player field is well under a
+# count (20,000 in the live loop), which on a 150-player field is well under a
 # second; the default is only for ad-hoc runs.
 DEFAULT_SIMS = 20_000
 CHUNK = 5_000
@@ -208,6 +208,11 @@ def live_events(rows: list[dict] | None = None) -> list[dict]:
 def any_live() -> list[dict]:
     """Every event the live loop should be running for, points or not."""
     return schedule.live_events() + live_events()
+
+
+def any_soon() -> list[dict]:
+    """Every event the live loop should already be waiting for."""
+    return schedule.starting_soon() + schedule.starting_soon(load_healed())
 
 
 # ---------------------------------------------------------- the simulation

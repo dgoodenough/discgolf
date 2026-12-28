@@ -416,7 +416,8 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 - **The live loop is cost-shaped.** `livecheck.py` runs first without numpy and
   skips the heavy work when nothing moved, so the 15-minute cron idles between
-  rounds. The loop also passes `--skip-projection` and carries the last
+  rounds. The loop starts the day before an event and waits
+  (`schedule.starting_soon`), refreshes at 20,000 seasons, passes `--skip-projection` and carries the last
   published projection bundles across. Do not make the hot path more
   expensive without checking `.github/workflows/live-refresh.yml`. Note the
   2027 preseason roster is the whole 2026 table (689 MPO / 209 FPO) against
@@ -435,7 +436,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 853 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 870 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

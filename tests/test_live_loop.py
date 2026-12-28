@@ -31,11 +31,15 @@ esac
 exit 0""",
     "python": """
 case "$*" in
-  *any_live*) exit "$(cat "$W/live_rc")" ;;
+  *any_live*)
+    # live_rc, then live_rc_then once the clock passes then_from
+    if [ "$(cat "$W/now")" -ge "$(cat "$W/then_from")" ]; then exit "$(cat "$W/live_rc_then")"; fi
+    exit "$(cat "$W/live_rc")" ;;
   *livecheck*)
     [ "$(cat "$W/now")" -lt "$(cat "$W/crash_from")" ] || { echo boom; exit 1; }
     cat "$W/status" ;;
-  *dgpt.refresh*) mkdir -p data/cache; cp "$W/violations" data/cache/invariant_violations.txt ;;
+  *dgpt.validate*) touch "$W/validated" ;;
+  *dgpt.refresh*) echo "$*" >> "$W/refresh.log"; mkdir -p data/cache; cp "$W/violations" data/cache/invariant_violations.txt ;;
 esac""",
     "sleep": 'echo $(( $(cat "$W/now") + ${1%.*} )) > "$W/now"',
     "date": 'if [ "$1" = "+%s" ]; then cat "$W/now"; else echo now; fi',
@@ -58,7 +62,8 @@ def world(tmp_path):
     publish.write_text("#!/bin/bash\n", encoding="utf-8")
     publish.chmod(0o755)
     for name, value in {"now": "0", "newest": "1000", "live_rc": "0", "status": "unchanged",
-                        "crash_from": "999999", "violations": "", "gh.log": ""}.items():
+                        "crash_from": "999999", "then_from": "999999", "live_rc_then": "0",
+                        "violations": "", "gh.log": ""}.items():
         (tmp_path / name).write_text(value, encoding="utf-8")
     return tmp_path
 
@@ -67,7 +72,8 @@ def _run(world, cmd, **env):
     return subprocess.run(
         cmd, cwd=world / "repo", capture_output=True, text=True, timeout=60,
         env={**os.environ, "PATH": f"{world / 'bin'}:{os.environ['PATH']}", "W": str(world),
-             "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1000", "AFTER_FAILURE": "false", **env})
+             "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1000", "AFTER_FAILURE": "false",
+             "HANDOFF_TEST": "false", **env})
 
 
 def _dispatches(world):
@@ -173,3 +179,58 @@ def test_an_invariant_alert_restarts_and_the_restart_does_not_alert_again(world)
     assert len(_dispatches(world)) == 1
     second = loop(world, AFTER_FAILURE="true")   # data/cache carried over
     assert second.returncode == 0 and "impossible score" not in second.stdout
+
+
+def test_the_day_before_an_event_it_waits_and_a_fresh_run_takes_the_event(world):
+    (world / "live_rc").write_text("4")
+    (world / "status").write_text("changed")
+    (world / "then_from").write_text("7200")
+    p = loop(world)
+    assert p.returncode == 0 and p.stdout.count("waiting for it") == 1
+    assert "handing over to a fresh run" in p.stdout
+    assert 7200 <= int((world / "now").read_text()) < 7800
+    assert len(_dispatches(world)) == 1
+    assert not (world / "refresh.log").exists()          # nothing published from the old checkout
+
+
+def test_a_wait_longer_than_one_job_is_handed_on(world):
+    (world / "live_rc").write_text("4")
+    p = loop(world)
+    assert p.returncode == 0 and "the successor waits on" in p.stdout
+    assert len(_dispatches(world)) == 1
+
+
+def test_with_no_fresh_run_to_be_had_the_waiting_one_takes_the_event(world):
+    (world / "live_rc").write_text("4")
+    (world / "status").write_text("changed")
+    (world / "then_from").write_text("600")
+    (world / "drop").touch()
+    loop(world)
+    assert (world / "refresh.log").exists()
+
+
+def test_an_event_that_ends_the_day_before_the_next_is_still_validated(world):
+    (world / "status").write_text("changed")
+    (world / "live_rc_then").write_text("4")
+    (world / "then_from").write_text("900")
+    p = loop(world)
+    assert p.returncode == 0 and (world / "validated").exists()
+    assert len(_dispatches(world)) == 1                  # and someone is waiting for the next
+
+
+def test_the_handoff_can_be_tried_without_an_event(world):
+    p = loop(world, HANDOFF_TEST="true")
+    assert p.returncode == 0 and "Hand-off test passed" in p.stdout and len(_dispatches(world)) == 1
+    (world / "drop").touch()
+    assert loop(world, HANDOFF_TEST="true").returncode == 1
+
+
+def test_the_loop_waits_for_an_event_that_starts_tomorrow():
+    import datetime as dt
+
+    from dgpt import schedule
+    day = dt.date.today()
+    rows = [{"tournament_id": n, "start_date": (day + dt.timedelta(days=n)).isoformat(),
+             "end_date": (day + dt.timedelta(days=n + 2)).isoformat(), "completed": False} for n in range(3)]
+    assert [r["tournament_id"] for r in schedule.starting_soon(rows)] == [1]
+    assert schedule.starting_soon([{**rows[1], "placeholder": True}]) == []   # nothing on the PDGA to watch
