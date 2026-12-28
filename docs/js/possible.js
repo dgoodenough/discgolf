@@ -11,7 +11,7 @@
 import { $, fmtPct, fmtPts, ordinal, playoffNames, state } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, liveTidSet, nameCell, playerLink, playoffNote, POOL_BY_CLS, probClass, shortName } from "./cells.js";
-import { samplePoints } from "./sim.js";
+import { samplePoints, seasonIndex } from "./sim.js";
 
 /* ==========================================================================
    "What's left" view — six reads of the remaining possibility space.
@@ -664,7 +664,8 @@ function leverageFor(d, p) {
     evs.forEach((e, i) => {
       if (plays[i] || i === fixIdx) feeds[POOL_BY_CLS[e.cls] || "dgpt"].push(i);
     });
-    const draw = (i) => (i === fixIdx ? fixVal : samples[i][(Math.random() * LEV_SAMPLES) | 0]);
+    let pick;   // one simulated season's draws, all from the same kind of year
+    const draw = (i) => (i === fixIdx ? fixVal : samples[i][pick()]);
     const sumOf = (pl, eis) => {
       if (!eis.length) return pl.sum;
       if (eis.length === 1) {
@@ -686,6 +687,7 @@ function leverageFor(d, p) {
     // same exclusive-cutline expectation as replay() — see the long note there
     let hLo = 0, hHi = 0;
     for (let s = 0, i = 0; s < N; s++, i += stride) {
+      pick = seasonIndex(LEV_SAMPLES);
       const total = sumOf(pools.dgpt, feeds.dgpt) + sumOf(pools.playoff, feeds.playoff)
         + sumOf(pools.major, feeds.major) + pools.jomez
         + feeds.jomez.reduce((acc, j) => acc + draw(j), 0);

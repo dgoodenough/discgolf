@@ -1084,6 +1084,47 @@ worse: the pull is what makes them safe to use.
 
 Refit after each block of 2027 events, and regrade before trusting a new weight.
 
+## 7. What lasts all season: wrong ratings and long absences (2026-12-28)
+
+**Status:** live for 2027 (owner's request). `scoremodel.LIVE.season_share`,
+`dgpt/availability.py`; grades in [LAB_SEASON.md](LAB_SEASON.md).
+
+Every grade above is one event at a time, and the season forecast was far too sure
+of itself in a way none of them could show. Replaying 2025 and 2026 with the real
+fields, 80% ranges of final rank covered 67-68% (MPO) and 54-62% (FPO).
+Forecasting 2026 from the end of 2025, who plays included: 53% and 42%.
+
+**Wrong ratings.** A player's misses against the rating held at some date are
+correlated for the rest of the season, about as much between events a month apart as
+eight months apart, and from any starting date. So it is a constant level, not a
+wander, and it does not shrink as the season goes. That squares with §2: moving or
+widening ratings over time earned nothing per event, because per event nothing is
+wrong. It is 0.16 of the one-round spread in MPO (0.7 strokes a round) and 0.29 in
+FPO; FPO ships 0.22, where the replays cover 80%, because a few players far from
+their ratings pull the fit up.
+
+**Absences.** Of top MPO regulars (rated 1025+, not European), 12.5% missed most of
+2026; coin flips gave that 0.4%. One "out" state, entered once in 1,000 days for 150
+on average, gives 10%. Maximum likelihood on attendance alone prefers rarer (once in
+1,500 days); 1,000 covers better at every stage, and 700 or 250-day absences score a
+little better still by standing in for players who quit, which nothing models.
+
+- Coming back shows no dip: the first three events after 75+ days away are within
+  noise of a player's norm (MPO +0.1, +0.1, -0.3 strokes a round, se 0.35; FPO -0.3,
+  +0.7, 0.0, se 0.45). No rust term.
+- **Playing hurt** has no term of its own. Kyle Klein, the case raised, was 0.9
+  strokes a round worse than the live model's rating over 2026 (se 0.6), and the
+  rating followed him down (1044 at the end of 2025, 1032 now). A bad year like that
+  is one ordinary draw of the season level; the lag and the rating pick it up as it
+  shows. Nothing public says who is hurt, so there is nothing else to fit it on.
+- Qualified players missed 8 of 240 playoff places and 1 of 60 Cup places in
+  2025-26; the model says 5-6%. A little high, within noise.
+
+Caveats: two seasons; the absence lengths were chosen on the season they are graded
+on; attendance is still forecast 7-14% too high; and the ranges still cover a bit
+under 80% end to end. Doubles teams draw without the season level. Regrade once
+2027 is under way.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

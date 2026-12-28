@@ -3,7 +3,7 @@
 predictions/model_changes.csv holds one row per score model the forecast has
 run, in order: when it first ran (`at`, the same clock as the snapshots'
 `taken_at`), the one-line description `scoremodel.LIVE.signature()` gives of
-it, and a note. The refresh calls `record()` before it simulates: when the
+it with the absence model's (dgpt/availability.py) after it, and a note. The refresh calls `record()` before it simulates: when the
 model in force differs from the last row's, it appends one. The movers panel
 asks `between()` whether a window's two snapshots straddle a change, and
 names it as the driver where nothing of the player's own moved.
@@ -16,7 +16,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 
-from . import config, scoremodel
+from . import availability, config, scoremodel
 
 PATH = config.REPO_ROOT / "predictions" / "model_changes.csv"
 FIELDS = ["at", "model", "note"]
@@ -30,9 +30,17 @@ def history() -> list[dict]:
         return []
 
 
+def in_force() -> str:
+    """One line naming everything the forecast draws a season with."""
+    parts = [scoremodel.LIVE.signature()]
+    if availability.LIVE is not None:
+        parts.append(availability.LIVE.signature())
+    return "; ".join(parts)
+
+
 def record(note: str = "", now: str | None = None) -> str:
     """Append the model in force if it is not the last one recorded; a log line."""
-    model = scoremodel.LIVE.signature()
+    model = in_force()
     rows = history()
     if rows and rows[-1]["model"] == model:
         return "score model: unchanged"

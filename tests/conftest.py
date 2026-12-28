@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from dgpt import (ageest, amplan, archive, calibrate, config, export, feed, fields, invariants,
+from dgpt import (ageest, amplan, archive, availability, calibrate, config, export, feed, fields, invariants,
                   live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, project,
                   racecal, ratings, record, repeats, roundquality, schedule, scorecard, scoremodel,
                   season2027, sideodds, snapshot, swings, tourplan)
@@ -76,6 +76,7 @@ config.use_season(2026)
 # _reference_model). What the pipeline ships is kept here, read before any test
 # can patch it, for the tests of the shipped model.
 SHIPPED_MODEL = scoremodel.LIVE
+SHIPPED_ABSENCES = availability.LIVE
 
 
 def load_payload(name: str) -> dict:
@@ -91,12 +92,14 @@ def _reference_model(monkeypatch):
     so the goldens keep pinning the code they were captured from and a model
     change is a decision, not a refactor."""
     monkeypatch.setattr(scoremodel, "LIVE", scoremodel.MODEL_2026)
+    monkeypatch.setattr(availability, "LIVE", None)
 
 
 @pytest.fixture
 def shipped_model(monkeypatch):
     """The score model as the pipeline ships it."""
     monkeypatch.setattr(scoremodel, "LIVE", SHIPPED_MODEL)
+    monkeypatch.setattr(availability, "LIVE", SHIPPED_ABSENCES)
 
 
 @pytest.fixture(autouse=True)

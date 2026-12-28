@@ -44,6 +44,19 @@ export function roundSd(meta, r) {
    Without a field it is an offset every player shares, which ranking ignores. */
 const expected = (meta, r, rounds, field = 0) => (-(r - field) / meta.rating_pts_per_stroke) * rounds;
 
+/* The season-long part of a player's spread (meta.season_share, the pipeline's
+   ScoreModel.season_share): how much better or worse than their rating they are
+   all year. At standard-normal level `z`, over `rounds` rounds at `sd` a round,
+   { shift: strokes it adds, sd: what is left to draw fresh }; the two together
+   spread as `sd` alone would. A bundle without the share draws every event
+   afresh. */
+const OWN_NOISE = 0.25;        // scoremodel.OWN_NOISE
+function seasonPart(meta, sd, rounds, z) {
+  const total = sd * Math.sqrt(rounds);
+  const carried = Math.min((meta.season_share || 0) * sd * rounds, Math.sqrt(1 - OWN_NOISE) * total);
+  return { shift: carried * z, sd: Math.sqrt(total * total - carried * carried) };
+}
+
 /* projection of a player's finish if they played event e; live events use the
    sim's remaining-holes result, future events a quick from-scratch Monte Carlo.
    Returns { win, p10, p50, p90 } points percentiles + win probability. */
@@ -99,9 +112,10 @@ function eventField(d, e, selfPdga) {
    level entrants doubled opp_score_sd, and the model concluded the 990-rated
    favorites were beatable by anyone, crushing their win odds ~5x. Only the
    score DIFFERENCES matter for ranking, so the field-average offset cancels. */
-function drawPlace(d, e, rating, field, mySd) {
+function drawPlace(d, e, rating, field, mySd, z = randn()) {
   const rt = Math.sqrt(e.rounds);
-  const mine = expected(d.meta, rating, e.rounds) + mySd * rt * randn();
+  const me = seasonPart(d.meta, mySd, e.rounds, z);
+  const mine = expected(d.meta, rating, e.rounds) + me.shift + me.sd * randn();
   let beat = 0;
   for (const q of field) {
     if (q.a < 1 && Math.random() >= q.a) continue;
@@ -189,25 +203,42 @@ function seasonTotal(pools, meta) {
    eventField returns one entry per team for the doubles championship.
 
    Factored out of replay() so the leverage grid can pre-sample an event once
-   and reuse it across its nine conditional runs instead of redrawing per run. */
+   and reuse it across its nine conditional runs instead of redrawing per run.
+
+   The draws come ordered by the player's season, best first: draw i of every
+   event is the same kind of year, so a simulated season takes all its events
+   from one place in the list (`seasonIndex`). */
 function samplePoints(d, p, e, n) {
   const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : ratingAt(p, eventNo(d, e));
   const field = eventField(d, e, p.pdga);
   const mySd = selfSd(d, p, e, rating);
   const arr = new Float64Array(n);
+  const team = e.tid === d.meta.dbl_tid && p.dbl;   // drawn afresh, as the pipeline does
+  const level = Float64Array.from({ length: n }, randn);
+  if (!team) level.sort();
   for (let i = 0; i < n; i++) {
     let place;
     if (field.length) {
-      place = drawPlace(d, e, rating, field, mySd);
+      place = drawPlace(d, e, rating, field, mySd, level[i]);
     } else {
-      const mu = expected(d.meta, rating, e.rounds, e.field_avg_rating);
-      const s = mu + mySd * Math.sqrt(e.rounds) * randn();
+      const me = seasonPart(d.meta, mySd, e.rounds, level[i]);
+      const s = expected(d.meta, rating, e.rounds, e.field_avg_rating) + me.shift + me.sd * randn();
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
     arr[i] = place <= e.curve.length ? e.curve[place - 1] : 0;
   }
   return arr;
+}
+
+/* Picks for one simulated season out of samplePoints' `n` draws: call it once a
+   season, then the function it returns once an event. Events of one season land
+   within a fiftieth of the list of each other, near enough the same year, and far
+   enough apart that no event is tied to another's luck. */
+function seasonIndex(n) {
+  const width = Math.max(1, Math.round(n / 50));
+  const from = Math.random() * n - width / 2;
+  return () => Math.min(n - 1, Math.max(0, (from + Math.random() * width) | 0));
 }
 
 function replay(d, p, attendSet) {
@@ -257,8 +288,9 @@ function replay(d, p, attendSet) {
   let qLo = 0, qHi = 0, sumPts = 0;
   for (let i = 0; i < n; i++) {
     const pools = { dgpt: banked.dgpt.slice(), playoff: banked.playoff.slice(), major: banked.major.slice(), jomez: banked.jomez.slice() };
+    const pick = seasonIndex(SAMPLES);
     for (let ev = 0; ev < events.length; ev++) {
-      const pts = ptsSamples[ev][(Math.random() * SAMPLES) | 0];
+      const pts = ptsSamples[ev][pick()];
       pools[POOL_BY_CLS[events[ev].cls] || "dgpt"].push(pts);
     }
     const total = seasonTotal(pools, d.meta);
@@ -338,6 +370,7 @@ function dropEvent(e, meta, curve, range) {
   }
   return {
     cls: e.cls, short: e.short, rounds: e.rounds, muOf, sdOf, curve,
+    season: (r, z) => seasonPart(meta, roundSd(meta, r), e.rounds, z),
     n: Math.max(1, Math.round(e.field_size)),
     pAt(x) {
       const t = (x - lo) / step;
@@ -352,8 +385,9 @@ function dropEvent(e, meta, curve, range) {
 /* One finishing place at `ev` for a player rated `rating`. Same shape as
    `drawPlace` above — score against the field, count who got under it — with
    the field pre-summarised instead of resampled per draw. */
-function dropPlace(ev, rating) {
-  const s = ev.muOf(rating) + ev.sdOf(rating) * randn();
+function dropPlace(ev, rating, z) {
+  const me = ev.season(rating, z);
+  const s = ev.muOf(rating) + me.shift + me.sd * randn();
   const p = ev.pAt(s);
   const lam = ev.n * p;
   const beat = lam < EXACT_BEAT_MAX
@@ -406,10 +440,10 @@ function dropRank(total, u, w) {
 
    The opponents are the mean rating at each seed, which is the approximation:
    the real field is a distribution over who holds the seat, not its average. */
-function dropCupWin(prep, rating, rank) {
+function dropCupWin(prep, rating, rank, z) {
   const { meta: m, w } = prep;
-  const mySd = roundSd(m, rating) * Math.sqrt(m.cup_rounds);
-  const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + mySd * randn();
+  const me = seasonPart(m, roundSd(m, rating), m.cup_rounds, z);
+  const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + me.shift + me.sd * randn();
   let p = 1;
   for (let i = 0; i < prep.cupMu.length; i++) {
     if (i + 1 === rank) continue;               // that seat is mine
@@ -499,6 +533,7 @@ function dropIn(prep, cfg, draws = 6000) {
   for (let i = 0; i < draws; i++) {
     for (const key in pools) pools[key].length = 0;
     let won = false, starts = 0;
+    const z = randn();                  // the season they are having
 
     for (const s of prep.plan) {
       // partial Fisher-Yates: n distinct events, in place, no allocation
@@ -506,7 +541,7 @@ function dropIn(prep, cfg, draws = 6000) {
         const b = a + ((Math.random() * (s.ix.length - a)) | 0);
         const t = s.ix[a]; s.ix[a] = s.ix[b]; s.ix[b] = t;
         const ev = s.list[s.ix[a]];
-        const place = dropPlace(ev, cfg.rating);
+        const place = dropPlace(ev, cfg.rating, z);
         if (place === 1 && ev.invite) won = true;
         pools[ev.pool].push(dropPoints(ev, place));
         starts++;
@@ -523,7 +558,7 @@ function dropIn(prep, cfg, draws = 6000) {
     let pts1 = 0, place2 = 0, inP2 = false;
     if (base > atQ(w.play1_line, u)) {
       nP1++; starts++;
-      const place1 = dropPlace(prep.play1, cfg.rating);
+      const place1 = dropPlace(prep.play1, cfg.rating, z);
       pts1 = dropPoints(prep.play1, place1);
       if (place1 === 1 && prep.play1.invite) won = true;
       inP2 = Math.random() < byPlace(w.play2_perf, place1);
@@ -532,7 +567,7 @@ function dropIn(prep, cfg, draws = 6000) {
     let pts2 = 0;
     if (inP2) {
       nP2++; starts++;
-      place2 = dropPlace(prep.play2, cfg.rating);
+      place2 = dropPlace(prep.play2, cfg.rating, z);
       pts2 = dropPoints(prep.play2, place2);
       if (place2 === 1 && prep.play2.invite) won = true;
     }
@@ -555,7 +590,7 @@ function dropIn(prep, cfg, draws = 6000) {
     if (champ) {
       nChamp++;
       strokes[prep.strokeIx.get(seedStrokes(w, rank)) ?? nb - 2] += 1;
-      sumCup += dropCupWin(prep, cfg.rating, rank);
+      sumCup += dropCupWin(prep, cfg.rating, rank, z);
     } else {
       strokes[nb - 1] += 1;
     }
@@ -572,5 +607,5 @@ function dropIn(prep, cfg, draws = 6000) {
   };
 }
 
-export { DROP_CLASSES, dropIn, dropInPrep, eventProj, replay, samplePoints };
+export { DROP_CLASSES, dropIn, dropInPrep, eventProj, replay, samplePoints, seasonIndex };
 

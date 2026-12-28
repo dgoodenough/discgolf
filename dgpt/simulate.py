@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import (asis, config, context, fields, lies, live_api, points, postseason, priorseason, ratings,
+from . import (asis, availability, config, context, fields, lies, live_api, points, postseason, priorseason, ratings,
                schedule, scoremodel, season, sideodds, standings)
 
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
@@ -116,6 +116,7 @@ class SimResult:
     cutline: np.ndarray      # per sim: points of the last direct-qualification spot
     cutline2: np.ndarray     # per sim: points of the first spot outside the cut
     att_probs: np.ndarray    # (n_events, n_players) realized P(plays) incl. playoff gating
+    registered: np.ndarray   # (n_events, n_players) on the event's published list
     events_meta: list[dict]  # remaining events: id/name/cls/rounds/major + score stats
     banked: list[list]       # per player: [(tid, points, is_major, place), ...]
     live_stats: dict         # {tid: {pdga: {cur, rem, win, mean_place, p10/p50/p90, mean_pts}}}
@@ -347,8 +348,10 @@ def _prior_rows(prior_season: int | None) -> list[dict]:
 def _attendance_probs(sched: list[dict], roster: _Roster, remaining: list[dict],
                       division: str, player_events: dict[int, set],
                       prior: list[dict] | None = None,
-                      prior_sched: list[dict] | None = None) -> list[np.ndarray]:
-    """P(plays) per remaining event, aligned to roster.pdga_numbers.
+                      prior_sched: list[dict] | None = None) -> tuple[list[np.ndarray], availability.Paths | None]:
+    """P(plays | not out injured) per remaining event, aligned to
+    roster.pdga_numbers, and the long absences to draw on top (None with
+    dgpt/availability.py switched off).
 
     With a prior season (the season spec's `participation.prior_season`),
     rates are measured over that season's schedule and starts as well as this
@@ -362,13 +365,22 @@ def _attendance_probs(sched: list[dict], roster: _Roster, remaining: list[dict],
             if r["pdga_number"] in player_events:
                 player_events[r["pdga_number"]] |= {tid for tid, *_ in r["events"]}
         sched = list(prior_sched or ()) + list(sched)
-    rates = fields.participation_rates(sched, player_events, division, player_names)
+    reading = availability.read(sched, player_events, division, player_names)
     overrides = fields.load_overrides()
-    out = []
-    for row in remaining:
-        probs = fields.play_probabilities(row, division, roster.pdga_numbers, rates, overrides)
+    out, listed = [], {}
+    for ei, row in enumerate(remaining):
+        probs = fields.play_probabilities(row, division, roster.pdga_numbers, reading.rates, overrides)
         out.append(np.array([probs[p] for p in roster.pdga_numbers]))
-    return out
+        # Certain to play is a published list (or an override), never a rate.
+        # A live event is drawn from its scoreboard and only read here for who
+        # is evidently back.
+        if (known := out[-1] >= 1.0).any():
+            listed[ei] = known
+    events = [(ei, row["start_date"]) for ei, row in enumerate(remaining)]
+    cup = next((r for r in sched if r["cls"] == "championship" and not r["completed"] and r[division.lower()]), None)
+    if cup is not None:
+        events.append((availability.CUP, cup["start_date"]))
+    return out, availability.paths(reading, roster.pdga_numbers, events, listed)
 
 
 # ----------------------------------------------------------------- doubles
@@ -591,8 +603,10 @@ class _Drawer:
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
 
     def draw(self, ev_i: int, plays: np.ndarray, c: int, rows_ix: np.ndarray,
-             first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """(points, place, plays) for `c` sims.
+             first_chunk: bool, levels: scoremodel.Levels | None = None
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(points, place, plays) for `c` sims. `levels` is each player's season
+        in them; doubles teams are drawn without it.
 
         The returned `plays` is the participation actually used: the doubles
         championship derives its own from the team pairings and ignores the
@@ -601,7 +615,7 @@ class _Drawer:
         """
         if ev_i == self.doubles.ei and self.doubles.staged:
             return self._draw_doubles(ev_i, c, rows_ix, first_chunk)
-        return self._draw_singles(ev_i, plays, c, rows_ix, first_chunk)
+        return self._draw_singles(ev_i, plays, c, rows_ix, first_chunk, levels)
 
     def _draw_doubles(self, ev_i: int, c: int, rows_ix: np.ndarray,
                       first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -684,7 +698,7 @@ class _Drawer:
         hist += np.bincount(flat.ravel(), minlength=n * stride).reshape(n, stride)[:, 1:]
 
     def _draw_singles(self, ev_i: int, plays: np.ndarray, c: int, rows_ix: np.ndarray,
-                      first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                      first_chunk: bool, levels: scoremodel.Levels | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         n = self.roster.n
         rtg = self.ratings[ev_i]
         row = self.remaining[ev_i]
@@ -694,7 +708,7 @@ class _Drawer:
             plays = np.broadcast_to(in_field, (c, n))
             left, sd = self.model.remaining(self.division, rtg, favg, rem, self.live.standing.get(ev_i))
             mu = cur + left + self.live.tie[ev_i]
-            scores = scoremodel.scores(self.rng, (c, n), mu, sd)
+            scores = scoremodel.scores(self.rng, (c, n), mu, sd, levels, rem)
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
             n_rounds = self.events_meta[ev_i]["rounds"]
@@ -703,7 +717,7 @@ class _Drawer:
             avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
             mu = self.model.expected(self.division, rtg[None, :], avg[:, None], n_rounds)
             scores = scoremodel.scores(self.rng, (c, n), mu,
-                                       self.model.spread(self.division, rtg, n_rounds))
+                                       self.model.spread(self.division, rtg, n_rounds), levels, n_rounds)
             scores[~plays] = np.inf
         if first_chunk:
             played = np.where(plays, scores, np.nan)
@@ -1196,7 +1210,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               drawer: _Drawer, event_probs: list[np.ndarray], live: _LiveState,
               qual: _Qual, rng: np.random.Generator,
               playin: _Playin | None = None,
-              invitationals: list[_Invitational] | None = None, cup_tid: int | None = None) -> _Totals:
+              invitationals: list[_Invitational] | None = None, cup_tid: int | None = None,
+              absences: availability.Paths | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n = roster.n
     rtg = drawer.model.at_event(drawer.division, roster.pdga_numbers, roster.draw_ratings, cup_tid)
@@ -1221,18 +1236,24 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
     # the bundle by MC noise; spawning leaves the parent sequence untouched,
     # so adding this column changes nothing that was already on the site.
     cup_rng = rng.spawn(1)[0]
+    # And so are the two things that last a season: how good each player really
+    # is this year, and when they are out.
+    level_rng, out_rng = rng.spawn(2)
     stroke_vals = np.array(qual.stroke_values, dtype=float)
     cup_sd = drawer.model.spread(drawer.division, rtg, config.CUP_ROUNDS)
     excluded = set(season.current().postseason.get("invite_exclude_classes") or ())
 
     def draw(ev_i, plays):
-        return drawer.draw(ev_i, plays, c, rows_ix, first_chunk)
+        # a playoff: whoever earned a place and is fit to take it
+        return drawer.draw(ev_i, plays & ~out[ev_i] if out else plays, c, rows_ix, first_chunk, levels)
 
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
         rows_ix = np.arange(c)[:, None]
         first_chunk = done == 0
+        levels = drawer.model.season_levels(level_rng, drawer.division, roster.draw_ratings, c)
+        out = absences.draw(out_rng, c) if absences else {}
 
         # -- every non-playoff event, routed to its counting pool --
         sim_major = np.zeros((c, n, n_sim_majors))
@@ -1242,18 +1263,21 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         inv_q = {inv.key: np.broadcast_to(inv.banked, (c, n)).copy() for inv in invitationals}
         for ev_i in qual.pre_eis:
             if ev_i in live.data:
-                drawn = np.broadcast_to(live.data[ev_i][2], (c, n))
+                drawn = invited = np.broadcast_to(live.data[ev_i][2], (c, n))
             else:
                 drawn = rng.random((c, n)) < event_probs[ev_i]
                 for inv in invitationals:
                     if inv.points and ev_i == inv.ei:
                         # an invited field: everyone qualified plays, nobody else
                         drawn = inv.field_now(inv_q[inv.key])
+                invited = drawn
+                if out:
+                    drawn = drawn & ~out[ev_i]
             if playin is not None and ev_i == playin.ei:
                 # the play-in is decided immediately before Worlds and adds
                 # its winners to that field (they are drawn with everyone else)
                 drawn = drawn | playin.advance(roster.draw_ratings, c, rng)
-            pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk)
+            pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk, levels)
             for inv in invitationals:
                 q = inv_q[inv.key]
                 if ev_i in inv.winner_eis:
@@ -1262,7 +1286,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
                     elig = plays & ~q & ~inv.exempt[None, :]
                     q |= postseason.top_k_by_place(place, elig, inv.quals[ev_i], n)
                 if inv.points and ev_i == inv.ei:
-                    inv.hits += plays.sum(axis=0)
+                    inv.hits += invited.sum(axis=0)
             cls = drawer.remaining[ev_i]["cls"]
             # a singles DGPT/Major win earns the Cup special invite; Jomez and
             # the doubles championship do not (season spec invite_exclude_classes)
@@ -1329,10 +1353,14 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         # the seed advantage added to the total: a stroke of head start is
         # exactly a stroke, which is what makes the ladder worth simulating
         # rather than assuming the best player wins.
+        # Someone out injured keeps the place they earned (p_champ, the seed)
+        # and does not tee off.
+        if availability.CUP in out:
+            champ_field = champ_field & ~out[availability.CUP]
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
         cup_mu = drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], config.CUP_ROUNDS)
-        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd) + stroke_vals[seed_bucket]
+        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd, levels, config.CUP_ROUNDS) + stroke_vals[seed_bucket]
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
@@ -1521,8 +1549,8 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
     cls_by_tid = {r["tournament_id"]: r["cls"] for r in sched}
     banked = _split_banked(roster, division, major_tids, cls_by_tid)
     remaining = _remaining_events(sched, division)
-    event_probs = _attendance_probs(sched, roster, remaining, division, banked.player_events,
-                                    prior, _prior_rows(prior_season))
+    event_probs, absences = _attendance_probs(sched, roster, remaining, division, banked.player_events,
+                                              prior, _prior_rows(prior_season))
     curves = {row["tournament_id"]: _curve_vector(division, row["cls"], roster.n) for row in remaining}
     doubles = _build_doubles(remaining, roster, event_probs, division)
     live = _load_live_state(
@@ -1558,7 +1586,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
 
     cup_tid = roles.championship["tournament_id"] if roles.championship else None
     t = _simulate(n_sims, chunk, roster, banked, drawer, event_probs, live, qual, rng, playin,
-                  invitationals, cup_tid)
+                  invitationals, cup_tid, absences)
 
     # per-banked-event P(dropped by season end); playoff/jomez never drop
     p_drop: list[dict[int, float]] = [{} for _ in range(roster.n)]
@@ -1637,7 +1665,9 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         p_cup_win=p_cup_win,
         cutline=t.cutline,
         cutline2=t.cutline2,
-        att_probs=drawer.att_count / n_sims,
+        att_probs=(att := drawer.att_count / n_sims),
+        # certain to play, or listed and only an injury away from it
+        registered=(att >= 0.999) | (np.array(event_probs).reshape(att.shape) >= 0.999) & (att > 0.5),
         events_meta=events_meta,
         banked=[
             [(tid, pts, tid in major_tids, place, p_drop[i].get(tid, 0.0)) for tid, pts, place, _ in r["events"]]

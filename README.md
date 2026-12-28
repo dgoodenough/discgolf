@@ -34,7 +34,10 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   (`notes/LAB_SIGNALS.md`). All were graded walking
   forward over every 2025 and 2026 tour event, on the ratings players held at
   the time (`notes/MODEL_IDEAS.md` §3); the ratings shown stay official.
-  Fields use real registration lists where they
+  Part of each player's spread lasts the whole season rather than one event,
+  because a wrong rating is wrong every week, and players can be out for months
+  at a time (`dgpt/availability.py`); `notes/LAB_SEASON.md` grades both on
+  whole seasons. Fields use real registration lists where they
   exist and cohort-based participation rates (tour card, European) where
   they don't. The playoffs read their published signup lists and take them
   literally — an entered player is in that field however the standings

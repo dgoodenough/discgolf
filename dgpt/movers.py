@@ -143,9 +143,8 @@ def _live_endpoint(bundle: dict) -> dict[int, dict]:
     out: dict[int, dict] = {}
     for p in bundle.get("players", []):
         att = p.get("att") or []
-        registered = ";".join(
-            str(tids[i]) for i in range(min(len(tids), len(att))) if att[i] >= 0.999
-        )
+        listed = p["reg"] if "reg" in p else [t for t, a in zip(tids, att) if a >= 0.999]
+        registered = ";".join(str(t) for t in listed)
         out[p["pdga"]] = {
             "name": p["name"],
             "p_champ": p["p_champ"],

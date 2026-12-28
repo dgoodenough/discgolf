@@ -128,6 +128,9 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 "strokes": [round(float(x), 4) for x in strokes_frac[i]],
                 # realized attendance per remaining event (playoffs reflect gating)
                 "att": [round(float(res.att_probs[e, i]), 3) for e in range(len(res.events_meta))],
+                # the events whose published list they are on: `att` alone cannot
+                # say, since a listed player can still be injured by then
+                "reg": [ev["tid"] for e, ev in enumerate(res.events_meta) if res.registered[e, i]],
                 # live-event projections (current position + projected finish), if any;
                 # place_q is for dgpt.oddslog, and no view reads it
                 "live": {
@@ -282,7 +285,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 # forms the site can move onto.
 NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
                    "prior_season")
-NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg")
 
 
 def _legacy(res, name: str, key: str):

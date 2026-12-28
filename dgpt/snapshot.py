@@ -64,12 +64,12 @@ _PRED_KEYS = ["pdga_number", "cur_points", "p_champ", "p_cut", "p_gmc",
 def _rows(res, division: str, n_completed: int, date: str, taken: str,
           checks: str = CHECKS_OK) -> list[dict]:
     rows = []
-    # remaining events each player is registered for (att prob pinned to 1),
+    # remaining events each player is registered for,
     # so later snapshots can explain odds moves via registration changes
     reg_tids = [ev["tid"] for ev in res.events_meta]
     for i in range(len(res.names)):
         registered = ";".join(
-            str(reg_tids[e]) for e in range(len(reg_tids)) if res.att_probs[e, i] >= 0.999
+            str(reg_tids[e]) for e in range(len(reg_tids)) if res.registered[e, i]
         )
         # Playoff signups, tracked apart from attendance because attendance
         # there is a BLEND: p_gmc_field is the signup list unioned with the
