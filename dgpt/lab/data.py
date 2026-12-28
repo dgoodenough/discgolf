@@ -116,6 +116,18 @@ def seasons() -> list[int]:
                   if p.name.isdigit() and (p / "events.csv").exists())
 
 
+# The live model (dgpt/record.py, dgpt/signals.py) reads this season on. Its
+# weights were fitted on features built from 2025 and 2026; the older seasons
+# move some players by 3 to 5 rating points through them and double the time a
+# refresh spends here. Bring it back when the weights are refitted on them.
+LIVE_SINCE = 2025
+
+
+def live_seasons() -> list[int]:
+    """The archived seasons the live model reads. The lab reads them all."""
+    return [y for y in seasons() if y >= LIVE_SINCE]
+
+
 def load(years: int | list[int] | None = None, features: bool = True,
          ratings: str | None = None) -> list[Event]:
     """Every singles event-division of the given seasons (default: every
@@ -195,11 +207,10 @@ def _load_season(year: int, ratings: str = "event") -> list[Event]:
                 pars.append((_num(lay.get("par")) or 54) / holes)
                 if _num(lay.get("length")):
                     feet.append(_num(lay["length"]) * _to_feet(lay) / holes)
-        tz = ev.get("time_zone") or ""
         e = Event(
             tid=key[0], division=key[1], name=ev["name"], cls=ev["cls"],
             start=dt.date.fromisoformat(ev["start_date"]), end=dt.date.fromisoformat(ev["end_date"]),
-            continent=tz.split("/")[0] if "/" in tz else "",
+            continent=archive.continent(ev),
             rounds=len(common), ssa=float(np.mean(ssa)) if ssa else None,
             par_per_hole=float(np.mean(pars)), feet_per_hole=float(np.mean(feet)) if feet else None,
             pdga=np.array(keep), names=[per_player[p][common[0]]["name"] for p in keep],

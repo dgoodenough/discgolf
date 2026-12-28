@@ -939,9 +939,13 @@ Next, in order of what each would buy:
    consider it for the forecast. `wooded` has been tagged hole by hole on 15
    courses: too small in MPO, about 0.6 in FPO but no forecast gain. Rerun the
    audit once 2027 events or an archived 2024 add evidence.
-5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
-   scoring still serves them, would add a third; the ratings pass reads its
-   results pages the same way.
+5. **More seasons: archived 2026-12-28.** 2022, 2023 and 2024 are in, whole, with
+   at-event ratings: 132 event-divisions, 37,241 player-rounds, no throws. The live
+   model still reads 2025 on (`lab/data.py`, `LIVE_SINCE`), because its weights
+   were fitted on features built from there: read the older seasons through them and
+   a few players move 3 to 5 rating points, mostly by how they do on long holes.
+   Every report in `notes/LAB*.md` predates them. Next is a refit on all five, then
+   `LIVE_SINCE` comes back.
 6. **Weather**, which still needs a source.
 
 ## 4. The lie on the hole being played (2026-12-28)

@@ -1,0 +1,55 @@
+season,tournament_id,division,name,cls,tier,start_date,end_date,location,country,time_zone,sheets,rounds,entrants,captured
+2024,77775,MPO,DGPT - Chess.com Invitational presented by Discraft,elite,Disc Golf Pro Tour,2024-02-23,2024-02-25,"Brooksville, Florida",United States,,1;2;3,3,112,2026-12-28
+2024,77775,FPO,DGPT - Chess.com Invitational presented by Discraft,elite,Disc Golf Pro Tour,2024-02-23,2024-02-25,"Brooksville, Florida",United States,,1;2;3,3,43,2026-12-28
+2024,77758,MPO,DGPT+ Prodigy presents WACO,elite_plus,Disc Golf Pro Tour,2024-03-07,2024-03-10,"Waco, Texas",United States,America/Chicago,1;2;3;12,4,112,2026-12-28
+2024,77758,FPO,DGPT+ Prodigy presents WACO,elite_plus,Disc Golf Pro Tour,2024-03-07,2024-03-10,"Waco, Texas",United States,America/Chicago,1;2;3;12,4,48,2026-12-28
+2024,77759,MPO,DGPT - The Open at Austin presented by Flight Factory Discs,elite,Disc Golf Pro Tour,2024-03-15,2024-03-17,"Austin, Texas",United States,America/Chicago,1;2;3,3,112,2026-12-28
+2024,77759,FPO,DGPT - The Open at Austin presented by Flight Factory Discs,elite,Disc Golf Pro Tour,2024-03-15,2024-03-17,"Austin, Texas",United States,America/Chicago,1;2;3,3,53,2026-12-28
+2024,77091,FPO,2024 United States Women's Disc Golf Championships presented by Mint Discs,major,Major,2024-03-21,2024-03-24,"Round Rock, Texas",United States,America/Chicago,1;2;3;4,4,100,2026-12-28
+2024,77760,MPO,DGPT - Texas State Disc Golf Championships - presented by Lone Star Disc,elite,Disc Golf Pro Tour,2024-03-29,2024-03-31,"Houston, Texas",United States,America/Chicago,1;2;3,3,123,2026-12-28
+2024,77760,FPO,DGPT - Texas State Disc Golf Championships - presented by Lone Star Disc,elite,Disc Golf Pro Tour,2024-03-29,2024-03-31,"Houston, Texas",United States,America/Chicago,1;2;3,3,50,2026-12-28
+2024,77761,MPO,DGPT - Play It Again Sports Jonesboro Open - presented by Westside Discs,elite,Disc Golf Pro Tour,2024-04-12,2024-04-14,"Jonesboro, Arkansas",United States,America/Chicago,1;2;3,3,112,2026-12-28
+2024,77761,FPO,DGPT - Play It Again Sports Jonesboro Open - presented by Westside Discs,elite,Disc Golf Pro Tour,2024-04-12,2024-04-14,"Jonesboro, Arkansas",United States,America/Chicago,1;2;3,3,48,2026-12-28
+2024,77762,MPO,DGPT - Music City Open presented by Lone Star Disc,elite,Disc Golf Pro Tour,2024-04-19,2024-04-21,"Antioch, Tennessee",United States,America/Chicago,1;2;3,3,114,2026-12-28
+2024,77762,FPO,DGPT - Music City Open presented by Lone Star Disc,elite,Disc Golf Pro Tour,2024-04-19,2024-04-21,"Antioch, Tennessee",United States,America/Chicago,1;2;3,3,41,2026-12-28
+2024,77099,MPO,2024 PDGA Champions Cup,major,Major,2024-04-25,2024-04-28,"Morton, Illinois",United States,America/Chicago,1;2;3;12,4,96,2026-12-28
+2024,77099,FPO,2024 PDGA Champions Cup,major,Major,2024-04-25,2024-04-28,"Morton, Illinois",United States,America/Chicago,1;2;3;12,4,48,2026-12-28
+2024,77763,MPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2024-05-03,2024-05-05,"Emporia, Kansas",United States,America/Chicago,1;2;3,3,107,2026-12-28
+2024,77763,FPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2024-05-03,2024-05-05,"Emporia, Kansas",United States,America/Chicago,1;2;3,3,43,2026-12-28
+2024,78193,MPO,DGPT - Copenhagen Open 2024,elite,Disc Golf Pro Tour,2024-05-10,2024-05-12,"København SV, Denmark",Denmark,Europe/Copenhagen,1;2;3,3,108,2026-12-28
+2024,78193,FPO,DGPT - Copenhagen Open 2024,elite,Disc Golf Pro Tour,2024-05-10,2024-05-12,"København SV, Denmark",Denmark,Europe/Copenhagen,1;2;3,3,32,2026-12-28
+2024,77764,MPO,DGPT - OTB Open presented by MVP Disc Sports + WGE,elite,Disc Golf Pro Tour,2024-05-17,2024-05-19,"Stockton, California",United States,America/Los_Angeles,1;2;3,3,120,2026-12-28
+2024,77764,FPO,DGPT - OTB Open presented by MVP Disc Sports + WGE,elite,Disc Golf Pro Tour,2024-05-17,2024-05-19,"Stockton, California",United States,America/Los_Angeles,1;2;3,3,46,2026-12-28
+2024,77765,MPO,DGPT+ 2024 Portland Open presented by Latitude64,elite_plus,Disc Golf Pro Tour,2024-05-30,2024-06-02,"Portland, Oregon",United States,America/Los_Angeles,1;2;3;12,4,112,2026-12-28
+2024,77765,FPO,DGPT+ 2024 Portland Open presented by Latitude64,elite_plus,Disc Golf Pro Tour,2024-05-30,2024-06-02,"Portland, Oregon",United States,America/Los_Angeles,1;2;3;12,4,48,2026-12-28
+2024,77766,MPO,DGPT - 2024 Beaver State Fling Presented by Innova,elite,Disc Golf Pro Tour,2024-06-07,2024-06-09,"Estacada, Oregon",United States,America/Los_Angeles,1;2;3,3,112,2026-12-28
+2024,77766,FPO,DGPT - 2024 Beaver State Fling Presented by Innova,elite,Disc Golf Pro Tour,2024-06-07,2024-06-09,"Estacada, Oregon",United States,America/Los_Angeles,1;2;3,3,48,2026-12-28
+2024,78194,MPO,DGPT - Turku Open powered by Prodigy,elite,Disc Golf Pro Tour,2024-06-14,2024-06-16,"Turku, Finland",Finland,Europe/Helsinki,1;2;3,3,108,2026-12-28
+2024,78194,FPO,DGPT - Turku Open powered by Prodigy,elite,Disc Golf Pro Tour,2024-06-14,2024-06-16,"Turku, Finland",Finland,Europe/Helsinki,1;2;3,3,25,2026-12-28
+2024,78271,MPO,DGPT - The Preserve Championship connected by Microsoft Teams,elite,Disc Golf Pro Tour,2024-06-21,2024-06-23,"Clearwater, Minnesota",United States,America/Chicago,1;2;3,3,118,2026-12-28
+2024,78271,FPO,DGPT - The Preserve Championship connected by Microsoft Teams,elite,Disc Golf Pro Tour,2024-06-21,2024-06-23,"Clearwater, Minnesota",United States,America/Chicago,1;2;3,3,51,2026-12-28
+2024,78195,MPO,DGPT - Swedish Open presented by Kastaplast,elite,Disc Golf Pro Tour,2024-06-28,2024-06-30,"Boras, Sweden",Sweden,Europe/Stockholm,1;2;3,3,108,2026-12-28
+2024,78195,FPO,DGPT - Swedish Open presented by Kastaplast,elite,Disc Golf Pro Tour,2024-06-28,2024-06-30,"Boras, Sweden",Sweden,Europe/Stockholm,1;2;3,3,36,2026-12-28
+2024,77768,MPO,DGPT - Trubank Des Moines Challenge Presented by DGA,elite,Disc Golf Pro Tour,2024-07-05,2024-07-07,"Indianola, Iowa",United States,America/Chicago,1;2;3,3,120,2026-12-28
+2024,77768,FPO,DGPT - Trubank Des Moines Challenge Presented by DGA,elite,Disc Golf Pro Tour,2024-07-05,2024-07-07,"Indianola, Iowa",United States,America/Chicago,1;2;3,3,46,2026-12-28
+2024,78196,MPO,DGPT - Krokhol Open presented by Latitude 64,elite,Disc Golf Pro Tour,2024-07-12,2024-07-14,"Oslo, Norway",Norway,Europe/Stockholm,1;2;3,3,112,2026-12-28
+2024,78196,FPO,DGPT - Krokhol Open presented by Latitude 64,elite,Disc Golf Pro Tour,2024-07-12,2024-07-14,"Oslo, Norway",Norway,Europe/Stockholm,1;2;3,3,39,2026-12-28
+2024,77750,MPO,2024 European Open presented by Discmania,major,Major,2024-07-18,2024-07-21,"Nokia And Tampere, Finland",Finland,Europe/Helsinki,1;2;3;12,4,95,2026-12-28
+2024,77750,FPO,2024 European Open presented by Discmania,major,Major,2024-07-18,2024-07-21,"Nokia And Tampere, Finland",Finland,Europe/Helsinki,1;2;3;12,4,27,2026-12-28
+2024,78197,MPO,DGPT - European Disc Golf Festival,elite,Disc Golf Pro Tour,2024-07-26,2024-07-28,"Tallinn, 37, Estonia",Estonia,Europe/Helsinki,1;2;3,3,108,2026-12-28
+2024,78197,FPO,DGPT - European Disc Golf Festival,elite,Disc Golf Pro Tour,2024-07-26,2024-07-28,"Tallinn, 37, Estonia",Estonia,Europe/Helsinki,1;2;3,3,39,2026-12-28
+2024,77769,MPO,DGPT+ Discraft's Ledgestone Open presented by GRIPeq,elite_plus,Disc Golf Pro Tour,2024-08-01,2024-08-04,"Eureka, Illinois",United States,America/Chicago,1;2;3;12,4,153,2026-12-28
+2024,77769,FPO,DGPT+ Discraft's Ledgestone Open presented by GRIPeq,elite_plus,Disc Golf Pro Tour,2024-08-01,2024-08-04,"Eureka, Illinois",United States,America/Chicago,1;2;3;12,4,46,2026-12-28
+2024,77771,MPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2024-08-09,2024-08-11,"Burlington, Kentucky",United States,America/Detroit,1;2;3,3,107,2026-12-28
+2024,77771,FPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2024-08-09,2024-08-11,"Burlington, Kentucky",United States,America/Detroit,1;2;3,3,44,2026-12-28
+2024,71315,MPO,2024 PDGA Professional Disc Golf World Championships Presented by Zuca,major,Major,2024-08-21,2024-08-25,"Lynchburg, Virginia",United States,America/Detroit,1;2;3;4;12,5,208,2026-12-28
+2024,71315,FPO,2024 PDGA Professional Disc Golf World Championships Presented by Zuca,major,Major,2024-08-21,2024-08-25,"Lynchburg, Virginia",United States,America/Detroit,1;2;3;4;12,5,89,2026-12-28
+2024,77772,MPO,DGPT+ Discraft Great Lakes Open presented by Gerrit J Verburg,elite_plus,Disc Golf Pro Tour,2024-09-05,2024-09-08,"Milford, Michigan",United States,America/Detroit,1;2;3;12,4,106,2026-12-28
+2024,77772,FPO,DGPT+ Discraft Great Lakes Open presented by Gerrit J Verburg,elite_plus,Disc Golf Pro Tour,2024-09-05,2024-09-08,"Milford, Michigan",United States,America/Detroit,1;2;3;12,4,48,2026-12-28
+2024,82419,MPO,DGPT Playoffs - Discraft's Green Mountain Championship at Smugglers' Notch Resort,playoff,Disc Golf Pro Tour,2024-09-19,2024-09-22,"Smugglers' Notch, Vermont",United States,America/Detroit,1;2;3;4,4,88,2026-12-28
+2024,82419,FPO,DGPT Playoffs - Discraft's Green Mountain Championship at Smugglers' Notch Resort,playoff,Disc Golf Pro Tour,2024-09-19,2024-09-22,"Smugglers' Notch, Vermont",United States,America/Detroit,1;2;3;4,4,41,2026-12-28
+2024,77773,MPO,DGPT Playoffs- MVP Open x OTB,playoff,Disc Golf Pro Tour,2024-09-26,2024-09-29,"Leicester, Massachusetts",United States,America/Detroit,1;2;3;4,4,81,2026-12-28
+2024,77773,FPO,DGPT Playoffs- MVP Open x OTB,playoff,Disc Golf Pro Tour,2024-09-26,2024-09-29,"Leicester, Massachusetts",United States,America/Detroit,1;2;3;4,4,38,2026-12-28
+2024,77098,MPO,2024 United States Disc Golf Championship,odds_only,Major,2024-10-10,2024-10-13,"Rock Hill, South Carolina",United States,America/Detroit,1;2;3;12,4,122,2026-12-28
+2024,77774,MPO,DGPT Championship presented by Barbasol,championship,Disc Golf Pro Tour,2024-10-17,2024-10-20,"Charlotte, North Carolina",United States,,2;3;4;5,4,33,2026-12-28
+2024,77774,FPO,DGPT Championship presented by Barbasol,championship,Disc Golf Pro Tour,2024-10-17,2024-10-20,"Charlotte, North Carolina",United States,,2;3;4;5,4,20,2026-12-28

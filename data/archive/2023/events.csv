@@ -1,0 +1,41 @@
+season,tournament_id,division,name,cls,tier,start_date,end_date,location,country,time_zone,sheets,rounds,entrants,captured
+2023,65206,MPO,DGPT - Las Vegas Challenge presented by Innova,elite,Disc Golf Pro Tour,2023-02-23,2023-02-26,"Henderson, Nevada",United States,,1;2;3;12,4,119,2026-12-28
+2023,65206,FPO,DGPT - Las Vegas Challenge presented by Innova,elite,Disc Golf Pro Tour,2023-02-23,2023-02-26,"Henderson, Nevada",United States,,1;2;3;12,4,57,2026-12-28
+2023,66457,MPO,DGPT - Prodigy presents WACO,elite,Disc Golf Pro Tour,2023-03-10,2023-03-12,"Waco, Texas",United States,,1;2;3,3,116,2026-12-28
+2023,66457,FPO,DGPT - Prodigy presents WACO,elite,Disc Golf Pro Tour,2023-03-10,2023-03-12,"Waco, Texas",United States,,1;2;3,3,52,2026-12-28
+2023,65288,MPO,DGPT - The Open at Austin presented by Lone Star Disc,elite,Disc Golf Pro Tour,2023-03-17,2023-03-19,"Austin, Texas",United States,,1;2;3,3,116,2026-12-28
+2023,65288,FPO,DGPT - The Open at Austin presented by Lone Star Disc,elite,Disc Golf Pro Tour,2023-03-17,2023-03-19,"Austin, Texas",United States,,1;2;3,3,53,2026-12-28
+2023,65208,MPO,DGPT Elite - Music City Open presented by Lone Star Disc,elite,Disc Golf Pro Tour,2023-04-07,2023-04-09,"Nashville, Tennessee",United States,,1;2;3,3,116,2026-12-28
+2023,65208,FPO,DGPT Elite - Music City Open presented by Lone Star Disc,elite,Disc Golf Pro Tour,2023-04-07,2023-04-09,"Nashville, Tennessee",United States,,1;2;3,3,50,2026-12-28
+2023,64955,MPO,PDGA Champions Cup Presented by Bushnell,major,Major,2023-04-20,2023-04-23,"Appling, Georgia",United States,,1;2;3;4,4,108,2026-12-28
+2023,64955,FPO,PDGA Champions Cup Presented by Bushnell,major,Major,2023-04-20,2023-04-23,"Appling, Georgia",United States,,1;2;3;4,4,47,2026-12-28
+2023,66458,MPO,DGPT - Play It Again Sports Jonesboro Open presented by Prodigy,elite,Disc Golf Pro Tour,2023-04-28,2023-04-30,"Jonesboro, Arkansas",United States,,1;2;3,3,112,2026-12-28
+2023,66458,FPO,DGPT - Play It Again Sports Jonesboro Open presented by Prodigy,elite,Disc Golf Pro Tour,2023-04-28,2023-04-30,"Jonesboro, Arkansas",United States,,1;2;3,3,46,2026-12-28
+2023,65207,MPO,DGPT - OTB Open presented by MVP Disc Sports,elite,Disc Golf Pro Tour,2023-05-12,2023-05-14,"Stockton, California",United States,,1;2;3,3,112,2026-12-28
+2023,65207,FPO,DGPT - OTB Open presented by MVP Disc Sports,elite,Disc Golf Pro Tour,2023-05-12,2023-05-14,"Stockton, California",United States,,1;2;3,3,48,2026-12-28
+2023,69022,MPO,DGPT Elite+ 2023 Portland Open presented by Latitude 64,elite_plus,Disc Golf Pro Tour,2023-06-01,2023-06-04,"Portland, Oregon",United States,,1;2;3;12,4,109,2026-12-28
+2023,69022,FPO,DGPT Elite+ 2023 Portland Open presented by Latitude 64,elite_plus,Disc Golf Pro Tour,2023-06-01,2023-06-04,"Portland, Oregon",United States,,1;2;3;12,4,48,2026-12-28
+2023,65289,MPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2023-06-16,2023-06-18,"Emporia, Kansas",United States,,1;2;3,3,119,2026-12-28
+2023,65289,FPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2023-06-16,2023-06-18,"Emporia, Kansas",United States,,1;2;3,3,48,2026-12-28
+2023,67392,MPO,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,Disc Golf Pro Tour,2023-06-23,2023-06-25,"Indianola, Iowa",United States,,1;2,3,120,2026-12-28
+2023,67392,FPO,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,Disc Golf Pro Tour,2023-06-23,2023-06-25,"Indianola, Iowa",United States,,1;2;3,3,46,2026-12-28
+2023,68353,MPO,DGPT - The Preserve Championship powered by Prodigy,elite,Disc Golf Pro Tour,2023-06-30,2023-07-02,"Clearwater, Minnesota",United States,,1;2;3,3,119,2026-12-28
+2023,68353,FPO,DGPT - The Preserve Championship powered by Prodigy,elite,Disc Golf Pro Tour,2023-06-30,2023-07-02,"Clearwater, Minnesota",United States,,1;2;3,3,50,2026-12-28
+2023,64036,MPO,DGPT - ET#6 - PCS Open 2023 presented by Innova,elite,Disc Golf Pro Tour,2023-07-13,2023-07-15,"Vestnes, Norway",Norway,,1;2;3,3,100,2026-12-28
+2023,64036,FPO,DGPT - ET#6 - PCS Open 2023 presented by Innova,elite,Disc Golf Pro Tour,2023-07-13,2023-07-15,"Vestnes, Norway",Norway,,1;2;3,3,21,2026-12-28
+2023,67202,MPO,European Open 2023 presented by Discmania,major,Major,2023-07-20,2023-07-23,"Nokia, Finland",Finland,,1;2;3;12,4,108,2026-12-28
+2023,67202,FPO,European Open 2023 presented by Discmania,major,Major,2023-07-20,2023-07-23,"Nokia, Finland",Finland,,1;2;3;12,4,26,2026-12-28
+2023,65115,MPO,DGPT - Discraft Ledgestone Open,elite,Disc Golf Pro Tour,2023-08-03,2023-08-06,"Eureka, Illinois",United States,,1;2;3;12,4,145,2026-12-28
+2023,65115,FPO,DGPT - Discraft Ledgestone Open,elite,Disc Golf Pro Tour,2023-08-03,2023-08-06,"Eureka, Illinois",United States,,1;2;3;12,4,48,2026-12-28
+2023,66174,MPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2023-08-11,2023-08-13,"Burlington, Kentucky",United States,,1;2;3,3,100,2026-12-28
+2023,66174,FPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2023-08-11,2023-08-13,"Burlington, Kentucky",United States,,1;2;3,3,43,2026-12-28
+2023,65116,MPO,DGPT - Discraft Great Lakes Open,elite,Disc Golf Pro Tour,2023-08-17,2023-08-20,"Milford, Michigan",United States,,1;2;3;4,4,73,2026-12-28
+2023,65116,FPO,DGPT - Discraft Great Lakes Open,elite,Disc Golf Pro Tour,2023-08-17,2023-08-20,"Milford, Michigan",United States,,1;2;3;4,4,34,2026-12-28
+2023,68748,MPO,2023 PDGA Professional Disc Golf World Championships Presented by L.L.Bean,major,Major,2023-08-30,2023-09-03,"Jeffersonville, Vermont",United States,,1;2;3;4;12,5,216,2026-12-28
+2023,68748,FPO,2023 PDGA Professional Disc Golf World Championships Presented by L.L.Bean,major,Major,2023-08-30,2023-09-03,"Jeffersonville, Vermont",United States,,1;2;3;4;12,5,78,2026-12-28
+2023,65291,MPO,DGPT Playoffs - MVP Open presented by OTB,playoff,Disc Golf Pro Tour,2023-09-14,2023-09-17,"Leicester, Massachusetts",United States,,1;2;3;4,4,72,2026-12-28
+2023,65291,FPO,DGPT Playoffs - MVP Open presented by OTB,playoff,Disc Golf Pro Tour,2023-09-14,2023-09-17,"Leicester, Massachusetts",United States,,1;2;3;4,4,36,2026-12-28
+2023,67761,FPO,Discraft Presents: 2023 United States Women's Disc Golf Championships,major,Major,2023-09-21,2023-09-24,"Burlington, North Carolina",United States,,1;2;3;4,4,90,2026-12-28
+2023,64957,MPO,United States Disc Golf Championship,odds_only,Major,2023-10-05,2023-10-08,"Rock Hill, South Carolina",United States,,1;2;3;4,4,109,2026-12-28
+2023,74356,MPO,Disc Golf Pro Tour Championship presented by Barbasol,championship,Disc Golf Pro Tour,2023-10-12,2023-10-15,"Charlotte, North Carolina",United States,,2;3;4;5,4,32,2026-12-28
+2023,74356,FPO,Disc Golf Pro Tour Championship presented by Barbasol,championship,Disc Golf Pro Tour,2023-10-12,2023-10-15,"Charlotte, North Carolina",United States,,2;3;4;5,4,20,2026-12-28

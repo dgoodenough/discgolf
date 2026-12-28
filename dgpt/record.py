@@ -59,7 +59,7 @@ def _ledgers() -> dict[str, dict[int, list[lag.Entry]]]:
     """{division: {pdga: archived entries in start order}}, read once."""
     from .lab import data
     out: dict[str, dict[int, list[lag.Entry]]] = {"MPO": {}, "FPO": {}}
-    for (div, p), entries in lag.ledger(data.load(features=False)).items():
+    for (div, p), entries in lag.ledger(data.load(data.live_seasons(), features=False)).items():
         out.setdefault(div, {})[p] = entries
     return out
 
@@ -100,7 +100,7 @@ def main(argv=None) -> None:
     from . import ratings as current, scoremodel
     from .lab import data
 
-    names = {int(p): n for e in data.load(features=False) if e.division == args.division
+    names = {int(p): n for e in data.load(data.live_seasons(), features=False) if e.division == args.division
              for p, n in zip(e.pdga, e.names)}
     now = current.current(args.division)
     pdga = [p for p in _ledgers()[args.division] if now.get(p)]

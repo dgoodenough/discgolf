@@ -1,0 +1,21 @@
+tournament_id,name,cls,start_date,end_date,mpo,fpo,fpo_points,completed
+55580,DGPT - Las Vegas Challenge presented by Innova,elite,2022-02-24,2022-02-27,True,True,True,True
+55582,DGPT - Waco Annual Charity Open presented by Prodigy Disc,elite,2022-03-11,2022-03-13,True,True,True,True
+55583,DGPT - 27th Annual Texas State Disc Golf Championship Presented by Latitude 64,elite,2022-03-25,2022-03-27,True,True,True,True
+55451,PDGA Champions Cup Presented by Bushnell,major,2022-04-14,2022-04-17,True,True,True,True
+55584,DGPT - Play It Again Sports Jonesboro Open powered by Prodigy,elite,2022-04-22,2022-04-24,True,True,True,True
+55585,DGPT - Dynamic Discs Open,elite,2022-04-28,2022-05-01,True,True,True,True
+55586,DGPT - OTB Open presented by MVP Disc Sports,elite,2022-05-20,2022-05-22,True,True,True,True
+55587,DGPT - Portland Open presented by Dynamic Discs,elite,2022-06-02,2022-06-05,True,True,True,True
+55588,DGPT - The Preserve Championship designed by Leiviska Disc Golf,elite,2022-06-24,2022-06-26,True,True,True,True
+56288,2022 United States Women's Disc Golf Championships Presented by Innova,major,2022-06-30,2022-07-03,False,True,True,True
+55589,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,2022-07-08,2022-07-10,True,True,True,True
+56013,European Open presented by Discmania,major,2022-07-21,2022-07-24,True,True,True,True
+55590,DGPT - Discraft's Great Lakes Open,elite,2022-07-29,2022-07-31,True,True,True,True
+55591,DGPT - Discraft Ledgestone Open,elite,2022-08-11,2022-08-14,True,True,True,True
+55592,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,2022-08-19,2022-08-21,True,True,True,True
+55460,2022 PDGA Professional Disc Golf World Championships Presented by Dynamic Discs,major,2022-08-30,2022-09-03,True,True,True,True
+55593,DGPT Playoffs - Discraft's Green Mountain Championship,playoff,2022-09-15,2022-09-18,True,True,True,True
+55594,DGPT - MVP Open at Maple Hill,elite,2022-09-22,2022-09-25,True,True,True,True
+55454,United States Disc Golf Championship,odds_only,2022-10-06,2022-10-09,True,False,False,True
+55595,Disc Golf Pro Tour Championship presented by Barbasol,championship,2022-10-13,2022-10-16,True,True,True,True

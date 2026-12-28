@@ -1,0 +1,39 @@
+season,tournament_id,division,name,cls,tier,start_date,end_date,location,country,time_zone,sheets,rounds,entrants,captured
+2022,55580,MPO,DGPT - Las Vegas Challenge presented by Innova,elite,Disc Golf Pro Tour,2022-02-24,2022-02-27,"Henderson, Nevada",United States,,1;2;3;12,4,118,2026-12-28
+2022,55580,FPO,DGPT - Las Vegas Challenge presented by Innova,elite,Disc Golf Pro Tour,2022-02-24,2022-02-27,"Henderson, Nevada",United States,,1;2;3;12,4,60,2026-12-28
+2022,55582,MPO,DGPT - Waco Annual Charity Open presented by Prodigy Disc,elite,Disc Golf Pro Tour,2022-03-11,2022-03-13,"Waco, Texas",United States,,1;2;3,3,120,2026-12-28
+2022,55582,FPO,DGPT - Waco Annual Charity Open presented by Prodigy Disc,elite,Disc Golf Pro Tour,2022-03-11,2022-03-13,"Waco, Texas",United States,,1;2;3,3,47,2026-12-28
+2022,55583,MPO,DGPT - 27th Annual Texas State Disc Golf Championship Presented by Latitude 64,elite,Disc Golf Pro Tour,2022-03-25,2022-03-27,"Tyler, Texas",United States,,1;2;3,3,131,2026-12-28
+2022,55583,FPO,DGPT - 27th Annual Texas State Disc Golf Championship Presented by Latitude 64,elite,Disc Golf Pro Tour,2022-03-25,2022-03-27,"Tyler, Texas",United States,,1;2;3,3,47,2026-12-28
+2022,55451,MPO,PDGA Champions Cup Presented by Bushnell,major,Major,2022-04-14,2022-04-17,"Appling, Georgia",United States,,1;2;3;4,4,100,2026-12-28
+2022,55451,FPO,PDGA Champions Cup Presented by Bushnell,major,Major,2022-04-14,2022-04-17,"Appling, Georgia",United States,,1;2;3;4,4,40,2026-12-28
+2022,55584,MPO,DGPT - Play It Again Sports Jonesboro Open powered by Prodigy,elite,Disc Golf Pro Tour,2022-04-22,2022-04-24,"Jonesboro, Arkansas",United States,,1;2;3,3,119,2026-12-28
+2022,55584,FPO,DGPT - Play It Again Sports Jonesboro Open powered by Prodigy,elite,Disc Golf Pro Tour,2022-04-22,2022-04-24,"Jonesboro, Arkansas",United States,,1;2;3,3,44,2026-12-28
+2022,55585,MPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2022-04-28,2022-05-01,"Emporia, Kansas",United States,,1;2;3;12,4,117,2026-12-28
+2022,55585,FPO,DGPT - Dynamic Discs Open,elite,Disc Golf Pro Tour,2022-04-28,2022-05-01,"Emporia, Kansas",United States,,1;2;3;12,4,49,2026-12-28
+2022,55586,MPO,DGPT - OTB Open presented by MVP Disc Sports,elite,Disc Golf Pro Tour,2022-05-20,2022-05-22,"Stockton, California",United States,,1;2;3,3,113,2026-12-28
+2022,55586,FPO,DGPT - OTB Open presented by MVP Disc Sports,elite,Disc Golf Pro Tour,2022-05-20,2022-05-22,"Stockton, California",United States,,1;2;3,3,47,2026-12-28
+2022,55587,MPO,DGPT - Portland Open presented by Dynamic Discs,elite,Disc Golf Pro Tour,2022-06-02,2022-06-05,"Fairview, Oregon",United States,,1;2;3;12,4,114,2026-12-28
+2022,55587,FPO,DGPT - Portland Open presented by Dynamic Discs,elite,Disc Golf Pro Tour,2022-06-02,2022-06-05,"Fairview, Oregon",United States,,1;2;3;12,4,44,2026-12-28
+2022,55588,MPO,DGPT - The Preserve Championship designed by Leiviska Disc Golf,elite,Disc Golf Pro Tour,2022-06-24,2022-06-26,"Clearwater, Minnesota",United States,,1;2;3,3,118,2026-12-28
+2022,55588,FPO,DGPT - The Preserve Championship designed by Leiviska Disc Golf,elite,Disc Golf Pro Tour,2022-06-24,2022-06-26,"Clearwater, Minnesota",United States,,1;2;3,3,52,2026-12-28
+2022,56288,FPO,2022 United States Women's Disc Golf Championships Presented by Innova,major,Major,2022-06-30,2022-07-03,"Madison, Wisconsin",United States,,1;2;3;4,4,89,2026-12-28
+2022,55589,MPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2022-07-08,2022-07-10,"Burlington, Kentucky",United States,,1;2;3,3,100,2026-12-28
+2022,55589,FPO,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,Disc Golf Pro Tour,2022-07-08,2022-07-10,"Burlington, Kentucky",United States,,1;2;3,3,52,2026-12-28
+2022,56013,MPO,European Open presented by Discmania,major,Major,2022-07-21,2022-07-24,"Nokia, Finland",Finland,,1;2;3;12,4,117,2026-12-28
+2022,56013,FPO,European Open presented by Discmania,major,Major,2022-07-21,2022-07-24,"Nokia, Finland",Finland,,1;2;3;12,4,24,2026-12-28
+2022,55590,MPO,DGPT - Discraft's Great Lakes Open,elite,Disc Golf Pro Tour,2022-07-29,2022-07-31,"Milford, Michigan",United States,,1;2;3,3,116,2026-12-28
+2022,55590,FPO,DGPT - Discraft's Great Lakes Open,elite,Disc Golf Pro Tour,2022-07-29,2022-07-31,"Milford, Michigan",United States,,1;2;3,3,47,2026-12-28
+2022,55591,MPO,DGPT - Discraft Ledgestone Open,elite,Disc Golf Pro Tour,2022-08-11,2022-08-14,"Eureka, Illinois",United States,,1;2;3;12,4,148,2026-12-28
+2022,55591,FPO,DGPT - Discraft Ledgestone Open,elite,Disc Golf Pro Tour,2022-08-11,2022-08-14,"Eureka, Illinois",United States,,1;2;3;12,4,50,2026-12-28
+2022,55592,MPO,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,Disc Golf Pro Tour,2022-08-19,2022-08-21,"Indianola, Iowa",United States,,1;2;3,3,120,2026-12-28
+2022,55592,FPO,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,Disc Golf Pro Tour,2022-08-19,2022-08-21,"Indianola, Iowa",United States,,1;2;3,3,49,2026-12-28
+2022,55460,MPO,2022 PDGA Professional Disc Golf World Championships Presented by Dynamic Discs,major,Major,2022-08-30,2022-09-03,"Emporia, Kansas",United States,,1;2;3;4;12,5,211,2026-12-28
+2022,55460,FPO,2022 PDGA Professional Disc Golf World Championships Presented by Dynamic Discs,major,Major,2022-08-30,2022-09-03,"Emporia, Kansas",United States,,1;2;3;4;12,5,75,2026-12-28
+2022,55593,MPO,DGPT Playoffs - Discraft's Green Mountain Championship,playoff,Disc Golf Pro Tour,2022-09-15,2022-09-18,"Smugglers' Notch, Vermont",United States,,1;2;3;12,4,96,2026-12-28
+2022,55593,FPO,DGPT Playoffs - Discraft's Green Mountain Championship,playoff,Disc Golf Pro Tour,2022-09-15,2022-09-18,"Smugglers' Notch, Vermont",United States,,1;2;3;12,4,40,2026-12-28
+2022,55594,MPO,DGPT - MVP Open at Maple Hill,elite,Disc Golf Pro Tour,2022-09-22,2022-09-25,"Leicester, Massachusetts",United States,,1;2;3,4,82,2026-12-28
+2022,55594,FPO,DGPT - MVP Open at Maple Hill,elite,Disc Golf Pro Tour,2022-09-22,2022-09-25,"Leicester, Massachusetts",United States,,1;2;3;4,4,44,2026-12-28
+2022,55454,MPO,United States Disc Golf Championship,odds_only,Major,2022-10-06,2022-10-09,"Rock Hill, South Carolina",United States,,1;2;3;4,4,96,2026-12-28
+2022,55595,MPO,Disc Golf Pro Tour Championship presented by Barbasol,championship,Disc Golf Pro Tour,2022-10-13,2022-10-16,"Charlotte, North Carolina",United States,,1;2;3;4,4,32,2026-12-28
+2022,55595,FPO,Disc Golf Pro Tour Championship presented by Barbasol,championship,Disc Golf Pro Tour,2022-10-13,2022-10-16,"Charlotte, North Carolina",United States,,1;2;3;4,4,16,2026-12-28

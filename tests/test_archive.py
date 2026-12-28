@@ -123,11 +123,35 @@ def test_classify_reads_the_class_from_the_name():
     assert archive.classify("DGPT Playoffs - Green Mountain Championship", "ES") == "playoff"
     assert archive.classify("DGPT Playoffs - The 10th Disc Golf Pro Tour Championship", "ES") == "championship"
     assert archive.classify("2026 DGPT Doubles Championship at The Preserve", "ES") == "doubles"
+    assert archive.classify("DGPT Championship presented by Barbasol", "ES") == "championship"     # 2024's name
+    assert archive.classify("DGPT Elite+ 2023 Portland Open", "ES") == "elite_plus"
     assert archive.classify("DGPT Match Play Championship presented by Pound", "ES") is None
     assert archive.classify("2025 PDGA Professional World Championships", "M") == "major"
     assert archive.classify("2025 PDGA Professional Masters World Championships", "M") is None
     assert archive.classify("2025 United States Disc Golf Championship", "XM") == "odds_only"
     assert archive.classify("2025 Collegiate Disc Golf National Championships", "XM") is None
+
+
+def test_an_event_with_no_time_zone_goes_by_country():
+    assert archive.continent({"time_zone": "Europe/Oslo", "country": "Norway"}) == "Europe"
+    assert archive.continent({"time_zone": "", "country": "Finland"}) == "Europe"
+    assert archive.continent({"time_zone": "", "country": "United States"}) == "America"
+    assert archive.continent({"time_zone": "", "country": ""}) == ""
+
+
+def test_the_tracked_seasons_are_whole():
+    """Every archived card has its layout and is there once; every singles event has its ratings."""
+    root = config.DATA_DIR / "archive"
+    assert {2022, 2023, 2024, 2025, 2026} <= {int(p.name) for p in root.iterdir()}
+    for folder in sorted(root.iterdir()):
+        rounds, events = _read(folder / "rounds.csv"), _read(folder / "events.csv")
+        layouts = {(x["tournament_id"], x["layout_id"]) for x in _read(folder / "layouts.csv")}
+        keys = [(r["tournament_id"], r["division"], r["seq"], r["pdga_number"]) for r in rounds]
+        assert len(keys) == len(set(keys)), folder.name
+        assert all((r["tournament_id"], r["layout_id"]) in layouts for r in rounds if r["status"] == "scored"), folder.name
+        rated = {(r["tournament_id"], r["division"]) for r in _read(folder / "event_ratings.csv")}
+        assert {(e["tournament_id"], e["division"]) for e in events
+                if e["sheets"] and e["cls"] != "doubles"} <= rated, folder.name
 
 
 def _search_page(rows):
