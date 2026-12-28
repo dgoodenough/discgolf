@@ -7,12 +7,13 @@ rather than exact odds.
 """
 from __future__ import annotations
 
+import csv
 import json
 
 import numpy as np
 import pytest
 
-from dgpt import (config, export, invariants, liveodds, movers, points, schedule, scorecard, simulate,
+from dgpt import (config, export, invariants, liveodds, movers, oddslog, points, schedule, scorecard, simulate,
                   snapshot, standings, swings)
 from tests.conftest import event_payload, round_payload, row
 
@@ -203,6 +204,23 @@ def test_snapshot_and_movers_run_clean(sim_result):
         assert out[div]["week"] is None
         season = out[div]["season"]
         assert season is None or season["metric"] == "rank"
+
+
+def test_live_projection_log_covers_the_simulated_field(sim_result):
+    """The real simulation's live event: everyone in it, places in order, and
+    quantiles that agree with the means the bundle publishes."""
+    _, _, res = sim_result
+    assert "1 event(s) updated" in oddslog.record(res, "MPO")
+    (path,), (stats,) = (oddslog.LOG_DIR.glob("*/*.csv"), res.live_stats.values())
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert {int(r["pdga_number"]) for r in rows} == set(stats)
+    for r in rows:
+        q = [int(r[k]) for k in oddslog.QUANTILES]
+        assert q == sorted(q) and 1 <= q[0] and q[-1] <= len(rows)
+        assert q[0] <= float(r["mean_place"]) <= len(rows)
+        assert q[0] == 1 or float(r["win"]) < 0.1   # winning 10% of sims puts 1st at q10
+    assert "0 event(s) updated" in oddslog.record(res, "MPO")
 
 
 def test_live_odds_recorded_and_exported(sim_result):

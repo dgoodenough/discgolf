@@ -56,13 +56,13 @@ standings.compute()     per division, from banked results
      -> snapshot.record()   predictions/history_*.csv <- the scorecard,
                             skipped for a division with any violation
      -> liveodds.record()   the live win-probability series
+     -> oddslog.record()    data/live_odds_log/<season>/<tid>-<div>.csv, never fatal
      -> sideodds.record()   the same, for no-points events (Throw Pink; the USDGC
                             too in 2026, a points major from 2027)
   -> project.run()      the experimental 2027 / EuroTour tabs (from the frozen
                         2026 table since the rollover: refresh.projection_base)
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
-oddslog.write()         data/live_odds_log/<season>/<tid>-<div>.csv, never fatal
 swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
 scorecard.write_json()  predictions/outcomes.json + data/win_calibration.csv (racecal)
                         + docs/data/scorecard.json, never fatal
@@ -129,9 +129,11 @@ swallows its own failures, like `asis.run`.
 records who it happened for in `predictions/outcomes.json`, never rewriting a
 recorded market, then grades only the snapshots taken while that market was
 still open, against the naive "if the season ended today" forecast.
-`oddslog.py` keeps every event's in-play odds for good, one block per
-quarter-hour, where `live_odds.csv` drops an event after two more. It is the
-raw record for measuring the live model; its docstring says how to read gaps.
+`oddslog.py` keeps every live event's projection for good, one block per
+quarter-hour, where `live_odds.csv` drops an event after two more: win odds and
+the projected finishing place (mean and quantiles, `simulate.PLACE_Q`) for the
+whole field. It is the raw record for measuring the live model; its docstring
+says how to read gaps, and what the backfilled 2026 files lack.
 `racecal.py` is `scorecard.py`'s grading for the in-play event-win odds, which are in
 `data/live_odds.csv` rather than the snapshots: each finished event's odds are
 cut into per-band counts in `data/win_calibration.csv` before
@@ -303,7 +305,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 579 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 582 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

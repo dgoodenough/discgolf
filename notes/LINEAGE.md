@@ -42,12 +42,14 @@ COMBINED      points engine, fields, standings.compute, banked, postseason ladde
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)
                  |
-WRITTEN       export  snapshot.record  liveodds.record  countries.backfill
+WRITTEN       export  snapshot.record  liveodds.record  oddslog.record
+              countries.backfill
               capture (ratings archive, round quality, round archive)
               invariants  validate  tourplan.export  amplan.build
                  |
 RECORDED      docs/data/<div>{,.core,.detail}.json, dgpt_/et_<div>.json,
               tourplan.json, amplan.json  | predictions/history_*, data/live_odds.csv,
+              data/live_odds_log/<season>/,
               ratings_archive.csv, round_quality.csv, data/archive/<season>/
               | cache/invariant_violations.txt
                  |

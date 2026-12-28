@@ -128,9 +128,10 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 "strokes": [round(float(x), 4) for x in strokes_frac[i]],
                 # realized attendance per remaining event (playoffs reflect gating)
                 "att": [round(float(res.att_probs[e, i]), 3) for e in range(len(res.events_meta))],
-                # live-event projections (current position + projected finish), if any
+                # live-event projections (current position + projected finish), if any;
+                # place_q is for dgpt.oddslog, and no view reads it
                 "live": {
-                    tid: stats[res.pdga_numbers[i]]
+                    tid: {k: v for k, v in stats[res.pdga_numbers[i]].items() if k != "place_q"}
                     for tid, stats in res.live_stats.items()
                     if res.pdga_numbers[i] in stats
                 },

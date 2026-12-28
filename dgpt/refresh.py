@@ -184,6 +184,7 @@ def main() -> None:
                 violations=snapshot_gate(division, ingest, banked_violations),
                 replace_today=args.resnapshot, ctx=ctx))
             print("  " + liveodds.record(res, division))
+            print("  " + oddslog.record(res, division))
             # no-points events (USDGC, Throw Pink): odds only, never fatal
             print("  " + sideodds.record(division, n_sims=args.sims, ctx=ctx))
         if not args.skip_projection:
@@ -193,10 +194,8 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json(ctx))
-        # The permanent 15-minute odds log, then the read-side panels over the
-        # tracked history; all swallow their own failures, so none can cost
-        # the forecast a publish.
-        print("  " + oddslog.write())
+        # Read-side panels over the tracked history; both swallow their own
+        # failures, so neither can cost the forecast a publish.
         print("  " + swings.write(ctx))
         print("  " + scorecard.write_json())
 
