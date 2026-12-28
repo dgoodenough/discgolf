@@ -1,0 +1,22 @@
+tournament_id,name,cls,start_date,end_date,mpo,fpo,fpo_points,completed
+65206,DGPT - Las Vegas Challenge presented by Innova,elite,2023-02-23,2023-02-26,True,True,True,True
+66457,DGPT - Prodigy presents WACO,elite,2023-03-10,2023-03-12,True,True,True,True
+65288,DGPT - The Open at Austin presented by Lone Star Disc,elite,2023-03-17,2023-03-19,True,True,True,True
+65208,DGPT Elite - Music City Open presented by Lone Star Disc,elite,2023-04-07,2023-04-09,True,True,True,True
+64955,PDGA Champions Cup Presented by Bushnell,major,2023-04-20,2023-04-23,True,True,True,True
+66458,DGPT - Play It Again Sports Jonesboro Open presented by Prodigy,elite,2023-04-28,2023-04-30,True,True,True,True
+65207,DGPT - OTB Open presented by MVP Disc Sports,elite,2023-05-12,2023-05-14,True,True,True,True
+69022,DGPT Elite+ 2023 Portland Open presented by Latitude 64,elite_plus,2023-06-01,2023-06-04,True,True,True,True
+65289,DGPT - Dynamic Discs Open,elite,2023-06-16,2023-06-18,True,True,True,True
+67392,DGPT - The TruBank Des Moines Challenge presented by Discraft,elite,2023-06-23,2023-06-25,True,True,True,True
+68353,DGPT - The Preserve Championship powered by Prodigy,elite,2023-06-30,2023-07-02,True,True,True,True
+64036,DGPT - ET#6 - PCS Open 2023 presented by Innova,elite,2023-07-13,2023-07-15,True,True,True,True
+67202,European Open 2023 presented by Discmania,major,2023-07-20,2023-07-23,True,True,True,True
+65115,DGPT - Discraft Ledgestone Open,elite,2023-08-03,2023-08-06,True,True,True,True
+66174,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,2023-08-11,2023-08-13,True,True,True,True
+65116,DGPT - Discraft Great Lakes Open,elite,2023-08-17,2023-08-20,True,True,True,True
+68748,2023 PDGA Professional Disc Golf World Championships Presented by L.L.Bean,major,2023-08-30,2023-09-03,True,True,True,True
+65291,DGPT Playoffs - MVP Open presented by OTB,playoff,2023-09-14,2023-09-17,True,True,True,True
+67761,Discraft Presents: 2023 United States Women's Disc Golf Championships,major,2023-09-21,2023-09-24,False,True,True,True
+64957,United States Disc Golf Championship,odds_only,2023-10-05,2023-10-08,True,False,False,True
+74356,Disc Golf Pro Tour Championship presented by Barbasol,championship,2023-10-12,2023-10-15,True,True,True,True

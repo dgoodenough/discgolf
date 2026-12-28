@@ -125,7 +125,7 @@ def _today(when: dt.date) -> dict[str, _Today]:
     """What the archive says on `when`, read once a run."""
     from . import season
     from .lab import data, holes, lag
-    events = data.load(features=False)
+    events = data.load(data.live_seasons(), features=False)
     known = {int(k): int(v) for k, v in (season.current().raw.get("venues") or {}).items() if k.isdigit()}
     book = lag.ledger(events)
     probes, visits = {}, {}
@@ -209,7 +209,7 @@ def main(argv=None) -> None:
     now = current.current(div)
     know = _today(dt.date.today())[div]
     from .lab import data
-    names = {int(p): n for e in data.load(features=False) if e.division == div for p, n in zip(e.pdga, e.names)}
+    names = {int(p): n for e in data.load(data.live_seasons(), features=False) if e.division == div for p, n in zip(e.pdga, e.names)}
     pdga = [p for p in know.entries if now.get(p)]
     rtg = np.array([float(now[p]) for p in pdga])
     values = today(div, pdga, rtg)

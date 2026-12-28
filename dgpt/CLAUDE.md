@@ -208,13 +208,16 @@ time, `event_ratings.csv` with the rating each player held at the event, read
 from its PDGA results page by `archive.rate`). Model with `event_ratings.csv`:
 `rounds.csv`'s `rating` is what live scoring showed on the day the sheet was
 read, which for a season backfilled later is a rating from after the event
-(look-ahead; 2025 and 2026 both were). The model lab reads it back, and so does `record.py` for the
+(look-ahead; every season to 2026 was). The model lab reads it back, and so does `record.py` for the
 live model's rating lag; it exists so model research does not depend on
 the evictable results cache. A few event-divisions per refresh
 (`refresh.capture`); a past season by hand, `python -m dgpt.archive --season
 2026`, since live scoring still serves finished events. A season the pipeline
 never ran has no schedule file: `--discover` builds `data/archive/<season>/
-schedule.csv` from PDGA's public event search (2025 is archived this way). `ages.py` reads
+schedule.csv` from PDGA's public event search (2022 to 2025 are archived this
+way; their classes come from event names, and only 2025 has `throws.csv`). The lab
+reads every season; the live model reads only `lab/data.py`'s `LIVE_SINCE` on,
+the seasons its weights were fitted on. `ages.py` reads
 `data/player_ages.csv` (ages as a published list printed them on a date, matched
 to PDGA numbers by exact name through the archive); a player not on it has no
 known age, and `ages.age_on` returns None.

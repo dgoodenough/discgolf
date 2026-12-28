@@ -114,6 +114,16 @@ def archived(year: int) -> set[tuple[int, str]]:
             for r in _read(season_dir(year) / "events.csv")}
 
 
+def continent(event: dict) -> str:
+    """An events.csv row's continent, from its time zone. Live scoring has no
+    zone for events before 2024 (and a few since), so those go by country: all
+    of them were in North America or Europe."""
+    zone, country = event.get("time_zone") or "", event.get("country") or ""
+    if "/" in zone:
+        return zone.split("/")[0]
+    return "" if not country else "America" if country in ("United States", "Canada") else "Europe"
+
+
 def season_events(year: int, ctx=None) -> list[dict]:
     """A season's points events and odds-only events, as its schedule files say.
 
@@ -434,11 +444,13 @@ def classify(name: str, tier: str) -> str | None:
         return "major"
     if "Doubles" in name:
         return "doubles"
-    if "Pro Tour Championship" in name or "Powerball Cup" in name:
+    # 2024 called its finale plain "DGPT Championship"
+    if ("Pro Tour Championship" in name or "Powerball Cup" in name
+            or name.startswith("DGPT Championship")):
         return "championship"
     if name.startswith("DGPT Playoffs"):
         return "playoff"
-    if name.startswith("DGPT+") or name.startswith("DGPT +"):
+    if name.startswith(("DGPT+", "DGPT +", "DGPT Elite+")):     # the last is 2023's spelling
         return "elite_plus"
     return "elite" if name.startswith("DGPT") else None
 

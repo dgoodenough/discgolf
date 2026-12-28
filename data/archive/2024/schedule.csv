@@ -1,0 +1,29 @@
+tournament_id,name,cls,start_date,end_date,mpo,fpo,fpo_points,completed
+77775,DGPT - Chess.com Invitational presented by Discraft,elite,2024-02-23,2024-02-25,True,True,True,True
+77758,DGPT+ Prodigy presents WACO,elite_plus,2024-03-07,2024-03-10,True,True,True,True
+77759,DGPT - The Open at Austin presented by Flight Factory Discs,elite,2024-03-15,2024-03-17,True,True,True,True
+77091,2024 United States Women's Disc Golf Championships presented by Mint Discs,major,2024-03-21,2024-03-24,False,True,True,True
+77760,DGPT - Texas State Disc Golf Championships - presented by Lone Star Disc,elite,2024-03-29,2024-03-31,True,True,True,True
+77761,DGPT - Play It Again Sports Jonesboro Open - presented by Westside Discs,elite,2024-04-12,2024-04-14,True,True,True,True
+77762,DGPT - Music City Open presented by Lone Star Disc,elite,2024-04-19,2024-04-21,True,True,True,True
+77099,2024 PDGA Champions Cup,major,2024-04-25,2024-04-28,True,True,True,True
+77763,DGPT - Dynamic Discs Open,elite,2024-05-03,2024-05-05,True,True,True,True
+78193,DGPT - Copenhagen Open 2024,elite,2024-05-10,2024-05-12,True,True,True,True
+77764,DGPT - OTB Open presented by MVP Disc Sports + WGE,elite,2024-05-17,2024-05-19,True,True,True,True
+77765,DGPT+ 2024 Portland Open presented by Latitude64,elite_plus,2024-05-30,2024-06-02,True,True,True,True
+77766,DGPT - 2024 Beaver State Fling Presented by Innova,elite,2024-06-07,2024-06-09,True,True,True,True
+78194,DGPT - Turku Open powered by Prodigy,elite,2024-06-14,2024-06-16,True,True,True,True
+78271,DGPT - The Preserve Championship connected by Microsoft Teams,elite,2024-06-21,2024-06-23,True,True,True,True
+78195,DGPT - Swedish Open presented by Kastaplast,elite,2024-06-28,2024-06-30,True,True,True,True
+77768,DGPT - Trubank Des Moines Challenge Presented by DGA,elite,2024-07-05,2024-07-07,True,True,True,True
+78196,DGPT - Krokhol Open presented by Latitude 64,elite,2024-07-12,2024-07-14,True,True,True,True
+77750,2024 European Open presented by Discmania,major,2024-07-18,2024-07-21,True,True,True,True
+78197,DGPT - European Disc Golf Festival,elite,2024-07-26,2024-07-28,True,True,True,True
+77769,DGPT+ Discraft's Ledgestone Open presented by GRIPeq,elite_plus,2024-08-01,2024-08-04,True,True,True,True
+77771,DGPT - LWS Open at Idlewild presented by Dynamic Discs & The Nati,elite,2024-08-09,2024-08-11,True,True,True,True
+71315,2024 PDGA Professional Disc Golf World Championships Presented by Zuca,major,2024-08-21,2024-08-25,True,True,True,True
+77772,DGPT+ Discraft Great Lakes Open presented by Gerrit J Verburg,elite_plus,2024-09-05,2024-09-08,True,True,True,True
+82419,DGPT Playoffs - Discraft's Green Mountain Championship at Smugglers' Notch Resort,playoff,2024-09-19,2024-09-22,True,True,True,True
+77773,DGPT Playoffs- MVP Open x OTB,playoff,2024-09-26,2024-09-29,True,True,True,True
+77098,2024 United States Disc Golf Championship,odds_only,2024-10-10,2024-10-13,True,False,False,True
+77774,DGPT Championship presented by Barbasol,championship,2024-10-17,2024-10-20,True,True,True,True
