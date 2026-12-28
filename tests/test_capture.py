@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 
-from dgpt import live_api, ratings, refresh, roundquality
+from dgpt import archive, live_api, ratings, refresh, roundquality
 from tests.conftest import finished_sheet, round_payload, row
 
 
@@ -120,9 +120,11 @@ def test_capture_never_fails_the_refresh(monkeypatch, capsys):
 
     monkeypatch.setattr(ratings, "archive", boom)
     monkeypatch.setattr(roundquality, "record", boom)
+    monkeypatch.setattr(archive, "record", boom)
     refresh.capture()
     out = capsys.readouterr().out
-    assert "ratings archive skipped" in out and "round quality skipped" in out
+    for label in ("ratings archive", "round quality", "round archive"):
+        assert f"{label} skipped (OSError: disk full)" in out
 
 
 def test_finals_non_qualifiers_read_as_no_score():
