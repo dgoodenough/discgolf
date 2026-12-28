@@ -99,6 +99,34 @@ def test_components_find_the_skill_and_shrinkage_put_in():
     assert r["lo"] < 0.9 < r["hi"] and abs(r["shrink"] - 200) < 40
 
 
+def test_liking_one_course_is_not_a_hole_type_skill():
+    rng = np.random.default_rng(1)
+    who, course = np.repeat(np.arange(1500), 12), np.tile(np.repeat([1, 2, 3], 4), 1500)
+    den = np.full(len(who), 54.0)
+    likes = rng.normal(0, 0.05, (1500, 4))[who, course]
+    num = den * likes + rng.normal(0, np.sqrt(0.5 * 54), len(who))
+    assert holeaudit.components(who, num, den)["lo"] > 0
+    r = holeaudit.components(who, num, den, course=course)
+    assert r["lo"] < 0 < r["hi"]
+
+
+def test_strict_records_drop_form_and_length(tmp_path):
+    path = tmp_path / "w.csv"
+    evs = [e for e in _season(n_events=2) if e.division == "MPO"]
+    e = evs[1]
+    path.write_text("course_id,layout_id,hole,attribute,value,source\n" + "".join(
+        f"7,,{h},wooded,{h * 7 % 4},test\n" for h in range(1, 19)), encoding="utf-8")
+    for x in evs:
+        x.h_course[:], x.ids = 7, None
+    with holes.table(path):
+        before = holeaudit.strict_records(evs, "wooded")
+        e.h_score = e.h_score + np.where(e.h_i == 0, 0.5, 0.0)      # one player, worse all day
+        after = holeaudit.strict_records(evs, "wooded")
+    assert len(before[0]) and np.allclose(before[2], after[2])
+    first = np.flatnonzero(before[0] == e.pdga[0])
+    assert np.allclose(before[1][first], after[1][first], atol=0.05)
+
+
 def test_staged_rows_are_facts_about_archived_holes():
     with open(holeaudit.STAGED, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))

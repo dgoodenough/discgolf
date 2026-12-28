@@ -803,7 +803,7 @@ candidate picks up every attribute in the file.
 
 `python -m dgpt.lab.holeaudit` ([LAB_HOLES.md](LAB_HOLES.md)), run before any
 collecting at scale, on staged facts (`data/hole_meta/staged_attributes.csv`):
-a guessed `wooded` 0-3 for 15 courses, and the caddie-book flags of the 32
+`wooded` 0-3 for every hole of 15 courses, and the caddie-book flags of the 32
 archived layouts whose par and lengths match a book exactly.
 
 **A second correction.** The lab read metric layouts' lengths as feet: 11 of 48
@@ -817,11 +817,30 @@ use no lengths, and their grades and weights did not move.
   [+0.0019, +0.0063] at shrinkage 1200, and on top of the shipped shape (lag +
   spread) +0.0050 [+0.0023, +0.0081] at 800, 31 of 45 events. Most of that is
   2026 (+0.0084); 2025 alone is +0.0011 with zero inside. FPO: nothing clear.
-- **`wooded`: not shown, and the smoke test could not have shown much.** With
-  15 courses tagged, a planted skill of 0.9 strokes a round is noticed 7 times
-  in 20. The size check is the better reading: 0.31 strokes [−0.11, +0.47] MPO,
-  0.18 [−0.33, +0.45] FPO. Rough tags understate it, so hole-by-hole tags could
-  find more.
+- **`wooded`, hole by hole: real in FPO, too small in MPO, no use to the forecast
+  yet.** The first try guessed one number per course and measured nothing clear
+  (0.31 [−0.11, +0.47] MPO, 0.18 [−0.33, +0.45] FPO). Read hole by hole off PDGA
+  Live's maps, with form, length and par 4s taken out and only different courses
+  compared, a player one SD better in the trees gains 0.56 strokes a round [+0.32,
+  +0.74] in FPO and 0.36 [+0.10, +0.52] in MPO on a layout one SD more wooded. The
+  plain measure says 0.62 and 0.27. Neither improves a forecast: −0.0028
+  [−0.0080, +0.0015] FPO and −0.0006 [−0.0014, −0.0001] MPO on annotated events at
+  shrinkage 300. That does not contradict the size: a planted 0.6 on these
+  courses is noticed 5 times in 20 in FPO, and averages −0.0023.
+- **How the tags were made.** One reader (Claude), 31 sheets of 18 maps, 0-3 on a
+  rubric fixed first: 0 open, 1 scattered trees or one side, 2 trees both sides or
+  a wooded green or landing area, 3 tight corridor. The 213 holes with the same
+  par and length in both years were read twice: 183 the same, none more than one
+  apart, r = 0.94. That flatters it: same reader, often the same artwork, and four
+  courses' 2025 maps (Shelton, New London, Maple Hill, Swenson) were read after
+  their 2026 ones. Glendoveer agreed on only
+  9 of 17. Where the readings differ the tag is their average. FPO layouts carry
+  the MPO map's reading; Brazos 2026 has no maps and carries 2025's.
+- **Hole numbers move between years** at Shelton, New London and Tallinn, and
+  Swenson's A and B layouts differ, so tags are per layout, never course-wide.
+- **PDGA Live has the caddie-book maps**, no PDF needed:
+  `https://assets.pdga.com/{tournament}/hole-maps/{layout}/hole{N}.jpg` (403 where
+  there is none). Some carry an elevation profile.
 - **The size it needs to be.** With an attribute known perfectly on every
   archived hole, a planted 0.3 earns nothing (−0.0004), 0.6 earns +0.0025 and is
   noticed half the time in MPO, 0.9 earns +0.0101. So on two seasons an attribute
@@ -865,9 +884,9 @@ Next, in order of what each would buy:
 3. **Refit the rating slopes** on at-event ratings (above); the spread's level
    is done.
 4. **MPO length skill**: confirm on 2027's events (or an archived 2024), then
-   consider it for the forecast. Hole attributes wait on a skill SD of about 0.6:
-   tag `wooded` hole by hole on the 15 staged courses, rerun the audit, and
-   collect at scale only if the size check says so.
+   consider it for the forecast. `wooded` has been tagged hole by hole on 15
+   courses: too small in MPO, about 0.6 in FPO but no forecast gain. No scraper
+   for now; rerun the audit once 2027 events or an archived 2024 add evidence.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its
    results pages the same way.

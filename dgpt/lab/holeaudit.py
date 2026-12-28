@@ -3,14 +3,18 @@ hole attributes at scale (`python -m dgpt.lab.holeaudit [--report PATH]`).
 
 Attributes come from a staged table, data/hole_meta/staged_attributes.csv (the
 schema of data/hole_attributes.csv, which every hole candidate reads by
-itself): `wooded` as a rough 0-3 guess per course, and the OB / water /
-island / mando / hazard flags of the caddie books whose par and lengths match
-an archived layout exactly. Each is tried alone, never pooled.
+itself): `wooded`, 0-3 for every hole of 15 courses, read off PDGA Live's hole
+maps (0 open, 1 scattered trees or one side, 2 trees both sides or a wooded
+green, 3 tight corridor; a half where two years' readings of one hole differ),
+and the OB / water / island / mando / hazard flags of the caddie books whose
+par and lengths match an archived layout exactly. Each is tried alone, never
+pooled.
 
     size        how much players really differ on a kind of hole: the
                 covariance of a player's record between different events, which
                 noise within an event cannot fake. Gives the right shrinkage
                 (noise variance / skill variance).
+    strict      the same size, with everything else a player is good at taken out
     sweep       the same candidate at several shrinkages and residual rules
     slices      the gain where the attribute is known, not diluted by the rest
     flags       how much of a rare flag's evidence sits on its few holes
@@ -87,13 +91,22 @@ def _records(evs, name: str, rating_lines: bool) -> tuple[np.ndarray, ...]:
     return np.concatenate(who), np.concatenate(num), np.concatenate(den)
 
 
-def components(who, num, den, boot: int = 1000, seed: int = 3) -> dict:
+def components(who, num, den, boot: int = 1000, seed: int = 3, course=None) -> dict:
     """The skill's variance per hole and the noise's, from how a player's
     record in one event goes with their record in others. An interval from
-    resampling players; `shrink` is noise / skill, infinite with no skill."""
+    resampling players; `shrink` is noise / skill, infinite with no skill. With
+    `course`, only events on different courses are compared, so a player who
+    likes one course does not count."""
     _, g = np.unique(who, return_inverse=True)
     cross_n = np.bincount(g, num) ** 2 - np.bincount(g, num ** 2)
     cross_d = np.bincount(g, den) ** 2 - np.bincount(g, den ** 2)
+    if course is not None:
+        _, gc = np.unique(np.stack([g, course]), axis=1, return_inverse=True)
+        gc = gc.ravel()
+        owner = np.zeros(gc.max() + 1, int)
+        owner[gc] = g
+        cross_n, cross_d = (np.bincount(g, v) ** 2 - np.bincount(owner, np.bincount(gc, v) ** 2)
+                            for v in (num, den))
     tau2 = cross_n.sum() / cross_d.sum()
     noise = float((num ** 2 - max(tau2, 0) * den ** 2).sum() / den.sum())
     idx = np.random.default_rng(seed).integers(0, len(cross_n), (boot, len(cross_n)))
@@ -104,6 +117,46 @@ def components(who, num, den, boot: int = 1000, seed: int = 3) -> dict:
     return {"sd": per_round(tau2), "lo": per_round(np.percentile(draws, 2.5)),
             "hi": per_round(np.percentile(draws, 97.5)), "noise": noise,
             "shrink": noise / tau2 if tau2 > 0 else float("inf")}
+
+
+def strict_records(evs, name: str, controls=("length", "par4")) -> tuple[np.ndarray, ...]:
+    """_records on annotated events, after taking out of each player's event
+    their average and their record on the controls: what is left cannot be
+    form, length or par. Also the course most of those holes were on."""
+    names = (name, *controls)
+    scale = holes.scales(evs, names)
+    scale["means"] = {n: float(np.mean(np.concatenate(
+        [holes.standardised(e, n, scale) for e in evs]))) for n in names}
+    yx = [holes.relative(e) for e in evs]
+    cols = [-x[:, None] * np.hstack([holes._rating_columns(e, n, scale) for n in names])
+            for e, (_, x) in zip(evs, yx)]
+    A, y = np.vstack(cols), np.concatenate([y for y, _ in yx])
+    theta = np.linalg.solve(A.T @ A + 1e-3 * np.eye(A.shape[1]), A.T @ y)
+    out = []
+    for e, c, (y, _) in zip(evs, cols, yx):
+        if holes.coverage(e, name) < COVERED:
+            continue
+        a, *ctrl = (holes._contrast(holes.standardised(e, n, scale), n, scale) for n in names)
+        a = np.where(np.isnan(holes.attribute(e, name)), 0.0, a)
+        M, both = np.stack([*ctrl, np.ones(len(a))], 1), np.stack([a, y - c @ theta], 1)
+        for i in range(e.n):
+            k = e.h_i == i
+            if not k.any():
+                continue
+            left = both[k] - M[k] @ np.linalg.lstsq(M[k], both[k], rcond=None)[0]
+            den = left[:, 0] @ left[:, 0]
+            if den > 1e-6:
+                ids, count = np.unique(e.h_course[k], return_counts=True)
+                out.append((e.pdga[i], left[:, 0] @ left[:, 1], den, ids[count.argmax()]))
+    return tuple(np.array(v) for v in zip(*out))
+
+
+def _strict(div: str) -> dict:
+    with holes.table(STAGED):
+        who, num, den, course = strict_records([e for e in _load() if e.division == div], "wooded")
+    each = [components(who[k], num[k], den[k], boot=2)["sd"]
+            for k in (course != c for c in np.unique(course))]
+    return {**components(who, num, den, course=course), "least": min(each), "most": max(each)}
 
 
 def _size(job) -> dict:
@@ -238,7 +291,7 @@ def _plant(job) -> dict:
     sd_round, rep, tagged = job
     rng = np.random.default_rng([rep, 17])
     only = ()
-    if tagged:                       # as many courses as `wooded` was guessed for
+    if tagged:                       # the courses `wooded` was read for
         only = {k[0] for k in holes._table(str(STAGED)) if k[3] == "wooded"}
     evs = planted(_load(), plant_table(_load(), rng), sd_round, rng, only)
     real = holes.attribute
@@ -271,6 +324,7 @@ def report() -> str:
                   + [(n, True, c) for n in FLAGS for c in (None, 2.5)])
     plant_jobs = [(s, r, t) for t in (False, True) for s in PLANTS for r in range(REPS)]
     size = dict(zip(size_jobs, _map(_size, size_jobs)))
+    strict = dict(zip(DIVISIONS, _map(_strict, DIVISIONS)))
     sweep = dict(zip(sweep_jobs, _map(_sweep, sweep_jobs)))
     slope = dict(zip(names, _map(_slope, names)))
     lever = dict(zip(FLAGS, _map(_leverage, FLAGS)))
@@ -279,7 +333,7 @@ def report() -> str:
     o = ["# Hole-type skills: can the lab see them?", "",
          "Generated by `python -m dgpt.lab.holeaudit` from `data/archive/` and "
          "`data/hole_meta/staged_attributes.csv`; what each check is for is in the module's "
-         "docstring, what it means in MODEL_IDEAS §3. `wooded` is an unverified guess per course. "
+         "docstring, what it means in MODEL_IDEAS §3. `wooded` is one reader's 0-3 per hole, from maps. "
          "Gains are log score per player-event over rating alone, walking forward, with 95% "
          "intervals from resampling events. *Flat* prices a rating point the same on every hole "
          "(as the lab's published candidates do); *by hole* fits its worth by par, length and the "
@@ -293,6 +347,15 @@ def report() -> str:
         k = "none: no skill seen" if r["shrink"] == float("inf") else f"{r['shrink']:,.0f}"
         o.append(f"| {d} | {n} | {'by hole' if ln else 'flat'} | {r['sd']:+.2f} "
                  f"[{r['lo']:+.2f}, {r['hi']:+.2f}] | {r['noise']:.2f} | {k} |")
+    o += ["", "## Is it really trees?", "",
+          "The `wooded` skill again, harder to earn: inside each event a player's average and "
+          "their record on long holes and par 4s are taken out first, and only events on different "
+          "courses are compared. The last column leaves out one course at a time.", "",
+          "| | skill SD [95%] | right shrinkage | lowest and highest, one course left out |",
+          "|---|---|---|---|"]
+    for d, r in strict.items():
+        o.append(f"| {d} | {r['sd']:+.2f} [{r['lo']:+.2f}, {r['hi']:+.2f}] | {r['shrink']:,.0f} | "
+                 f"{r['least']:+.2f} to {r['most']:+.2f} |")
     for title, part in (("Shrinkage sweep, every event", "all"),
                         ("The same, annotated events only", "events")):
         o += ["", f"## {title}", "",
@@ -333,7 +396,7 @@ def report() -> str:
     o += ["", "## Planted skills", "",
           "A made-up 0-3 attribute, known perfectly on every hole of the archive, with a real "
           f"skill added to the real scores, {REPS} times each; then the same, written down only "
-          "for the courses `wooded` was guessed for. The gain is on annotated events; *noticed* is "
+          "for the courses `wooded` was read for. The gain is on annotated events; *noticed* is "
           "how often its 95% interval cleared zero; *measured* is the median skill SD the first "
           "table's method finds, a check on that method.", "",
           "| known for | planted SD, strokes a round | MPO gain | MPO noticed | MPO measured "
@@ -346,7 +409,7 @@ def report() -> str:
                 cells += [f"{np.mean([r['gain'] for r in rs]):+.4f}",
                           f"{sum(r['lo'] > 0 for r in rs)} of {REPS}",
                           f"{np.median([r['sd'] for r in rs]):+.2f}"]
-            o.append(f"| {'guessed courses' if t else 'every hole'} | {s:.1f} | "
+            o.append(f"| {'tagged courses' if t else 'every hole'} | {s:.1f} | "
                      + " | ".join(cells) + " |")
     return "\n".join(o)
 
