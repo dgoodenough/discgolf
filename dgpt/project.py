@@ -15,7 +15,7 @@ threading a "no results yet" flag through its live-scoring, doubles-pairing
 and signup-list paths would put an experimental tab's bugs in its way.
 
 What it does share is the parts that must not fork: the score model
-(`simulate.RATING_PTS_PER_STROKE`, `simulate.ROUND_SD`), the points curves
+(`scoremodel.LIVE`), the points curves
 (`points.base_curves`), the participation model (`fields.participation_rates`)
 and the ranking helpers. If the calibration moves, both forecasts move.
 
@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import config, fields, postseason, season2027, simulate, whatif
+from . import config, fields, postseason, scoremodel, season2027, simulate, whatif
 
 DEFAULT_SIMS = 20_000
 MAX_HIST_RANK = simulate.MAX_HIST_RANK
@@ -110,7 +110,7 @@ class ProjResult:
     # The drop-in what-if's summary of this run (see whatif.py). None on a
     # tour with no postseason, which is the only shape that tab describes.
     kit: dict | None = None
-    # the ratings drawn with, while simulate.RATING_RECORD is on; else None
+    # the ratings drawn at, when the score model moves them; else None
     model_ratings: np.ndarray | None = None
 
 
@@ -233,8 +233,8 @@ def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
     pool = [r for r in table if r.get("rating") and r["pdga_number"] not in listed]
     if not pool:
         return {}
-    rtg = simulate.draw_ratings(division, [r["pdga_number"] for r in pool],
-                                [float(r["rating"]) for r in pool])
+    rtg = scoremodel.LIVE.ratings(division, [r["pdga_number"] for r in pool],
+                                  [float(r["rating"]) for r in pool])
     prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0), 0.0), 1.0)
                      for r in pool])
     keep = prob > 0.0
@@ -265,14 +265,8 @@ class _Drawer:
         self.evs = evs
         self.rtg = ratings
         self.rng = rng
-        self.rpps = simulate.RATING_PTS_PER_STROKE[division]
+        self.model = scoremodel.LIVE
         self.division = division
-        # Experimental levers, both None unless switched on (see
-        # simulate.SD_BY_RATING and season2027.RATING_DRIFT). While both are
-        # None every draw takes the original code path, untouched.
-        self.sd_on = simulate.SD_BY_RATING is not None
-        self.rtg_t: dict[int, np.ndarray] | None = None   # ei -> (c, n) drifted ratings
-        self.rtg_cup: np.ndarray | None = None             # (c, n) at the Cup
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
         self.outside = outside or {}
@@ -319,24 +313,20 @@ class _Drawer:
                 ) -> tuple[np.ndarray, np.ndarray | None]:
         """Event totals for the table, and for the outside field if there is one.
 
-        The 2026 score model exactly: a player's expected total is their
-        rating's distance from the field average, converted to strokes, with
-        event-level noise. What "the field average" means is the only thing
+        The live forecast's score model exactly (dgpt/scoremodel.py). What "the field average" means is the only thing
         that varies — the whole course at an open event, your compatriots at a
         national championship.
         """
-        if self.sd_on or self.rtg_t is not None:
-            return self._scores_experimental(ev, plays, c, n, out)
         rnds = ev.rounds
-        sd = simulate.ROUND_SD * np.sqrt(rnds)
+        expected, division = self.model.expected, self.division
+        sd = self.model.spread(division, self.rtg, rnds)
         if ev.cls == "et_nat" and self.groups:
             # each country plays its own championship, so "the field" a player
             # is measured against is their compatriots, not the continent
             mu = np.zeros(n)
             for ix in self.groups:
-                mu[ix] = -(self.rtg[ix] - self.rtg[ix].mean()) / self.rpps * rnds
-            scores = np.broadcast_to(mu, (c, n)) + self.rng.normal(0.0, sd, (c, n))
-            return np.where(plays, scores, np.inf), None
+                mu[ix] = expected(division, self.rtg[ix], self.rtg[ix].mean(), rnds)
+            return np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf), None
 
         if out is None:
             fsum, fcnt = (plays * self.rtg).sum(axis=1), plays.sum(axis=1)
@@ -347,55 +337,12 @@ class _Drawer:
             fsum = (plays * self.rtg).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
             fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        mu = -(self.rtg[None, :] - avg[:, None]) / self.rpps * rnds
-        scores = np.where(plays, mu + self.rng.normal(0.0, sd, (c, n)), np.inf)
+        mu = expected(division, self.rtg[None, :], avg[:, None], rnds)
+        scores = np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf)
         if out is not None:
-            mu_o = -(rtg_o[None, :] - avg[:, None]) / self.rpps * rnds
-            ext = np.where(plays_o, mu_o + self.rng.normal(0.0, sd, (c, rtg_o.size)), np.inf)
-        return scores, ext
-
-    def _scores_experimental(self, ev: season2027.Event, plays: np.ndarray, c: int, n: int,
-                             out: tuple[np.ndarray, np.ndarray] | None
-                             ) -> tuple[np.ndarray, np.ndarray | None]:
-        """_scores with per-sim ratings (drift) and/or per-player SD.
-
-        Same model and the same random draws in the same order as _scores;
-        only the ratings (a (c, n) path instead of one vector) and the SD (a
-        function of rating instead of one constant) differ. The outside field
-        keeps today's ratings: it is an unnamed pool whose average OU leaves
-        roughly where it is.
-        """
-        rnds = ev.rounds
-        ei = self.evs.index(ev)
-        R = self.rtg_t[ei] if self.rtg_t is not None else np.broadcast_to(self.rtg, (c, n))
-
-        def sd_of(r):
-            psd = simulate.player_sd(self.division, r)
-            return (simulate.ROUND_SD if psd is None else psd) * np.sqrt(rnds)
-
-        if ev.cls == "et_nat" and self.groups:
-            mu = np.zeros((c, n))
-            for ix in self.groups:
-                sub = R[:, ix]
-                mu[:, ix] = -(sub - sub.mean(axis=1, keepdims=True)) / self.rpps * rnds
-            scores = mu + self.rng.normal(0.0, 1.0, (c, n)) * sd_of(R)
-            return np.where(plays, scores, np.inf), None
-
-        if out is None:
-            fsum, fcnt = (plays * R).sum(axis=1), plays.sum(axis=1)
-        else:
-            rtg_o, prob_o = out
-            plays_o = self.rng.random((c, rtg_o.size)) < prob_o
-            fsum = (plays * R).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
-            fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
-        avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        mu = -(R - avg[:, None]) / self.rpps * rnds
-        scores = np.where(plays, mu + self.rng.normal(0.0, 1.0, (c, n)) * sd_of(R), np.inf)
-        ext = None
-        if out is not None:
-            mu_o = -(rtg_o[None, :] - avg[:, None]) / self.rpps * rnds
-            ext = np.where(plays_o, mu_o + self.rng.normal(0.0, 1.0, (c, rtg_o.size)) * sd_of(rtg_o),
-                           np.inf)
+            mu_o = expected(division, rtg_o[None, :], avg[:, None], rnds)
+            sd_o = self.model.spread(division, rtg_o, rnds)
+            ext = np.where(plays_o, scoremodel.scores(self.rng, (c, rtg_o.size), mu_o, sd_o), np.inf)
         return scores, ext
 
     def _place_by_country(self, scores: np.ndarray, plays: np.ndarray, n: int) -> np.ndarray:
@@ -453,39 +400,6 @@ def _pool_of(spec: season2027.TourSpec, ev: season2027.Event) -> str | None:
     return None
 
 
-# ------------------------------------------------------------ rating drift
-
-def _drift_plan(division: str, evs: list[season2027.Event], all_evs: list[season2027.Event],
-                seed: int | None):
-    """(params, per-event years, Cup years, rng) when season2027.RATING_DRIFT
-    is on, else None. The drift draws come from their own generator, so the
-    season's own stream is the same draw for draw with the lever on or off."""
-    fit = season2027.RATING_DRIFT
-    if fit is None:
-        return None
-    asof = dt.date.fromisoformat(fit["asof"])
-
-    def years(e: season2027.Event) -> float:
-        return max((dt.date.fromisoformat(e.start_date) - asof).days / 365.25, 0.0)
-
-    ev_years = [years(e) for e in evs]
-    cups = [e for e in all_evs if e.cls == "championship"]
-    cup_years = years(cups[0]) if cups else max(ev_years, default=0.0)
-    rng = np.random.default_rng([2027 if seed is None else seed, 0xD21F7])
-    return fit[division], ev_years, cup_years, rng
-
-
-def _drift_chunk(drawer: "_Drawer", rtg: np.ndarray, c: int, params: dict,
-                 ev_years: list[float], cup_years: float, rng: np.random.Generator) -> None:
-    """Draw this chunk's rating paths and hand the drawer the ratings each
-    event (and the Cup) is played on."""
-    from . import ratingdrift
-    times = sorted(set(ev_years) | {cup_years})
-    paths = dict(zip(times, ratingdrift.sample_paths(rtg, times, params, c, rng)))
-    drawer.rtg_t = {ei: paths[t] for ei, t in enumerate(ev_years)}
-    drawer.rtg_cup = paths[cup_years]
-
-
 # ---------------------------------------------------------------- the run
 
 def run(spec: season2027.TourSpec, division: str, table: list[dict],
@@ -498,9 +412,8 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         raise ValueError(f"{spec.label} {division}: nobody eligible for the table")
 
     rtg = np.array([float(r["rating"]) for r in roster])
-    # what the score model draws with: the rating, or the model rating while
-    # simulate.RATING_RECORD is on (the drift paths start from it too)
-    draw_rtg = simulate.draw_ratings(division, [r["pdga_number"] for r in roster], rtg)
+    # the rating the score model draws each player at
+    draw_rtg = scoremodel.LIVE.ratings(division, [r["pdga_number"] for r in roster], rtg)
     rng = np.random.default_rng(seed)
 
     # participation measured over the WHOLE 2026 table, then indexed — the
@@ -540,15 +453,11 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         (post.fill1, post.cut2 + post.perf2),
     ) if post else None
 
-    drift = _drift_plan(division, evs, all_evs, seed)
-
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
         rows_ix = np.arange(c)[:, None]
         first = done == 0
-        if drift is not None:
-            _drift_chunk(drawer, draw_rtg, c, *drift)
         _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit)
         done += c
 
@@ -710,18 +619,10 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     rtg = drawer.rtg
     fcnt = champ.sum(axis=1)
     favg = np.where(fcnt > 0, (champ * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
-    if drawer.sd_on or drawer.rtg_cup is not None:
-        # experimental levers (see _Drawer): ratings at the Cup's date and/or
-        # rating-dependent SD; same draw count and order as the line below
-        R = drawer.rtg_cup if drawer.rtg_cup is not None else np.broadcast_to(rtg, (c, n))
-        favg = np.where(fcnt > 0, (champ * R).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
-        mu = -(R - favg[:, None]) / drawer.rpps * season2027.CUP_ROUNDS
-        psd = simulate.player_sd(drawer.division, R)
-        sd = (simulate.ROUND_SD if psd is None else psd) * np.sqrt(season2027.CUP_ROUNDS)
-        total = mu + rng.normal(0.0, 1.0, (c, n)) * sd
-    else:
-        mu = -(rtg[None, :] - favg[:, None]) / drawer.rpps * season2027.CUP_ROUNDS
-        total = mu + rng.normal(0.0, simulate.ROUND_SD * np.sqrt(season2027.CUP_ROUNDS), (c, n))
+    rounds = season2027.CUP_ROUNDS
+    total = scoremodel.scores(
+        rng, (c, n), drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], rounds),
+        drawer.model.spread(drawer.division, rtg, rounds))
     total = total + np.array(post.stroke_values, dtype=float)[seed]
     total = np.where(champ, total, np.inf)
     acc.cup_win += np.bincount(total.argmin(axis=1)[fcnt > 0], minlength=n)
@@ -805,7 +706,7 @@ def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
         pdga_numbers=[r["pdga_number"] for r in roster],
         countries=[countries.get(r["pdga_number"], "") for r in roster],
         ratings=rtg,
-        model_ratings=drawer.rtg if simulate.RATING_RECORD is not None else None,
+        model_ratings=drawer.rtg if drawer.model.moves_ratings else None,
         rank_2026=[r["rank"] for r in roster],
         points_2026=[r["points"] for r in roster],
         mean_points=acc.total_pts / n_sims,
@@ -829,25 +730,6 @@ def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
 
 
 # ------------------------------------------------------------------ export
-
-def _experimental_notes() -> list[str]:
-    """Notes for the experimental levers, only when switched on, so the page
-    says what the code did. Empty (the published bundle) by default."""
-    out = []
-    if season2027.RATING_DRIFT is not None:
-        out.append(season2027.DRIFT_NOTE)
-    if simulate.SD_BY_RATING is not None:
-        out.append("Round-to-round spread depends on rating: the higher a player's "
-                   "rating, the more consistent their scores, as fitted on 2026's rounds.")
-    if simulate.RATING_RECORD is not None:
-        out.append(RECORD_NOTE)
-    return out
-
-
-RECORD_NOTE = ("Each player is simulated at a model rating: their rating, moved by part of "
-               "how far they have beaten or trailed it at tour events in the last six months "
-               "(the rating catching up), and a little by how they play on tour once it has. "
-               "The rating shown is the official one.")
 
 def _base_season() -> int:
     from . import season
@@ -915,16 +797,11 @@ def export(res: ProjResult) -> None:
         "max_hist_rank": res.hist_depth,
         "roster_size": len(res.names),
         "shown": len(keep),
-        "notes": list(spec.notes) + _experimental_notes(),
+        "notes": list(spec.notes) + scoremodel.LIVE.notes(),
         "pools": [{"name": p.name, "keep": p.keep, "label": p.label,
                    "classes": list(p.classes), "cats": list(p.cats)}
                   for p in spec.pools],
-        "rating_pts_per_stroke": simulate.RATING_PTS_PER_STROKE[res.division],
-        "round_sd": simulate.ROUND_SD,
-        # the rating-dependent spread, for the What-if tab's drop-in (sim.js
-        # roundSd); absent while simulate.SD_BY_RATING is off
-        **({"sd_shape": simulate.SD_BY_RATING[res.division]}
-           if simulate.SD_BY_RATING is not None else {}),
+        **scoremodel.LIVE.bundle(res.division),   # for the What-if tab's drop-in (sim.js)
     }
     if spec.championship:
         meta.update({

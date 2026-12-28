@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from dgpt import config, movers, simulate, snapshot
+from dgpt import config, movers, scoremodel, snapshot
 
 FIELDS = [
     "snapshot_date", "taken_at", "events_completed", "division", "pdga_number",
@@ -379,12 +379,12 @@ def test_a_model_change_explains_what_nothing_of_their_own_does():
 def _model_change(at):
     from dgpt import modelchange
     modelchange.record(now="2026-01-01T00:00:00")
-    s, r = simulate.SD_BY_RATING, simulate.RATING_RECORD
-    simulate.SD_BY_RATING = simulate.SD_SHAPE_2026
+    was = scoremodel.LIVE
+    scoremodel.LIVE = scoremodel.MODELS["live"]
     try:
         assert modelchange.record(now=at).startswith("score model: changed")
     finally:
-        simulate.SD_BY_RATING, simulate.RATING_RECORD = s, r
+        scoremodel.LIVE = was
 
 
 def test_a_day_window_across_a_model_change_says_so(world, monkeypatch):
@@ -409,18 +409,15 @@ def test_model_changes_record_once_and_the_first_row_is_no_change():
     assert modelchange.between("2025-12-31T00:00:00", None) == []      # the start, not a change
 
 
-def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model, monkeypatch):
+def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model):
     """The tracked file's first row is the 2026 model, so the first refresh on
     the shipped one records a change the movers panel can name."""
     import csv as _csv
     from pathlib import Path
     with open(Path(__file__).parents[1] / "predictions" / "model_changes.csv", newline="") as f:
         first = next(_csv.DictReader(f))
-    assert first["model"] != simulate.model_signature()
-    from tests.conftest import MODEL_2026
-    for name, value in MODEL_2026.items():
-        monkeypatch.setattr(simulate, name, value)
-    assert first["model"] == simulate.model_signature()
+    assert first["model"] != scoremodel.LIVE.signature()
+    assert first["model"] == scoremodel.MODEL_2026.signature()
 
 
 def test_every_emitted_mover_carries_a_driver(world, monkeypatch):

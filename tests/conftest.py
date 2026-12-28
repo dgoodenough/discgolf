@@ -25,8 +25,8 @@ import pytest
 
 from dgpt import (ageest, amplan, archive, calibrate, config, export, feed, fields, invariants,
                   live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, project,
-                  racecal, ratings, record, repeats, roundquality, schedule, scorecard, season2027,
-                  sideodds, simulate, snapshot, swings, tourplan)
+                  racecal, ratings, record, repeats, roundquality, schedule, scorecard, scoremodel,
+                  season2027, sideodds, snapshot, swings, tourplan)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
@@ -72,12 +72,10 @@ REPO_OUTPUTS = {
 LIVE_SEASON = config.SEASON
 config.use_season(2026)
 
-# The suite's reference score model is the one that published 2026: both
-# model levers off, the spread at 4.2 (see _reference_model). What the pipeline
-# ships is kept here, read before any test can patch it, for the tests of the
-# shipped model.
-MODEL_2026 = {"SD_BY_RATING": None, "RATING_RECORD": None, "ROUND_SD": 4.2}
-SHIPPED_LEVERS = {name: getattr(simulate, name) for name in MODEL_2026}
+# The suite's reference score model is the one that published 2026 (see
+# _reference_model). What the pipeline ships is kept here, read before any test
+# can patch it, for the tests of the shipped model.
+SHIPPED_MODEL = scoremodel.LIVE
 
 
 def load_payload(name: str) -> dict:
@@ -89,18 +87,16 @@ def load_payload(name: str) -> dict:
 
 @pytest.fixture(autouse=True)
 def _reference_model(monkeypatch):
-    """Every test runs the 2026 score model (spread flat at 4.2, no rating record)
-    unless it asks for the shipped one, so the goldens keep pinning the code
-    they were captured from and a model change is a decision, not a refactor."""
-    for name, value in MODEL_2026.items():
-        monkeypatch.setattr(simulate, name, value)
+    """Every test runs the 2026 score model unless it asks for the shipped one,
+    so the goldens keep pinning the code they were captured from and a model
+    change is a decision, not a refactor."""
+    monkeypatch.setattr(scoremodel, "LIVE", scoremodel.MODEL_2026)
 
 
 @pytest.fixture
 def shipped_model(monkeypatch):
-    """The score model as the pipeline ships it (simulate's defaults)."""
-    for name, value in SHIPPED_LEVERS.items():
-        monkeypatch.setattr(simulate, name, value)
+    """The score model as the pipeline ships it."""
+    monkeypatch.setattr(scoremodel, "LIVE", SHIPPED_MODEL)
 
 
 @pytest.fixture(autouse=True)

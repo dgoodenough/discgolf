@@ -1,21 +1,20 @@
-"""The offseason model levers (notes/MODEL_IDEAS.md items 1 and 2, and the
-record against rating from §3). Since 2026-12-27 the pipeline ships with the
-rating-dependent spread and the rating lag ON; the suite runs the 2026 model
-(both off, tests/conftest.py _reference_model), and off means byte-identical
-to the model that published 2026.
+"""The score model (dgpt/scoremodel.py): the one the pipeline ships, the 2026
+one the suite runs, and that a different one can be plugged in.
 
-GOLDEN_* were computed by running these digests against the code as it was
-before the levers existed (commit 6b5bbb23). If one of them moves, a default
-changed the published odds — that is the owner's call, not a refactor's.
+The suite runs MODEL_2026 unless a test asks for the shipped model
+(tests/conftest.py). GOLDEN_* were computed by running these digests against
+the code that published 2026 (commit 6b5bbb23). If one of them moves, the 2026
+model itself changed, not just which model ships.
 """
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from dgpt import project, season2027, simulate, standings
+from dgpt import project, scoremodel, season2027, simulate, standings
 from tests.test_project_2027 import N_SIMS as PROJ_SIMS
 from tests.test_project_2027 import world  # noqa: F401  (fixture)
 
@@ -54,25 +53,65 @@ def _proj(world, division="MPO"):
 
 
 FLAT = {d: {"center": 1000.0, "a": 1.0, "b": 0.0, "lo": 1.0, "hi": 1.0} for d in ("MPO", "FPO")}
-STILL = {"asof": "2026-11-10", **{d: {"k": 0.0, "mu": None, "sigma_a": 0.0, "sigma_b": 0.0,
-                                      "center": 1000.0, "sigma_lo": 0.0, "sigma_hi": 0.0}
-                                  for d in ("MPO", "FPO")}}
 
 
-def test_the_pipeline_ships_spread_by_rating_and_the_rating_lag():
+def _use(monkeypatch, **changes):
+    """Run the 2026 model with `changes` to it."""
+    monkeypatch.setattr(scoremodel, "LIVE", replace(scoremodel.MODEL_2026, **changes))
+
+
+def test_the_pipeline_ships_spread_by_rating_the_rating_lag_and_4_5():
     from dgpt import record
-    from tests.conftest import SHIPPED_LEVERS
-    assert SHIPPED_LEVERS["SD_BY_RATING"] is simulate.SD_SHAPE_2026
-    assert SHIPPED_LEVERS["RATING_RECORD"] is record.WEIGHT
-    assert SHIPPED_LEVERS["ROUND_SD"] == 4.5
-    assert season2027.RATING_DRIFT is None
+    from tests.conftest import SHIPPED_MODEL
+    assert SHIPPED_MODEL.spread_shape is scoremodel.SHAPE_2026
+    assert SHIPPED_MODEL.lag is record.WEIGHT
+    assert SHIPPED_MODEL.spread_level == 4.5
+    assert SHIPPED_MODEL is scoremodel.MODELS["live"]       # so the lab grades it
 
 
 def test_the_suite_runs_the_2026_model_unless_asked():
-    assert simulate.SD_BY_RATING is None and simulate.RATING_RECORD is None
-    assert simulate.ROUND_SD == 4.2
-    assert simulate.player_sd("MPO", [1000.0]) is None
-    assert list(simulate.draw_ratings("MPO", [1, 2], [1000, 990])) == [1000.0, 990.0]
+    model = scoremodel.LIVE
+    assert model is scoremodel.MODEL_2026
+    assert model.spread_level == 4.2 and model.spread("MPO", [1000.0, 1060.0], 1) == 4.2
+    assert list(model.ratings("MPO", [1, 2], [1000, 990])) == [1000.0, 990.0]
+
+
+def test_expected_strokes_and_spread():
+    m = scoremodel.MODEL_2026
+    assert m.expected("MPO", 1012.0, 1000.0, 3) == pytest.approx(-6.0)   # 12 points, 6 a stroke, 3 rounds
+    assert m.spread("FPO", 950.0, 4) == pytest.approx(8.4)                # grows with sqrt(rounds)
+
+
+def test_another_model_can_be_plugged_in(tiny_world, world, monkeypatch):  # noqa: F811
+    """A different idea of a score model needs no change outside itself: here
+    ratings count for nothing, so everyone is as likely to win as anyone."""
+    class RatingsDoNotMatter(scoremodel.ScoreModel):
+        def expected(self, division, ratings, field, rounds):
+            return 0.0 * super().expected(division, ratings, field, rounds)
+
+    base_sim, base_proj = _sim(tiny_world), _proj(world)
+    m = scoremodel.MODEL_2026
+    monkeypatch.setattr(scoremodel, "LIVE", RatingsDoNotMatter(m.points_per_stroke, m.spread_level))
+    sim, proj = _sim(tiny_world), _proj(world)
+    top = int(np.argmax(base_proj.ratings))
+    assert proj.p_cup_win[top] < base_proj.p_cup_win[top]
+    assert _sim_digest(sim) != _sim_digest(base_sim)
+    assert sim.p_cup_win.sum() == pytest.approx(1.0)
+
+
+def test_the_lab_grades_every_model_as_it_would_run(monkeypatch):
+    from dgpt.lab import models
+    from tests.test_lab import _season
+    e = _season(n_events=3)[-1]
+    trial = replace(scoremodel.MODEL_2026, spread_level=5.0)
+    monkeypatch.setitem(scoremodel.MODELS, "trial", trial)
+    cands = {c.name: c for c in models.candidates()}
+    assert {"model_live", "model_trial"} <= set(cands)
+    published = cands["published"]; published.fit([e])
+    as_run = models.Shipped("x", "x", (), model=scoremodel.MODEL_2026).predict(e)
+    assert np.allclose(as_run.mu, published.predict(e).mu)      # the lab's 2026 reference is that model
+    assert np.allclose(as_run.sd, published.predict(e).sd)
+    assert np.allclose(cands["model_trial"].predict(e).sd, 5.0)
 
 
 def test_the_shipped_model_runs_end_to_end(tiny_world, shipped_model):
@@ -83,7 +122,7 @@ def test_the_shipped_model_runs_end_to_end(tiny_world, shipped_model):
     export.export(res)
     b = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
     assert b["meta"]["rating_record"] == record.WEIGHT["MPO"]
-    assert b["meta"]["sd_shape"] == simulate.SD_SHAPE_2026["MPO"]
+    assert b["meta"]["sd_shape"] == scoremodel.SHAPE_2026["MPO"]
     assert b["meta"]["round_sd"] == 4.5
     assert all("model_rating" in p for p in b["players"])
 
@@ -96,49 +135,21 @@ def test_default_projection_is_byte_identical(world):  # noqa: F811
     assert _proj_digest(_proj(world)) == GOLDEN_PROJ
 
 
-def test_flat_sd_lever_reproduces_the_default_draw(tiny_world, world, monkeypatch):  # noqa: F811
-    """The experimental branches consume the same random numbers in the same
-    order: switched on with a flat shape they must land on the default."""
+def test_a_flat_shape_reproduces_the_flat_spread(tiny_world, world, monkeypatch):  # noqa: F811
     base_sim, base_proj = _sim_digest(_sim(tiny_world)), _proj_digest(_proj(world))
-    monkeypatch.setattr(simulate, "SD_BY_RATING", FLAT)
+    _use(monkeypatch, spread_shape=FLAT)
     assert _sim_digest(_sim(tiny_world)) == base_sim
     assert _proj_digest(_proj(world)) == base_proj
 
 
-def test_still_drift_lever_reproduces_the_default_draw(world, monkeypatch):  # noqa: F811
-    base = _proj_digest(_proj(world))
-    monkeypatch.setattr(season2027, "RATING_DRIFT", STILL)
-    assert _proj_digest(_proj(world)) == base
-
-
-def test_sd_lever_on_narrows_the_top_and_still_sums(world, monkeypatch):  # noqa: F811
+def test_spread_by_rating_narrows_the_top_and_still_sums(world, monkeypatch):  # noqa: F811
     base = _proj(world)
-    monkeypatch.setattr(simulate, "SD_BY_RATING", simulate.SD_SHAPE_2026)
+    _use(monkeypatch, spread_shape=scoremodel.SHAPE_2026)
     on = _proj(world)
-    sd = simulate.player_sd("MPO", [960.0, 1000.0, 1040.0, 1060.0])
-    assert np.all(np.diff(sd) < 0) and sd[-1] < simulate.ROUND_SD < sd[0]
+    sd = scoremodel.LIVE.spread("MPO", [960.0, 1000.0, 1040.0, 1060.0], 1)
+    assert np.all(np.diff(sd) < 0) and sd[-1] < scoremodel.LIVE.spread_level < sd[0]
     assert _proj_digest(on) != _proj_digest(base)
     assert on.p_cup_win.sum() == pytest.approx(1.0)
-
-
-def test_drift_lever_on_runs_and_notes_itself(world, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(season2027, "RATING_DRIFT", season2027.DRIFT_FIT_2026)
-    res = _proj(world)
-    assert np.all(np.isfinite(res.p_cup_win)) and res.p_cup_win.sum() == pytest.approx(1.0)
-    assert season2027.DRIFT_NOTE in project._experimental_notes()
-
-
-def test_sample_paths_shape_and_reversion():
-    from dgpt import ratingdrift
-    p = season2027.DRIFT_FIT_2026["MPO"]
-    rng = np.random.default_rng(1)
-    paths = ratingdrift.sample_paths(np.array([1060.0, 1000.0]), [0.5, 1.0], p, 20000, rng)
-    assert [x.shape for x in paths] == [(20000, 2), (20000, 2)]
-    m = paths[1].mean(axis=0)
-    expect = p["mu"] + (np.array([1060.0, 1000.0]) - p["mu"]) * np.exp(-p["k"])
-    assert np.allclose(m, expect, atol=0.3)
-    # the top player's spread is the narrower one
-    assert paths[1][:, 0].std() < paths[1][:, 1].std()
 
 
 # ------------------------------------------------- record against rating
@@ -154,14 +165,14 @@ def _records(monkeypatch, by_div):
                 for n in lag.RECORD_FEATURES}
 
     monkeypatch.setattr(record, "components", components)
-    monkeypatch.setattr(simulate, "RATING_RECORD", record.WEIGHT)
+    _use(monkeypatch, lag=record.WEIGHT)
 
 
 def test_record_shifts_the_drawn_rating_by_the_lab_weights(monkeypatch):
     from dgpt import record
     _records(monkeypatch, {"MPO": {1: {"lag_0_60": -2.0}, 2: {"premium": 1.0, "lag_60_180": 1.0}}})
-    got = simulate.draw_ratings("MPO", [1, 2, 3], [1000.0, 1000.0, 1000.0])
-    w, k = record.WEIGHT["MPO"], simulate.RATING_PTS_PER_STROKE["MPO"]
+    got = scoremodel.LIVE.ratings("MPO", [1, 2, 3], [1000.0, 1000.0, 1000.0])
+    w, k = record.WEIGHT["MPO"], scoremodel.LIVE.points_per_stroke["MPO"]
     assert got[0] == pytest.approx(1000 + 2.0 * w["lag_0_60"] * k)   # beat the rating lately
     assert got[1] == pytest.approx(1000 - w["lag_60_180"] * k)        # premium carries 0
     assert w["premium"] == 0.0
@@ -211,7 +222,8 @@ def test_record_on_reaches_the_projection_and_notes_itself(world, monkeypatch): 
     res = _proj(world)
     i = res.pdga_numbers.index(top)
     assert res.model_ratings[i] < res.ratings[i]
-    assert project.RECORD_NOTE in project._experimental_notes()
+    assert any("model rating" in n for n in scoremodel.LIVE.notes())
+    assert scoremodel.MODEL_2026.notes() == []
 
 
 def test_record_on_reaches_side_event_odds(monkeypatch):
