@@ -219,6 +219,33 @@ schedule.csv` from PDGA's public event search (2025 is archived this way). `ages
 to PDGA numbers by exact name through the archive); a player not on it has no
 known age, and `ages.age_on` returns None.
 
+`ageest.py` estimates everyone else's age, as a range, from their PDGA record.
+`python -m dgpt.ageest build --bundle-dir docs/data` (by hand, never by the
+refresh; ~1 request a second, cached in `data/cache/ageest/`) reads each
+rostered player's whole event history, with each event's division, from
+their StatMando profile (599 of 898; PDGA's own player pages sit behind a bot
+check), and for everyone a scan of the PDGA results pages of every major and
+every junior or masters event (a partial record for the players StatMando
+lacks). It writes `data/player_age_evidence.csv` (one row per player, season
+and division, with the PDGA results page of its first event) and
+`data/player_age_estimates.csv` (a distribution over birth years per player,
+its range on the build date, what it rests on and a one-line `basis`).
+Junior and masters seasons bound the birth year (the PDGA rule, read a year
+looser for the pre-2018 junior codes); the last junior season and the first
+masters season are usually within a year or two of aging out / in; the
+prior is the age at the first PDGA event, from 0 up, anchored on the first
+season on record (the number only when there is none). All of it is
+calibrated on the published ages, which always win; `python -m dgpt.ageest
+validate` grades it leave-one-out on them (the table is in the module
+docstring). `--pdga-api` would take whole histories from the PDGA REST API
+for the players StatMando lacks (needs `.env`; not yet run).
+No estimate is kept or shown for a player who is probably under 18
+(`ageest.ADULT`; the tracked files are public). `data/player_age_overrides.csv`
+hides a player's age or sets it by hand. The
+export hook, `ageest.annotate(bundle)`, adds `players[].age` =
+`{lo, hi, mid, known, basis}` on the bundle's own date, absent when nothing is
+known, and never raises.
+
 `lab/` is the model lab, run by hand and never by the refresh: `python -m
 dgpt.lab` loads the archive as events (`lab/data.py`, every feature computed
 from events that ended before), fits each candidate in `lab/models.py` on
@@ -328,7 +355,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
   `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
   `data/win_calibration.csv`, `data/live_odds_log/`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `predictions/history_*.csv`,
-  `data/archive/<season>/*.csv`, `data/player_ages.csv`,
+  `data/archive/<season>/*.csv`, `data/player_ages.csv`, `data/player_age_*.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/final_<season>_<div>.json`,
   `predictions/flagged_snapshots.csv`, `predictions/model_changes.csv` and
   `predictions/outcomes.json` are read back on the next run and stay in git.
@@ -336,7 +363,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 635 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 696 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

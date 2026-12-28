@@ -245,7 +245,8 @@ guide line.
 `players[].age` (`{lo, hi, mid, known, basis}`) is the Advanced view's Age
 column (`ageCell` in `forecast.js`): a published age (`known`) as a plain
 number, an estimate as its range in italics, `basis` in the tap-tip, sorted
-by `mid`. A player without one shows a dash, and a bundle where no player has
+by `mid`. A player without one shows a dash (the pipeline leaves out estimates
+for players who are probably under 18, `ageest.ADULT`), and a bundle where no player has
 one gets no column. A column whose `get` returns `null` sorts that row last
 in either direction.
 

@@ -17,8 +17,9 @@ run; everything else happens within one refresh.
 
 ```
 ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
-              PDGA event pages (signups; results: at-event ratings)   Disc Golf Scene (doubles, 2026 only)
-              StatMando (rankings, card lists)   pdga.com/news, Nominatim, OSRM (by hand)
+              PDGA event pages (signups; results: at-event ratings, age divisions)   Disc Golf Scene (doubles, 2026 only)
+              StatMando (rankings, card lists; player event histories: ageest, by hand)
+              pdga.com/news, Nominatim, OSRM (by hand)
               people: DGPT announcements, owner edits, browser captures, credentials,
               Ultiworld's Pro Worlds age list (pasted in by hand)
                  |
@@ -26,7 +27,8 @@ KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcard_2026_<div>.csv, known_fields.json, flagged_snapshots.csv,
               tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
               docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
-              hole_attributes.csv (empty until someone fills it in)
+              player_age_{evidence,estimates}.csv (python -m dgpt.ageest build),
+              player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in)
                  |
 FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)
@@ -39,7 +41,7 @@ BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
                  |
 COMBINED      points engine, fields, standings.compute, banked, postseason ladder,
               record (data/archive/ -> rating lag -> model ratings, only while RATING_RECORD is on),
-              asis, Cup live model, tourcards.annotate
+              asis, Cup live model, tourcards.annotate, ageest.annotate (players[].age)
                  \______________________ simulate.run ______________________/
                                           project.run + whatif (daily only)
                  |
@@ -77,7 +79,7 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 | how long it lives | what |
 |---|---|
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
-| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv`), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
+| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | `RATING_PTS_PER_STROKE`, `ROUND_SD` (copied in from `calibrate`), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `events_<year>.json` (finished years, for the planners' likely repeats), `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |
