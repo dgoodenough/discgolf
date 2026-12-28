@@ -4,7 +4,7 @@
    The site's main view. `toggleDetail` is exported as well as `renderForecast`
    because a player permalink (#mpo-75412) has to open a row from the shell. */
 
-import { $, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, loadDetail, ordinal, playoffNames, state, writeHash } from "./core.js";
+import { $, DEFAULT_SORT, esc, flagEmoji, fmtPct, fmtPctExact, fmtPts, fmtStroke, loadDetail, ordinal, playoffNames, state, writeHash } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, countedTids, eventLink, fieldCell, liveThru, liveTidSet, nameCell, placeTag, playoffNote, probClass, shortName, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
 import { eventProj, replay } from "./sim.js";
@@ -33,6 +33,7 @@ const COL_GLOSS = {
   mean_pts: "Average season-end points across all simulated seasons.",
   spark: "Final standings position across all simulated seasons: one bar per position, green inside the cut.",
   rating: "PDGA rating, the model's only measure of skill. About 6 rating points = 1 stroke per round in MPO, 7.3 in FPO.",
+  age: "Age in years. A plain number is a published age, from a public list. A range in italics (<i>21–25</i>) is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions they have entered and the year they joined the PDGA bound how old they can be. Tap one for what it rests on. A dash means nothing to go on. Sorts by the middle of the range, dashes last.",
   starts: "Points events played this season.",
   mean_rank: "Average final standings position across all simulated seasons.",
 };
@@ -166,6 +167,17 @@ function asIsCell(p, meta) {
   return `<span class="asis" ${tipAttrs(tip)}><b class="${cls}">${a.rank}</b>${arrow}${tag}</span>`;
 }
 
+/* Age, from `players[].age` ({ lo, hi, mid, known, basis }): a published age
+   is a plain number, an estimate from PDGA records its range in italics. An
+   estimate is neither good nor bad news, so it is marked in greyscale. */
+function ageCell(p) {
+  const a = p.age;
+  if (!a) return `<span class="dim">—</span>`;
+  const text = a.known ? `${a.lo}` : a.lo === a.hi ? `~${a.lo}` : `${a.lo}–${a.hi}`;
+  const why = a.known ? "Published age" : "Estimated from PDGA records";
+  return `<span class="dim${a.known ? "" : " age-est"}" ${tipAttrs(a.basis ? `${why}: ${a.basis}` : why)}>${text}</span>`;
+}
+
 // Columns in priority order (left = most important). None of them is ever
 // hidden for width: below 940px the table scrolls sideways in its own box with
 // Player pinned (UX_IDEAS rec 3), so a phone sees every column a desktop does.
@@ -181,7 +193,9 @@ const poVal = (p, which, flat, nested) =>
 // 2026 one (gmc_tid) or one that names them (meta.playoffs)
 const hasPlayoffs = (meta) => meta.gmc_tid != null || Array.isArray(meta.playoffs);
 
-function forecastCols(meta, adv = false) {
+// `ages`: some player in the bundle has an `age`. Bundles before the field
+// existed have none, and get no Age column rather than a column of dashes.
+function forecastCols(meta, adv = false, ages = false) {
   const perf = meta.field_size - meta.cut; // second-playoff performance spots into the Cup
   const pn = playoffNames(meta);
   const po = hasPlayoffs(meta);
@@ -232,11 +246,16 @@ function forecastCols(meta, adv = false) {
       { key: "p_mvp", label: pn.p2, title: `P(in the ${pn.p2Name.replace(/^the /, "")} field: signed up, or reached ${pn.named ? "on points" : "by a later wave"} — top ${playoffCut("mvp")} on points, plus the top ${meta.mvp_perf || 8} ${pn.p1Ref} finishers from outside that line)`, num: true, get: (p) => poVal(p, "mvp", "p_mvp", "p_field"), cell: (p) => fieldCell(poVal(p, "mvp", "p_mvp", "p_field"), p.reg_mvp ?? p.playoffs?.playoff2?.reg, pn.p2Name.replace(/^the /, "")), dir0: "desc" },
     ] : []),
     { key: "rating", label: "Rating", num: true, get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
+    ...(adv && ages ? [{ key: "age", label: "Age", num: true, get: (p) => p.age ? p.age.mid : null, cell: ageCell, dir0: "asc" }] : []),
     { key: "starts", label: "Starts", num: true, get: (p) => p.banked.length, cell: (p) => `<span class="dim">${p.banked.length}</span>`, dir0: "desc" },
     { key: "mean_rank", label: "Proj. rank", num: true, get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
     ...advCols,
   ];
 }
+
+// a column key that only the Advanced view has
+const advOnly = (meta, ages, key) => !forecastCols(meta, false, ages).some((c) => c.key === key)
+  && forecastCols(meta, true, ages).some((c) => c.key === key);
 
 /* ==========================================================================
    WHICH ROWS, AND FINDING ONE (UX_IDEAS rec 2)
@@ -375,8 +394,12 @@ function renderForecast(d) {
   // "all" was a third column mode, from before the table stopped hiding
   // columns for width; anything that still carries it reads as Standard
   if (state.colsMode === "all") state.colsMode = "auto";
+  const ages = d.players.some((p) => p.age);
+  // The hash carries the sort but not the column set, so a reload or a link
+  // sorted on a column only Advanced has opens Advanced
+  if (advOnly(meta, ages, state.sort.key)) state.colsMode = "adv";
   const adv = state.colsMode === "adv";
-  const cols = forecastCols(meta, adv);
+  const cols = forecastCols(meta, adv, ages);
   const sort = state.sort;
   const col = cols.find((c) => c.key === sort.key) || cols[0];
   const pool = d.players.filter(
@@ -397,6 +420,8 @@ function renderForecast(d) {
   const rows = all ? [...pool] : pool.filter((p) => isContender(p) || shown.has(p.pdga));
   rows.sort((a, b) => {
     const av = col.get(a), bv = col.get(b);
+    // nothing to sort on (an unknown age reads null) goes last either way
+    if ((av == null) !== (bv == null)) return av == null ? 1 : -1;
     const cmp = av < bv ? -1 : av > bv ? 1 : 0;
     if (cmp) return sort.dir === "asc" ? cmp : -cmp;
     // A tie (most often a block of players certain of the Cup) breaks on the
@@ -461,7 +486,16 @@ function renderForecast(d) {
   const det = el.querySelector("details.movers");
   if (det) det.addEventListener("toggle", () => { state.moversOpen = det.open; });
   el.querySelectorAll("#cols-seg button").forEach((b) =>
-    b.addEventListener("click", () => { state.colsMode = b.dataset.mode; renderForecast(d); })
+    b.addEventListener("click", () => {
+      state.colsMode = b.dataset.mode;
+      // leaving Advanced drops a sort Standard has no column for, which would
+      // otherwise reopen Advanced (above)
+      if (state.colsMode !== "adv" && advOnly(meta, ages, state.sort.key)) {
+        state.sort = { ...DEFAULT_SORT };
+        writeHash();
+      }
+      renderForecast(d);
+    })
   );
   const allBtn = el.querySelector("#fc-all");
   if (allBtn) allBtn.addEventListener("click", () => {

@@ -442,16 +442,18 @@ def _side_table(rows: list[dict]) -> list[dict]:
     } for r in rows if r["taken_at"] == newest]
 
 
-def write_json() -> str:
+def write_json(ctx=None) -> str:
     """Build docs/data/liveodds.json from the history, one event per division:
     a points event live now if there is one, else the newest recorded."""
     from . import sideodds  # imports this module for record
 
     rows = _read()
-    side = {r["tournament_id"]: r for r in sideodds.load()}
-    sched = {**side, **{r["tournament_id"]: r for r in schedule.load()}}
-    points_live = {r["tournament_id"] for r in schedule.live_events()}
-    live_tids = points_live | {r["tournament_id"] for r in sideodds.live_events(list(side.values()))}
+    side_rows = ctx.side if ctx else sideodds.load()
+    points_rows = ctx.schedule if ctx else schedule.load()
+    side = {r["tournament_id"]: r for r in side_rows}
+    sched = {**side, **{r["tournament_id"]: r for r in points_rows}}
+    points_live = {r["tournament_id"] for r in schedule.live_events(points_rows)}
+    live_tids = points_live | {r["tournament_id"] for r in schedule.live_events(side_rows)}
     out: dict[str, dict | None] = {}
     for division in ("MPO", "FPO"):
         mine = [r for r in rows if r["division"] == division]

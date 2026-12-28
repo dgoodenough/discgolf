@@ -83,8 +83,7 @@ _CLS_BY_TID: dict[int, str] = {}
 
 
 def _cls_by_tid() -> dict[int, str]:
-    """tid -> event class, read from the schedule CSV (authoritative, unlike
-    the runtime-populated config.JOMEZ_TIDS). Cached; call refresh_classes()
+    """tid -> event class, from the schedule. Cached; refresh_classes(rows)
     after rebuilding the schedule."""
     if not _CLS_BY_TID:
         from . import schedule
@@ -92,8 +91,12 @@ def _cls_by_tid() -> dict[int, str]:
     return _CLS_BY_TID
 
 
-def refresh_classes() -> None:
+def refresh_classes(rows: list[dict] | None = None) -> None:
+    """Forget the cached classes; with `rows`, take them from there instead
+    of the next schedule read."""
     _CLS_BY_TID.clear()
+    if rows:
+        _CLS_BY_TID.update({r["tournament_id"]: r["cls"] for r in rows})
 
 
 def event_pool(tid: int, division: str) -> str | None:

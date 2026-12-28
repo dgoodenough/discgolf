@@ -201,7 +201,7 @@ function summaryHtml(mk, active) {
       <th class="num" ${tipAttrs("Brier skill: how much lower the site's error was than the naive forecast's")}>Skill</th>
       <th class="num" ${tipAttrs("Brier score of the site's odds, averaged over every graded forecast. Lower is better; 0 is perfect")}>Site</th>
       <th class="num" ${tipAttrs("Brier score of the naive forecast: 100% for everyone inside the cut on the standings that day, 0% for everyone else")}>If ended today</th>
-      <th class="num" ${tipAttrs("Players for whom it happened: the field size, or one winner")}>Happened</th>
+      <th class="num" ${tipAttrs("Players for whom it happened: the places in that market, or one winner")}>Happened</th>
       <th class="num" ${tipAttrs("Daily snapshots graded: only those taken while the outcome was still open")}>Snapshots</th>
       <th class="num" ${tipAttrs("Distinct players with a graded forecast in this market")}>Players</th>
     </tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -233,6 +233,14 @@ async function renderScorecard(div) {
       o.yes === o.n ? "every one happened" : `<b class="movers-down">${o.n - o.yes} did not</b>`}.` : "",
   ].filter(Boolean).join(" ");
   const pend = c[div].pending.length ? ` Not graded yet: ${c[div].pending.join(", ")}.` : "";
+  // days the pipeline flagged as wrong after the fact (dgpt/scorecard.py _trusted);
+  // absent from a card built before they were left out
+  const ex = c[div].excluded || [];
+  const days = ex.map((x) => `<span ${tipAttrs(x.reason)}>${fmtDShort(x.date)}</span>`);
+  const left = ex.length
+    ? ` Left out of every grade: ${days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days.at(-1)}` : days[0]},
+        when the published odds are known to have been wrong.`
+    : "";
 
   el.innerHTML = `
     <p class="pv-intro"><b>Every forecast this site published in ${c.season}, graded.</b>
@@ -241,7 +249,7 @@ async function renderScorecard(div) {
       market is graded only on snapshots taken while it was still open: a forecast made after
       the answer was known is a record, not a forecast. The yardstick is the naive call anyone
       could make from the standings table — <i>if the season ended today</i> — so a positive
-      skill means the simulation knew something the table didn't.${pend}</p>
+      skill means the simulation knew something the table didn't.${pend}${left}</p>
 
     <section class="pv-panel"><div class="pv-head"><h2>Every market</h2>
       <span class="pv-form">${div.toUpperCase()} · pick one</span></div>
@@ -258,7 +266,8 @@ async function renderScorecard(div) {
       <span class="pv-form">${m.label} · reliability</span></div>
       <div class="pv-body"><p class="pv-lede">${q
         ? `When the site gave a player <b>${pctRange(q.lo, q.hi)}</b> for ${m.label.replace(/^Win/, "winning")
-            .replace(/^(Powerball Cup|GMC|MVP Open) field$/, "a place in the $1 field")
+            .replace(/^(Powerball Cup) field$/, "a place in the $1 field")
+            .replace(/^(.+) points cut$/, "a place inside the $1 points cut")
             .replace(/^Automatic Cup bid$/, "an automatic Cup bid")}, it happened
            <b>${fmtPct(q.obs)}</b> of the time — ${plural(q.n, "forecast")} about ${plural(q.players, "player")}.`
         : `Too few forecasts in the uncertain middle to quote one.`}
@@ -283,8 +292,8 @@ async function renderScorecard(div) {
         <div class="pv-tools"><span class="pv-legend"><span class="sw sc-sw-model"></span>the site
           <span class="sw sc-sw-naive"></span>if the season ended today</span></div>
         ${brierHtml(m)}
-        <p class="pv-note">Graded through ${fmtDShort(m.through)}${m.set ? ` — the field was published
-          on ${fmtDShort(m.set)}, and from then on the odds were a list, not a forecast` : ""}.
+        <p class="pv-note">Graded through ${fmtDShort(m.through)}${m.set ? ` — the answer was settled
+          on ${fmtDShort(m.set)}, and from then on the odds were a record, not a forecast` : ""}.
           Snapshots are the first refresh of their day, so one dated on an event's final day predates
           its final round. Days with no snapshot are days the odds did not change. Tap or drag across
           the chart for a day's numbers.</p></div></section>`;

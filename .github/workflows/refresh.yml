@@ -146,6 +146,23 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # publish-site.sh force-pushes the whole docs/ tree, so a file this run
+      # fails to write is deleted from the site rather than left up. The stages
+      # that may fail without failing the run (the projections, scorecard,
+      # swings, feed) are exactly the ones whose last good file should stay, as
+      # refresh.project_season promises. Carry the published bundle in first;
+      # everything this run writes replaces its copy. The live loop and Publish
+      # docs do the same. A file the pipeline stops writing now stays published
+      # until it is removed from `site` by hand. Best-effort: with no `site`
+      # branch there is nothing to carry.
+      - name: Carry the published bundle across
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          git fetch --depth=1 origin site || exit 0
+          git restore --source=FETCH_HEAD --worktree -- docs/data || exit 0
+          ls -l docs/data || true
+
       # The daily run is the one that regenerates the experimental 2027 /
       # EuroTour projections; the live loop skips them (see live-refresh.yml).
       - name: Refresh standings and projections

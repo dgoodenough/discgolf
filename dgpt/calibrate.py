@@ -232,8 +232,8 @@ def event_obs(obs: dict):
     """Per (event, player) event-level residuals: sum over rounds / sqrt(R).
 
     The simulation draws an event's total in one shot with SD ROUND_SD*sqrt(R),
-    so its ROUND_SD (4.2) is this quantity's SD, not the round residual's
-    (3.65): within-event form correlation is the difference. Only players with
+    so its ROUND_SD is this quantity's SD (4.2 on this data; the forecast uses
+    4.5, see simulate.ROUND_SD), not the round residual's (3.65): within-event form correlation is the difference. Only players with
     every round of the event scored are kept, so R is the event's own count.
     """
     import numpy as np

@@ -16,6 +16,22 @@
 
 import { POOL_BY_CLS } from "./cells.js";
 
+/* The rating the forecast drew a player at: the model rating while the
+   pipeline's record-against-rating switch is on (dgpt/record.py), else the
+   official one. Shown ratings stay p.rating. */
+export const drawRating = (p) => p.model_rating ?? p.rating;
+
+/* A player's spread per sqrt(round): the pipeline's rating-dependent shape
+   (meta.sd_shape, simulate.SD_BY_RATING) at the rating they are drawn at, so
+   the better player is the steadier one; else one meta.round_sd for everyone
+   (a bundle from before the shape, and doubles teams, which the pipeline also
+   draws flat). */
+export function roundSd(meta, r) {
+  const s = meta.sd_shape;
+  if (!s || r == null) return meta.round_sd;
+  return meta.round_sd * Math.min(s.hi, Math.max(s.lo, s.a + s.b * (r - s.center)));
+}
+
 /* projection of a player's finish if they played event e; live events use the
    sim's remaining-holes result, future events a quick from-scratch Monte Carlo.
    Returns { win, p10, p50, p90 } points percentiles + win probability. */
@@ -25,7 +41,7 @@ function eventProj(d, p, e) {
     return { win: l.win, p10: l.p10, p50: l.p50, p90: l.p90, pl50: Math.round(l.mean_place), live: l };
   }
   // doubles: project the TEAM (avg rating) against the team field
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : p.rating;
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
   return projectPoints(d, p, e, 2500, rating);
 }
 
@@ -34,7 +50,7 @@ function eventProj(d, p, e) {
 const teamKey = (q) => JSON.stringify([q.name, (q.dbl && q.dbl.partner_name) || null].sort());
 
 /* Everyone (other than `selfPdga`'s entry) expected at event e: {r: rating,
-   a: P(plays)}. The bundle's per-player att arrays share d.events' ordering.
+   a: P(plays), s: spread per sqrt(round)}. The bundle's per-player att arrays share d.events' ordering.
    For the doubles championship the field is TEAMS, not players — one entry per
    distinct team at its team rating — so the win odds are computed against ~half
    as many opponents, as they should be. */
@@ -51,12 +67,15 @@ function eventField(d, e, selfPdga) {
       const key = teamKey(q);
       if (key === selfKey || seen.has(key)) continue;
       seen.add(key);
-      out.push({ r: q.dbl.team_rating, a: q.att[ei] });
+      out.push({ r: q.dbl.team_rating, a: q.att[ei], s: d.meta.round_sd });
     }
     return out;
   }
   for (const q of d.players) {
-    if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) out.push({ r: q.rating, a: q.att[ei] });
+    if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) {
+      const r = drawRating(q);
+      out.push({ r, a: q.att[ei], s: roundSd(d.meta, r) });
+    }
   }
   return out;
 }
@@ -68,34 +87,39 @@ function eventField(d, e, selfPdga) {
    level entrants doubled opp_score_sd, and the model concluded the 990-rated
    favorites were beatable by anyone, crushing their win odds ~5x. Only the
    score DIFFERENCES matter for ranking, so the field-average offset cancels. */
-function drawPlace(d, e, rating, field) {
+function drawPlace(d, e, rating, field, mySd) {
   const k = d.meta.rating_pts_per_stroke;
-  const sd = d.meta.round_sd * Math.sqrt(e.rounds);
-  const mine = (-rating / k) * e.rounds + sd * randn();
+  const rt = Math.sqrt(e.rounds);
+  const mine = (-rating / k) * e.rounds + mySd * rt * randn();
   let beat = 0;
   for (const q of field) {
     if (q.a < 1 && Math.random() >= q.a) continue;
-    if ((-q.r / k) * e.rounds + sd * randn() < mine) beat++;
+    if ((-q.r / k) * e.rounds + q.s * rt * randn() < mine) beat++;
   }
   return 1 + beat;
 }
 
-function projectPoints(d, p, e, draws = 2500, rating = p.rating) {
+/* The spread `p` is drawn with at e: their own, or flat for a doubles team. */
+const selfSd = (d, p, e, rating) =>
+  e.tid === d.meta.dbl_tid && p.dbl ? d.meta.round_sd : roundSd(d.meta, rating);
+
+function projectPoints(d, p, e, draws = 2500, rating = drawRating(p)) {
   // Draw against the real field (players, or TEAMS for the doubles
   // championship — its curve is team-place indexed and drawPlace ranks the
   // team rating against the other teams). Fall back to the one-Gaussian
   // summary only when we have no field to sample (e.g. no attendees yet).
   const field = eventField(d, e, p.pdga);
+  const mySd = selfSd(d, p, e, rating);
   const out = new Float64Array(draws);
   const places = new Float64Array(draws);
   let wins = 0;
   for (let i = 0; i < draws; i++) {
     let place;
     if (field.length) {
-      place = drawPlace(d, e, rating, field);
+      place = drawPlace(d, e, rating, field, mySd);
     } else {
       const mu = (-(rating - e.field_avg_rating) / d.meta.rating_pts_per_stroke) * e.rounds;
-      const s = mu + d.meta.round_sd * Math.sqrt(e.rounds) * randn();
+      const s = mu + mySd * Math.sqrt(e.rounds) * randn();
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
@@ -156,16 +180,17 @@ function seasonTotal(pools, meta) {
    Factored out of replay() so the leverage grid can pre-sample an event once
    and reuse it across its nine conditional runs instead of redrawing per run. */
 function samplePoints(d, p, e, n) {
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : p.rating;
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
   const field = eventField(d, e, p.pdga);
+  const mySd = selfSd(d, p, e, rating);
   const arr = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     let place;
     if (field.length) {
-      place = drawPlace(d, e, rating, field);
+      place = drawPlace(d, e, rating, field, mySd);
     } else {
       const mu = (-(rating - e.field_avg_rating) / d.meta.rating_pts_per_stroke) * e.rounds;
-      const s = mu + d.meta.round_sd * Math.sqrt(e.rounds) * randn();
+      const s = mu + mySd * Math.sqrt(e.rounds) * randn();
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
@@ -284,21 +309,24 @@ const EXACT_BEAT_MAX = 12;
    interpolation per draw instead of 20 error functions. */
 function dropEvent(e, meta, curve, range) {
   const k = meta.rating_pts_per_stroke;
-  const sd = meta.round_sd * Math.sqrt(e.rounds);
+  const rt = Math.sqrt(e.rounds);
+  const sdOf = (r) => roundSd(meta, r) * rt;
   const mu = e.field_rq.map((r) => (-r / k) * e.rounds);
+  const sds = e.field_rq.map(sdOf);
+  const wide = Math.max(...sds, sdOf(range[0]), sdOf(range[1]));
   const G = 257;
-  const lo = Math.min((-range[1] / k) * e.rounds, ...mu) - 6 * sd;
-  const hi = Math.max((-range[0] / k) * e.rounds, ...mu) + 6 * sd;
+  const lo = Math.min((-range[1] / k) * e.rounds, ...mu) - 6 * wide;
+  const hi = Math.max((-range[0] / k) * e.rounds, ...mu) + 6 * wide;
   const step = (hi - lo) / (G - 1);
   const ptab = new Float64Array(G);
   for (let i = 0; i < G; i++) {
     const x = lo + i * step;
     let acc = 0;
-    for (const m of mu) acc += PHI((x - m) / sd);
+    for (let j = 0; j < mu.length; j++) acc += PHI((x - mu[j]) / sds[j]);
     ptab[i] = acc / mu.length;
   }
   return {
-    cls: e.cls, short: e.short, rounds: e.rounds, sd, curve,
+    cls: e.cls, short: e.short, rounds: e.rounds, sdOf, curve,
     n: Math.max(1, Math.round(e.field_size)),
     pAt(x) {
       const t = (x - lo) / step;
@@ -314,7 +342,7 @@ function dropEvent(e, meta, curve, range) {
    `drawPlace` above — score against the field, count who got under it — with
    the field pre-summarised instead of resampled per draw. */
 function dropPlace(ev, rating, k) {
-  const s = (-rating / k) * ev.rounds + ev.sd * randn();
+  const s = (-rating / k) * ev.rounds + ev.sdOf(rating) * randn();
   const p = ev.pAt(s);
   const lam = ev.n * p;
   const beat = lam < EXACT_BEAT_MAX
@@ -368,12 +396,13 @@ function dropRank(total, u, w) {
    The opponents are the mean rating at each seed, which is the approximation:
    the real field is a distribution over who holds the seat, not its average. */
 function dropCupWin(prep, rating, rank) {
-  const { meta: m, w, k, cupSd } = prep;
-  const mine = (-rating / k) * m.cup_rounds + seedStrokes(w, rank) + cupSd * randn();
+  const { meta: m, w, k } = prep;
+  const mySd = roundSd(m, rating) * Math.sqrt(m.cup_rounds);
+  const mine = (-rating / k) * m.cup_rounds + seedStrokes(w, rank) + mySd * randn();
   let p = 1;
   for (let i = 0; i < prep.cupMu.length; i++) {
     if (i + 1 === rank) continue;               // that seat is mine
-    p *= 1 - PHI((mine - prep.cupMu[i]) / cupSd);
+    p *= 1 - PHI((mine - prep.cupMu[i]) / prep.cupSd[i]);
   }
   return p;
 }
@@ -418,7 +447,7 @@ function dropInPrep(d) {
     const list = made[cls] || [];
     prep.plan.push({ cls, list, ix: list.map((_, i) => i), n: list.length });
   }
-  prep.cupSd = m.round_sd * Math.sqrt(m.cup_rounds);
+  prep.cupSd = w.cup_field.map((r) => roundSd(m, r) * Math.sqrt(m.cup_rounds));
   prep.cupMu = w.cup_field.map(
     (r, i) => (-r / prep.k) * m.cup_rounds + seedStrokes(w, i + 1));
   prep.strokeIx = new Map(m.start_strokes.values.map((v, i) => [v, i]));

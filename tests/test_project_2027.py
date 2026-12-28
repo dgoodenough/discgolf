@@ -465,7 +465,7 @@ def test_only_the_open_events_carry_an_outside_field(world):
     evs = [e for e in season2027.load()
            if e.on("eurotour") and e.plays("MPO") and e.cls != "championship"]
     rates = {r["pdga_number"]: {"us": 0.5, "eu": 0.5, "jomez": 0.5} for r in table}
-    out = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, countries)
+    out = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, countries, "MPO")
     assert {evs[i].short_name for i in out} == {
         "European Disc Golf Festival", "Krokhol Open", "European Open"}
     # the pool is everyone in the standings without a row in this table
@@ -481,7 +481,7 @@ def test_the_dgpt_tab_has_no_outside_field(world):
     table, _sched, countries, _out = world
     evs = [e for e in season2027.load() if e.on("dgpt") and e.plays("MPO")]
     roster = project._roster(season2027.DGPT, table, countries)
-    assert project._outside_fields(season2027.DGPT, evs, roster, table, {}, countries) == {}
+    assert project._outside_fields(season2027.DGPT, evs, roster, table, {}, countries, "MPO") == {}
 
 
 def test_the_outside_field_costs_the_table_points(world):
@@ -511,7 +511,7 @@ def test_curve_reaches_past_the_table(world):
     evs = [e for e in season2027.load()
            if e.on("eurotour") and e.plays("MPO") and e.cls != "championship"]
     rates = {r["pdga_number"]: {"us": 0.5, "eu": 0.5, "jomez": 0.5} for r in table}
-    outside = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, countries)
+    outside = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, countries, "MPO")
     drawer = project._Drawer(
         "MPO", evs, "eurotour", np.array([float(r["rating"]) for r in roster]),
         np.random.default_rng(1), None,

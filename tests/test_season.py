@@ -60,7 +60,6 @@ def test_the_2026_spec_reproduces_the_2026_constants():
     assert mvp[2]["perf"] == {"MPO": 8, "FPO": 4} and mvp[2]["after_role"] == "playoff1"
     assert config.MAJOR_TIDS_MPO == {97336, 97339, 97344}
     assert config.MAJOR_TIDS_FPO == {97336, 97339, 97344, 97341}
-    assert config.JOMEZ_TIDS == {102001}
     assert config.cup_start_strokes("MPO")[:4] == [-7, -6, -5, -5]
     spec = season.load(2026)
     assert spec.cut("MPO") == 28 and spec.cut("FPO") == 18

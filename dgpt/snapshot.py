@@ -119,7 +119,7 @@ def _content_hash(rows: list[dict]) -> str:
 
 
 def record(res, division: str, *, violations: list[str] | None = (),
-           replace_today: bool = False) -> str:
+           replace_today: bool = False, ctx=None) -> str:
     """Append a snapshot for this division if today's predictions are new.
 
     `violations` are this division's publish-gate keys: any at all skips the
@@ -139,7 +139,8 @@ def record(res, division: str, *, violations: list[str] | None = (),
     SNAP_DIR.mkdir(exist_ok=True)
     path = history_path(division)
     today = dt.date.today().isoformat()
-    n_completed = sum(1 for r in schedule.load() if r["completed"] and r[division.lower()])
+    sched = ctx.schedule if ctx else schedule.load()
+    n_completed = sum(1 for r in sched if r["completed"] and r[division.lower()])
     rows = _rows(res, division, n_completed, today,
                  dt.datetime.now().isoformat(timespec="seconds"), checks)
     cur_hash = _content_hash(rows)

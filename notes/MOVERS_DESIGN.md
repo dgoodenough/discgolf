@@ -328,6 +328,15 @@ window nothing is banked yet, but play is the cause), and the 3-point rating
 floor is `RATING_DRIVER_MIN`. The tag is deliberately greyscale — it names a
 cause, not good or bad news. The sim decomposition is still open.
 
+**Added 2026-12-27: "model change".** A day or week window whose two ends
+were simulated with different score models (`dgpt/modelchange.py`: the
+refresh appends `simulate.model_signature()` to
+`predictions/model_changes.csv` whenever it changes, stamped on the
+snapshots' `taken_at` clock) tags "model change" where it would have said
+"field drift": a result, a ratings move or a registration change still comes
+first, since those are the player's own. The season window keeps "field
+drift": over a season a model change is one cause among many.
+
 ### 9c. Strokes in hand going into the Powerball Cup *(open — needs format input)*
 
 The Cup seeds carry a scoring head start, so the standings race is
