@@ -724,9 +724,8 @@ years on it".
   so a season once opened reopens with no signal and no season's file can
   answer for another's.
 
-Open: the **2027** tab (next-season projection) still reads "2027" while
-2027 is live; it should be rekeyed to 2028 or hidden by the pipeline's
-rollover (SEASON_ROLLOVER §4.2 step 8). A reader who is offline at rollover,
+The **2027** tab (next-season projection) was removed once 2027 was live
+(2026-12-28). Open: a reader who is offline at rollover,
 having never loaded a 2027 bundle, still gets the cached 2026 live copy under
 an "Offline — showing …" banner (the header's year is the bundle's, so it
 reads 2026 rather than mislabelling it).

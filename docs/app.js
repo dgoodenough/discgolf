@@ -1,9 +1,10 @@
 /* DGPT Standings Forecast — the shell.
 
-   Nine tabs over six rendering paths: three views of the season bundle,
-   two tables off the projection bundles, the what-if, which reads the 2027
-   bundle but renders one invented player rather than the field, and the tour
-   planner and its amateur sibling, which read their own bundles. Exactly one
+   Eight tabs over six rendering paths: three views of the season bundle, the
+   scorecard, the EuroTour table off its projection bundle, the what-if, which
+   reads the 2027 projection but renders one invented player rather than the
+   field, and the tour planner and its amateur sibling, which read their own
+   bundles. On a phone the last five sit behind "More". Exactly one
    section is visible at a time. This module owns the page header, the
    freshness flag, the season dropdown and the tab wiring; the views
    themselves live in js/. The season on screen is the live one or an archived
@@ -28,11 +29,11 @@ import { renderScorecard } from "./js/scorecard.js";
 
 /* ---------- shell ---------- */
 
-/* Every top-level view and the section it owns, in one list: six tabs across
-   three rendering paths, and exactly one of them visible at a time. */
+/* Every top-level view and the section it owns, in one list; exactly one of
+   them is visible at a time. */
 const VIEW_SECTIONS = [
   ["forecast", "#view-forecast"], ["possible", "#view-possible"],
-  ["race", "#view-race"], ["next", "#view-next"], ["whatif", "#view-whatif"],
+  ["race", "#view-race"], ["whatif", "#view-whatif"],
   ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
   ["scorecard", "#view-scorecard"],
 ];
@@ -134,9 +135,22 @@ let renderSeq = 0;
 // (an archived season is a finished one: nothing is live, nothing to jump to)
 let viewChosen = !!state.permalink || !!season || /(?:^#|\/)(mpo|fpo)(-\d+)?\/[a-z]+/.test(location.hash);
 
-function syncViewSeg() {
-  document.querySelectorAll("#view-seg button").forEach((x) =>
+const VIEW_BTNS = "#view-seg button[data-view]";
+
+/* `More` only shows on a phone (style.css), where it opens the row of tabs
+   behind it. While one of those is on screen it carries that tab's name, so
+   the control still says where you are once it is closed. With a single tab
+   behind it (an archived season), that tab is simply shown. */
+function syncViewSeg(open = false) {
+  document.querySelectorAll(VIEW_BTNS).forEach((x) =>
     x.classList.toggle("active", x.dataset.view === state.view));
+  const seg = $("#view-seg"), more = $("#view-more");
+  const on = seg.querySelector(".more.active");
+  more.hidden = seg.querySelectorAll(".more:not([hidden])").length < 2;
+  more.textContent = on ? on.textContent : "More";
+  more.classList.toggle("active", !!on);
+  more.setAttribute("aria-expanded", String(open));
+  seg.classList.toggle("open", open || more.hidden);
 }
 
 /* What every view's header says about the season on screen: the archive
@@ -166,20 +180,18 @@ async function render() {
   // the amateur planner has no divisions; every other view is per division
   $("#division-seg").hidden = state.view === "am" && !state.permalink;
   $("#conn-note").hidden = true;   // the three season views put it back
-  // The projection tabs read their own bundle and write their own header, so
-  // they branch before loadDiv: the 2026 forecast's stakes line, live note and
-  // freshness flag are all statements about a season in progress, and none of
-  // them mean anything on a page about 2027.
+  // The EuroTour projection reads its own bundle and writes its own header, so
+  // it branches before loadDiv: the forecast's stakes line, live note and
+  // freshness flag are statements about the DGPT season, not this one.
   const proj = PROJ_VIEWS[state.view];
   if (proj && !state.permalink) {
     for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== proj.view;
     await renderProjection(proj);
     return;
   }
-  // The what-if reads the same 2027 bundle and writes its own header for the
+  // The what-if reads the 2027 projection and writes its own header for the
   // same reason, but it is not a table of the field — it is one invented
-  // player against it — so it renders itself rather than going through
-  // PROJ_VIEWS' shared table path.
+  // player against it — so it renders itself.
   if (state.view === "whatif" && !state.permalink) {
     for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== "whatif";
     await renderWhatIf();
@@ -263,7 +275,7 @@ async function render() {
   $("#pdga-attribution").innerHTML =
     `Event and player data © ${d.meta.season} <a href="https://www.pdga.com">PDGA</a> · ` +
     `PDGA Authorized Developer`;
-  // the projection tabs overwrite these; put them back on the way out. The
+  // the other tabs overwrite these; put them back on the way out. The
   // year is the bundle's own (meta.season), never the page's: the live site
   // rolls to a new season by publishing a new bundle, with no copy change
   $("#how-link").href = howHref(season);
@@ -321,12 +333,11 @@ async function render() {
 function syncControls() {
   $("#season-sel").value = season ? String(season.season) : "live";
   const allowed = viewsFor(season);
-  document.querySelectorAll("#view-seg button")
+  document.querySelectorAll(VIEW_BTNS)
     .forEach((x) => { x.hidden = !allowed.has(x.dataset.view); });
   document.querySelectorAll("#division-seg button")
     .forEach((x) => x.classList.toggle("active", x.dataset.div === state.div));
-  document.querySelectorAll("#view-seg button")
-    .forEach((x) => x.classList.toggle("active", x.dataset.view === state.view));
+  syncViewSeg();
 }
 
 document.querySelectorAll("#division-seg button").forEach((b) => {
@@ -339,9 +350,11 @@ document.querySelectorAll("#division-seg button").forEach((b) => {
   });
 });
 
-document.querySelectorAll("#view-seg button").forEach((b) => {
+$("#view-more").addEventListener("click", () => syncViewSeg(!$("#view-seg").classList.contains("open")));
+
+document.querySelectorAll(VIEW_BTNS).forEach((b) => {
   b.addEventListener("click", () => {
-    if (state.view === b.dataset.view) return;
+    if (state.view === b.dataset.view) { syncViewSeg(); return; }
     state.view = b.dataset.view;
     viewChosen = true;
     writeHash({ push: true });

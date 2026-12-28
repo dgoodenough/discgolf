@@ -80,15 +80,13 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
 - **Its own scorecard.** Every meaningful forecast is snapshotted to
   [predictions/](predictions/) so the model can be graded (Brier,
   calibration), on the **Scorecard** tab or with `python -m dgpt.evaluate`.
-- **Two projections, clearly labelled as guesses.** Before 2027 became the
-  live season, two experimental tabs projected seasons nobody had played, and
-  they're still up: the whole 2027 DGPT season, and the new EuroTour. Both are
-  built from the announcement plus today's ratings and 2026's attendance rates;
-  see [what they assume](#the-experimental-tabs) below.
+- **A EuroTour projection, clearly labelled as a guess.** The **EuroTour** tab
+  projects the 2027 EuroTour from the announcement, today's ratings and 2026's
+  attendance rates; see [what it assumes](#the-experimental-tabs) below.
 - **And one for a player who doesn't exist.** The **What if** tab drops an
   invented player into the projected 2027 field: set a rating and how many
-  DGPT, DGPT+, major and JomezPro events they enter, and every column the 2027
-  table carries is recomputed in the browser, 8,000 simulated seasons per
+  DGPT, DGPT+, major and JomezPro events they enter, and their odds are
+  recomputed in the browser, 8,000 simulated seasons per
   slider move. The playoffs are not sliders — those are earned on points,
   which is half of what is being computed.
 - **Two trip planners.** The **Tour planner** finds where to base a driving

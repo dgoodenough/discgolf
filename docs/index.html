@@ -78,12 +78,12 @@ try { var t = localStorage.getItem("theme");
         <button data-view="forecast" class="active">Forecast</button>
         <button data-view="possible">What's left</button>
         <button data-view="race">Event odds</button>
-        <button data-view="next">2027</button>
-        <button data-view="whatif">What if</button>
-        <button data-view="euro">EuroTour</button>
-        <button data-view="tour">Tour planner</button>
-        <button data-view="am">Am planner</button>
-        <button data-view="scorecard">Scorecard</button>
+        <button id="view-more" type="button" aria-expanded="false" aria-controls="view-seg">More</button>
+        <button data-view="scorecard" class="more">Scorecard</button>
+        <button data-view="whatif" class="more">What if</button>
+        <button data-view="euro" class="more">EuroTour</button>
+        <button data-view="tour" class="more">Tour planner</button>
+        <button data-view="am" class="more">Am planner</button>
       </div>
       <div class="seg" id="division-seg">
         <button data-div="mpo" class="active">MPO</button>
@@ -100,7 +100,6 @@ try { var t = localStorage.getItem("theme");
     <section id="view-forecast"></section>
     <section id="view-possible" hidden></section>
     <section id="view-race" hidden></section>
-    <section id="view-next" hidden></section>
     <section id="view-whatif" hidden></section>
     <section id="view-euro" hidden></section>
     <section id="view-tour" hidden></section>
