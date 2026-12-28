@@ -12,7 +12,8 @@ fewer than MIN_PLAYERS left is not graded.
 A candidate moves each player's origin rating by an expected change, and may
 widen the spread by how far a rating can wander in that time:
 
-    stale              the origin rating as it is (what the forecast does now)
+    stale              the origin rating as it is; with the spread by rating this is
+                       what the forecast does now, and the reference
     + reversion        moved by the rating level: high ratings come down
     + catch-up         and by how far they beat their rating in the 60 days
                        before the origin (the rating catching up)
@@ -24,8 +25,8 @@ widen the spread by how far a rating can wander in that time:
 Each expected change is a least-squares fit, refitted before every graded
 event on pairs that ended before it started: an origin, and the same player's
 play at an event ORIGIN_MIN-ORIGIN_MAX days later, against the field, in rating
-points relative to the origin rating. The reference is "stale" with the flat
-published spread; "at-event rating" (the rating held at the event itself,
+points relative to the origin rating. The reference is the shipped model,
+"stale" with the spread by rating; "at-event rating" (the rating held at the event itself,
 which a forecast months ahead cannot know) is the ceiling.
 
     python -m dgpt.lab.horizon                      # 3, 6 and 9-12 months ahead
@@ -48,6 +49,7 @@ from .models import Prediction
 ORIGIN_MIN, ORIGIN_MAX = 150, 240          # days before the event: about six months
 MIN_PLAYERS = 8
 MIN_PAIRS = 200                            # fit nothing until this many pairs exist
+REFERENCE = "stale_sd"                     # every gain is over the model the forecast ships
 CENTRE = {"MPO": 1000.0, "FPO": 930.0}
 K = simulate.RATING_PTS_PER_STROKE
 COVARIATES = {
@@ -174,8 +176,8 @@ def _sub(e, idx):
 def candidates():
     """(name, label, covariates (or "december"), spread, wander, use the at-event rating)."""
     return [
-        ("stale", "Stale: the origin rating as it is, flat spread", None, "flat", False, False),
-        ("stale_sd", "Stale + spread by rating (shipped)", None, "rating", False, False),
+        ("stale", "Stale: the origin rating as it is, flat spread (2026's model)", None, "flat", False, False),
+        (REFERENCE, "Stale + spread by rating (shipped: the reference)", None, "rating", False, False),
         ("level0", "Stale + spread by rating, its level refitted for the next event", None, "level0", False, False),
         ("level0_wander", "... + wander beyond that level", None, "level0", True, False),
         ("level0_vintage_wander", "... + wander + PDGA number", "vintage", "level0", True, False),
@@ -253,10 +255,10 @@ def report(result, seed: int = 11) -> str:
         g = res["grades"]
         if not g:
             continue
-        base = g["stale"]
+        base = g[REFERENCE]
         n = np.array([r["n"] for r in base], float)
         lines += [f"## {div}: {len(base)} events, {int(n.sum()):,} player-events with an origin", "",
-                  "| candidate | log score gain [95%] | better in | winner | 80% range |", "|---|---|---|---|---|"]
+                  "| candidate | log score gain over the shipped model [95%] | better in | winner | 80% range |", "|---|---|---|---|---|"]
         for name, label, *_ in candidates():
             rows = g[name]
             d = np.array([a["ll"] - b["ll"] for a, b in zip(rows, base)])
@@ -265,8 +267,8 @@ def report(result, seed: int = 11) -> str:
                     for ix in (rng.integers(0, len(d), len(d)) for _ in range(2000))]
             lo, hi = np.percentile(boot, [2.5, 97.5])
             wm = lambda k: sum(r[k] * r["n"] for r in rows) / n.sum()
-            cell = "—" if name == "stale" else f"{gain:+.4f} [{lo:+.4f}, {hi:+.4f}]"
-            better = "—" if name == "stale" else f"{int((d > 0).sum())} of {len(d)}"
+            cell = "—" if name == REFERENCE else f"{gain:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+            better = "—" if name == REFERENCE else f"{int((d > 0).sum())} of {len(d)}"
             lines.append(f"| {label} | {cell} | {better} | {wm('winner'):.3f} | {wm('cover80'):.2f} |")
         lines.append("")
     return "\n".join(lines)

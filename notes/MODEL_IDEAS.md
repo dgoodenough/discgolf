@@ -639,47 +639,61 @@ months on, measured from the old rating, shows little of that: in MPO no
 reversion and nothing that beats a constant out of sample. The forecast needs
 the second.
 
-*Graded months ahead* (log score gain over the stale rating with the flat
-spread; full tables in LAB_HORIZON.md):
+*Graded months ahead* (log score gain over **the shipped model**, the old
+rating with the spread by rating; full tables in LAB_HORIZON.md):
 
 | | MPO 3 / 6 / 9-12 mo | FPO 3 / 6 / 9-12 mo |
 |---|---|---|
-| spread by rating (shipped) | +0.003 / +0.003 / +0.007 | +0.029 / +0.027 / +0.050 |
-| + its level refitted for the next event | +0.009 / +0.013 / +0.016 | +0.039 / +0.036 / +0.071 |
-| ... + wander beyond that level | +0.009 / +0.016 / +0.015 | +0.039 / +0.037 / +0.075 |
-| ... + wander + PDGA number | +0.009 / +0.017 / +0.020 | **+0.055 / +0.051 / +0.133** |
-| December drift fit (pull + spread) | +0.010 / +0.016 / +0.023 | +0.037 / +0.038 / +0.084 |
-| age, where known | ≈0 / −0.006 / −0.003 | ≈0 / ≈0 / ≈0 |
-| *ceiling: the at-event rating* | +0.023 / +0.023 / +0.042 | +0.118 / +0.150 / +0.261 |
+| spread level refitted for the next event | +0.005 / +0.011 / +0.009 | +0.011 / +0.009 / +0.021 |
+| ... + wander + PDGA number | +0.006 / +0.014 / +0.013 | +0.027 / +0.024 / +0.083 |
+| December drift fit (pull + spread) | +0.007 / +0.014 / +0.016 | +0.009 / +0.011 / +0.034 |
+| age, where known | -0.001 / -0.009 / -0.009 | -0.001 / -0.013 / +0.001 |
+| *ceiling: the at-event rating* | +0.024 / +0.029 / +0.041 | +0.088 / +0.118 / +0.206 |
 
 Read plainly:
 
-- **Most of the drift's value is the spread's level, not drift.** The shipped
+- **Much of the drift's value is the spread's level, not drift.** The shipped
   spread is too narrow for the *next* event already: refitted on next-event
-  data it is ×1.079 [1.043, 1.121] MPO and ×1.068 [1.032, 1.111] FPO, about
-  4.5 strokes instead of 4.2. That alone recovers most of what the December
-  fit's spread bought; widening further with the months adds little.
+  data it is x1.079 [1.043, 1.121] MPO and x1.068 [1.032, 1.111] FPO, about
+  4.5 strokes instead of 4.2. Over the shipped model that is clear of zero in
+  MPO at every horizon ([+0.000, +0.011], [+0.002, +0.020], [+0.000, +0.018])
+  and in FPO at 9-12 months ([+0.011, +0.032]); FPO at 3 and 6 months touches
+  zero. It buys most of what the December fit does out to six months, and a
+  little over half of it at 9-12.
 - **The pull to the mean adds nothing** to how players play months later
-  (December fit's pull alone: +0.003 MPO, and FPO has none).
+  (December fit's pull alone: under +0.001 MPO at six months; FPO has none).
 - **Age adds nothing**, at any horizon, in either division. The rating-level
   link above is real in MPO but does not make events more predictable, and
   the known ages are 116 Worlds players (survivors).
-- **PDGA number does, in FPO**: newer members out-play their rating as the
-  months pass, +5.5 rating points per 50,000 numbers newer over six months
-  [+4.1, +7.0] (MPO +0.7 [−0.3, +1.7]). It is a career-stage proxy every
-  player has, known in advance. In FPO it is worth more than everything else
-  here put together; the FPO ceiling (+0.12 to +0.26) says FPO ratings move a
-  lot in a few months and most of it is still unexplained.
+- **PDGA number, in FPO, is a real tendency and a clear forecast gain only far
+  out.** Newer members out-play their rating as the months pass: per 50,000
+  numbers newer, +3.9 [+2.0, +5.7] rating points at 3 months, +5.5 [+2.4, +8.3]
+  at 6, +6.2 [+3.2, +9.5] at 9-12 (players resampled; MPO about +1). On top of
+  the refitted spread it gains +0.017 [-0.008, +0.040], +0.014 [-0.012, +0.039]
+  and **+0.058 [+0.032, +0.081]**: only the last is clear of zero. It does not
+  help pick winners, and may hurt (3 months: -0.11 [-0.24, +0.04]).
 - Also tried, nothing usable: the rating's move over the six months before,
   catch-up (recent over-performance; it is a next-event effect, already in the
   lag switch), layoffs, activity, volatility of round ratings.
 
+*Two caveats on the PDGA number, from the owner.* A few numbers are misleadingly
+early (Simon Lizotte, #8332: German, from numbers set aside for Europe; now
+listed as US), and children of players can get a number soon after birth. Neither
+drives the FPO result: without European residents the slope is +2.9 / +4.5 /
++3.9 and without likely childhood joiners +3.7 / +5.7 / +6.3, all clear of zero.
+The early-number case is MPO, where the number adds almost nothing; if a drift
+term ships, treat Lizotte as a one-off exception, not a rule.
+
+*Corrected 2026-12-28.* The first version of this section measured gains
+against 2026's flat-spread model while calling it today's, and gave the
+PDGA-number slope an interval from resampling pairs (+4.1 to +7.0), which is too
+narrow because one player contributes many pairs.
+
 *Recommendation.* (1) Refit the spread's level, ~4.5 for both divisions: a
-change to every forecast, not only the far ones. (2) For events months
-ahead, add the FPO PDGA-number drift (points a year per 50,000 numbers); MPO
-optional. (3) Retire the December fit's pull; keep its machinery
-(`ratingdrift.sample_paths`) only if the horizon spread is wanted on top.
-None of this is switched on.
+change to every forecast, not only the far ones. (2) The FPO PDGA-number
+drift is worth having for events most of a season away; phase it in with the
+horizon rather than applying it to the next few months. (3) Retire the
+December fit's pull. None of this is switched on.
 
 ---
 
