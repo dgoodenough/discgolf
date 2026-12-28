@@ -309,6 +309,21 @@ def live_events(rows: list[dict] | None = None) -> list[dict]:
     return out
 
 
+def starting_soon(rows: list[dict] | None = None) -> list[dict]:
+    """Points events that start tomorrow (UTC), so the live loop can be up and
+    waiting before the first tee shot.
+
+    Nothing but GitHub's cron starts the loop, and from late October to
+    December 2026 it left gaps of 6.5 hours in the middle and 26 at worst.
+    Play starts 12 hours or more into the first day, so the day before gives
+    it 36 hours to fire once.
+    """
+    rows = rows if rows is not None else load()
+    tomorrow = dt.date.today() + dt.timedelta(days=1)
+    return [r for r in rows if not r.get("placeholder")
+            and dt.date.fromisoformat(r["start_date"]) == tomorrow]
+
+
 def load(path=None) -> list[dict]:
     """The points schedule on disk: the live season's, or the file at `path`."""
     with open(path or SCHEDULE_CSV, newline="", encoding="utf-8") as f:
