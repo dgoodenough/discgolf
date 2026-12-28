@@ -34,11 +34,17 @@ from . import (asis, config, context, fields, live_api, points, postseason, prio
 # (94 rounds / 6,667 player-rounds; see dgpt/calibrate.py). The 2021 values
 # were 6.0 / 6.82: the MPO rating slope was spot-on (fit 6.01) but FPO
 # rating gaps are worth fewer strokes (fit 7.34), and the old SD nearly
-# doubled the real per-round noise. 4.2 is the event-level figure (pure
-# round noise is 3.65; the extra is within-event form correlation, which
-# matters because the sim draws event totals in one shot).
+# doubled the real per-round noise. That fit's event-level figure was 4.2
+# (pure round noise is 3.65; the extra is within-event form correlation,
+# which matters because the sim draws event totals in one shot).
+#
+# 4.5 since 2026-12-28. The 4.2 was fitted against ratings published after the
+# rounds, which explain them a little too well. Against the ratings players
+# held at the time (2025-2026 archive) the spread is x1.08 MPO, x1.07 FPO. At
+# the next event 4.5 puts 81% of totals in the central 80% (4.2: 78%); its
+# gain is clearest months ahead (notes/MODEL_IDEAS.md §2, LAB_HORIZON.md).
 RATING_PTS_PER_STROKE = {"MPO": 6.0, "FPO": 7.3}
-ROUND_SD = 4.2
+ROUND_SD = 4.5
 
 # ON since 2026-12-27: rating-dependent noise (notes/MODEL_IDEAS.md item 1;
 # the lab grades it +0.0142 MPO / +0.0209 FPO log score over the flat spread,

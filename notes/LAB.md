@@ -8,7 +8,7 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
-| Published constants (reference) | -0.0040 [-0.0111, +0.0031] | 22 of 45 | 2.700 | 0.0674 | 0.78 |
+| 2026's published constants (reference) | -0.0040 [-0.0111, +0.0031] | 22 of 45 | 2.700 | 0.0674 | 0.78 |
 | Baseline: rating, refitted | — | — | 2.697 | 0.0678 | 0.80 |
 | + spread by rating | +0.0117 [+0.0033, +0.0210] | 33 of 45 | 2.704 | 0.0675 | 0.79 |
 | + recent form | +0.0030 [-0.0003, +0.0065] | 26 of 45 | 2.648 | 0.0671 | 0.79 |
@@ -33,7 +33,7 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 
 Weights fitted on every archived event of the division:
 
-- **Published constants (reference)**: 6.00 rating points a stroke; sigma 4.20
+- **2026's published constants (reference)**: 6.00 rating points a stroke; sigma 4.20
 - **Baseline: rating, refitted**: 6.24 rating points a stroke; sigma 4.52
 - **+ spread by rating**: 6.24 rating points a stroke; sigma 4.41 -2.58 per 100 rating points
 - **+ recent form**: 6.23 rating points a stroke; form -0.25 strokes per 10 points; sigma 4.51
@@ -60,7 +60,7 @@ Weights fitted on every archived event of the division:
 
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
-| Published constants (reference) | -0.0124 [-0.0261, +0.0014] | 22 of 45 | 2.013 | 0.1035 | 0.76 |
+| 2026's published constants (reference) | -0.0124 [-0.0261, +0.0014] | 22 of 45 | 2.013 | 0.1035 | 0.76 |
 | Baseline: rating, refitted | — | — | 2.049 | 0.1037 | 0.82 |
 | + spread by rating | +0.0146 [+0.0093, +0.0194] | 35 of 45 | 2.048 | 0.1034 | 0.80 |
 | + recent form | +0.0216 [+0.0082, +0.0366] | 27 of 45 | 2.012 | 0.1023 | 0.81 |
@@ -85,7 +85,7 @@ Weights fitted on every archived event of the division:
 
 Weights fitted on every archived event of the division:
 
-- **Published constants (reference)**: 7.30 rating points a stroke; sigma 4.20
+- **2026's published constants (reference)**: 7.30 rating points a stroke; sigma 4.20
 - **Baseline: rating, refitted**: 7.83 rating points a stroke; sigma 4.66
 - **+ spread by rating**: 7.83 rating points a stroke; sigma 4.59 -1.64 per 100 rating points
 - **+ recent form**: 7.82 rating points a stroke; form -0.48 strokes per 10 points; sigma 4.56

@@ -64,11 +64,13 @@ def test_the_pipeline_ships_spread_by_rating_and_the_rating_lag():
     from tests.conftest import SHIPPED_LEVERS
     assert SHIPPED_LEVERS["SD_BY_RATING"] is simulate.SD_SHAPE_2026
     assert SHIPPED_LEVERS["RATING_RECORD"] is record.WEIGHT
+    assert SHIPPED_LEVERS["ROUND_SD"] == 4.5
     assert season2027.RATING_DRIFT is None
 
 
 def test_the_suite_runs_the_2026_model_unless_asked():
     assert simulate.SD_BY_RATING is None and simulate.RATING_RECORD is None
+    assert simulate.ROUND_SD == 4.2
     assert simulate.player_sd("MPO", [1000.0]) is None
     assert list(simulate.draw_ratings("MPO", [1, 2], [1000, 990])) == [1000.0, 990.0]
 
@@ -82,6 +84,7 @@ def test_the_shipped_model_runs_end_to_end(tiny_world, shipped_model):
     b = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
     assert b["meta"]["rating_record"] == record.WEIGHT["MPO"]
     assert b["meta"]["sd_shape"] == simulate.SD_SHAPE_2026["MPO"]
+    assert b["meta"]["round_sd"] == 4.5
     assert all("model_rating" in p for p in b["players"])
 
 

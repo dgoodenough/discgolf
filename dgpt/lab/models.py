@@ -28,6 +28,8 @@ import numpy as np
 from . import holes, lag
 from .data import Event
 
+# the constants that published 2026, the lab's fixed reference; what the
+# forecast ships now is simulate.ROUND_SD and its levers
 PUBLISHED_K = {"MPO": 6.0, "FPO": 7.3}
 PUBLISHED_SIGMA = 4.2
 RIDGE = 1.0        # a small pull to zero, so a feature with almost no variation fits as ~0
@@ -309,7 +311,7 @@ class HoleSlope(Candidate):
 def candidates() -> list[Candidate]:
     """Every candidate the lab runs, the reference and the bar first."""
     return [
-        Candidate("published", "Published constants (reference)", ("rating",), fixed=True),
+        Candidate("published", "2026's published constants (reference)", ("rating",), fixed=True),
         Candidate("baseline", "Baseline: rating, refitted", ("rating",)),
         Candidate("hetero", "+ spread by rating", ("rating",), spread="rating"),
         Candidate("form", "+ recent form", ("rating", "form")),

@@ -22,8 +22,9 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   refresh and fails loudly if we ever drift.
 - **A calibrated simulation.** Scores are drawn from PDGA ratings. I refit
   the model against all 6,667 completed 2026 player-rounds: about 6 rating
-  points equal one stroke per round in MPO (7.3 in FPO), with a 4.2-stroke
-  event-level round spread, narrower for higher-rated players and wider for
+  points equal one stroke per round in MPO (7.3 in FPO), with a 4.5-stroke
+  event-level round spread (refitted on the ratings players held at each
+  2025 and 2026 tour event), narrower for higher-rated players and wider for
   lower-rated ones. Each player is drawn at a *model rating*: their rating,
   moved by part of how far they have beaten or trailed it at tour events in
   the last six months, since PDGA ratings lag. Both were graded walking

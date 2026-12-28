@@ -44,7 +44,7 @@ import numpy as np
 
 from .. import ages, season2027, simulate
 from . import backtest, data, holes, lag
-from .models import Prediction
+from .models import PUBLISHED_SIGMA, Prediction
 
 ORIGIN_MIN, ORIGIN_MAX = 150, 240          # days before the event: about six months
 MIN_PLAYERS = 8
@@ -178,6 +178,7 @@ def candidates():
     return [
         ("stale", "Stale: the origin rating as it is, flat spread (2026's model)", None, "flat", False, False),
         (REFERENCE, "Stale + spread by rating (shipped: the reference)", None, "rating", False, False),
+        ("old_level", "Stale + spread by rating at the old 4.2 (before 2026-12-28)", None, "old", False, False),
         ("level0", "Stale + spread by rating, its level refitted for the next event", None, "level0", False, False),
         ("level0_wander", "... + wander beyond that level", None, "level0", True, False),
         ("level0_vintage_wander", "... + wander + PDGA number", "vintage", "level0", True, False),
@@ -232,8 +233,10 @@ def walk(events, seed: int = 7) -> dict:
                     sd = _spread(div, rating)
                 elif spread == "level0":
                     sd = _spread(div, rating) * level
+                elif spread == "old":
+                    sd = _spread(div, rating) * PUBLISHED_SIGMA / simulate.ROUND_SD
                 else:
-                    sd = np.full(sub.n, simulate.ROUND_SD)
+                    sd = np.full(sub.n, PUBLISHED_SIGMA)
                 if wander:
                     # a rating error d (points) shifts every round alike: d/k a round,
                     # so R*d/k over the event, i.e. sqrt(R)*d/k per sqrt(round)

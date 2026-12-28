@@ -122,8 +122,8 @@ function projNotesHtml(d, view) {
         <li>Attendance as a rate: each player plays the same <i>share</i> of US, European
           and JomezPro stops as in ${m.base_season}, so a bigger calendar means more starts.</li>
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
-          round in ${m.division}, with a ${m.round_sd}-stroke event-level spread, refit on
-          every completed ${m.base_season} round.</li>
+          round in ${m.division}, fitted on every completed ${m.base_season} round, with a
+          ${m.round_sd}-stroke event-level spread${m.sd_shape ? " that narrows as rating rises" : ""}.</li>
         <li>The ${m.base_season} field: ${m.roster_size} players with a standings row and a
           rating. No 2027 rookies.</li>
       </ul>

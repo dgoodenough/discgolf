@@ -33,9 +33,11 @@ LIVE_SEASON = config.SEASON
 config.use_season(2026)
 
 # The suite's reference score model is the one that published 2026: both
-# model levers off (see _reference_model). What the pipeline ships is kept
-# here, read before any test can patch it, for the tests of the shipped model.
-SHIPPED_LEVERS = {"SD_BY_RATING": simulate.SD_BY_RATING, "RATING_RECORD": simulate.RATING_RECORD}
+# model levers off, the spread at 4.2 (see _reference_model). What the pipeline
+# ships is kept here, read before any test can patch it, for the tests of the
+# shipped model.
+MODEL_2026 = {"SD_BY_RATING": None, "RATING_RECORD": None, "ROUND_SD": 4.2}
+SHIPPED_LEVERS = {name: getattr(simulate, name) for name in MODEL_2026}
 
 
 def load_payload(name: str) -> dict:
@@ -47,11 +49,11 @@ def load_payload(name: str) -> dict:
 
 @pytest.fixture(autouse=True)
 def _reference_model(monkeypatch):
-    """Every test runs the 2026 score model (spread flat, no rating record)
+    """Every test runs the 2026 score model (spread flat at 4.2, no rating record)
     unless it asks for the shipped one, so the goldens keep pinning the code
     they were captured from and a model change is a decision, not a refactor."""
-    for name in SHIPPED_LEVERS:
-        monkeypatch.setattr(simulate, name, None)
+    for name, value in MODEL_2026.items():
+        monkeypatch.setattr(simulate, name, value)
 
 
 @pytest.fixture

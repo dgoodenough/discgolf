@@ -639,8 +639,9 @@ months on, measured from the old rating, shows little of that: in MPO no
 reversion and nothing that beats a constant out of sample. The forecast needs
 the second.
 
-*Graded months ahead* (log score gain over **the shipped model**, the old
-rating with the spread by rating; full tables in LAB_HORIZON.md):
+*Graded months ahead* (log score gain over the model as it stood before
+2026-12-28: the old rating, the spread by rating, at 4.2 strokes. LAB_HORIZON.md
+is regenerated against what ships now, so its reference is the 4.5 below):
 
 | | MPO 3 / 6 / 9-12 mo | FPO 3 / 6 / 9-12 mo |
 |---|---|---|
@@ -689,11 +690,23 @@ against 2026's flat-spread model while calling it today's, and gave the
 PDGA-number slope an interval from resampling pairs (+4.1 to +7.0), which is too
 narrow because one player contributes many pairs.
 
-*Recommendation.* (1) Refit the spread's level, ~4.5 for both divisions: a
-change to every forecast, not only the far ones. (2) The FPO PDGA-number
-drift is worth having for events most of a season away; phase it in with the
-horizon rather than applying it to the next few months. (3) Retire the
-December fit's pull. None of this is switched on.
+*Shipped 2026-12-28 (owner's call): the spread's level, `simulate.ROUND_SD` 4.2
+to 4.5, both divisions.* Over 4.2 it gains +0.007 / +0.013 / +0.010 MPO and
++0.011 / +0.011 / +0.022 FPO at 3 / 6 / 9-12 months; MPO at 9-12 and FPO at 6
+touch zero. At the **next** event the case is calibration more than accuracy:
+81% of totals in the central 80% (4.2: 78%), log score +0.0056 [-0.0005,
++0.0119] MPO and +0.0009 [-0.0045, +0.0061] FPO, where 4.35 would do as well or
+better. 4.5 is the width for a forecast that spends most of its year looking
+months ahead. It applies to every draw, doubles teams and the play-in
+included, though it was measured on singles. On the 2027 preseason table Gannon
+Buhr's Cup chance is 53% (57% with the switches at 4.2, 48% under 2026's
+model).
+
+*Left.* The December drift fit has nothing clear to add over the 4.5 spread at
+any horizon, so `season2027.RATING_DRIFT` stays off and can be retired. The FPO
+PDGA-number drift is still worth having for events most of a season away
+(+0.061 [+0.034, +0.085] over what ships now at 9-12 months, with the wander);
+phase it in with the horizon rather than applying it to the next few months.
 
 ---
 
@@ -777,8 +790,8 @@ rating at tour events mix two things, now measured separately:
 78% (MPO) and 76% (FPO) of totals inside its central 80%. Refitted, the
 spread is wider than the published 4.2 strokes per sqrt(round): 4.52 MPO, 4.66
 FPO, and the rating slope flatter, 6.24 and 7.83 rating points a stroke
-against the published 6.0 and 7.3. Worth refitting with `calibrate` against
-at-event ratings before any of the above ships.
+against the published 6.0 and 7.3. The spread's level went to 4.5 on
+2026-12-28 (§2); the slopes are still the published ones.
 
 **Hole attributes are ready for data that does not exist yet.**
 `data/hole_attributes.csv` takes one fact per row (course, optional layout,
@@ -808,7 +821,8 @@ Next, in order of what each would buy:
    On the 2027 preseason table the spread raised Gannon Buhr's Cup odds from
    48% to 57%; the lag moved FPO Cup bids by up to 12 points and MPO almost
    nothing, since no tour event has ended in the last 60 days.
-3. **Refit the published constants** on at-event ratings (above).
+3. **Refit the rating slopes** on at-event ratings (above); the spread's level
+   is done.
 4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its

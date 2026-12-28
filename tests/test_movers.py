@@ -409,7 +409,7 @@ def test_model_changes_record_once_and_the_first_row_is_no_change():
     assert modelchange.between("2025-12-31T00:00:00", None) == []      # the start, not a change
 
 
-def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model):
+def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model, monkeypatch):
     """The tracked file's first row is the 2026 model, so the first refresh on
     the shipped one records a change the movers panel can name."""
     import csv as _csv
@@ -417,12 +417,10 @@ def test_the_shipped_model_differs_from_the_seeded_2026_row(shipped_model):
     with open(Path(__file__).parents[1] / "predictions" / "model_changes.csv", newline="") as f:
         first = next(_csv.DictReader(f))
     assert first["model"] != simulate.model_signature()
-    s, r = simulate.SD_BY_RATING, simulate.RATING_RECORD
-    simulate.SD_BY_RATING = simulate.RATING_RECORD = None
-    try:
-        assert first["model"] == simulate.model_signature()
-    finally:
-        simulate.SD_BY_RATING, simulate.RATING_RECORD = s, r
+    from tests.conftest import MODEL_2026
+    for name, value in MODEL_2026.items():
+        monkeypatch.setattr(simulate, name, value)
+    assert first["model"] == simulate.model_signature()
 
 
 def test_every_emitted_mover_carries_a_driver(world, monkeypatch):
