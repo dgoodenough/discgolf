@@ -13,14 +13,14 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 | Baseline: rating, refitted | — | — | 2.697 | 0.0678 | 0.80 |
 | + spread by rating | +0.0117 [+0.0036, +0.0209] | 33 of 45 | 2.704 | 0.0675 | 0.79 |
 | + recent form | +0.0030 [-0.0003, +0.0062] | 26 of 45 | 2.648 | 0.0671 | 0.79 |
-| Rating gap scaled by course (SSA from the layout) | +0.0015 [-0.0049, +0.0077] | 21 of 45 | 2.690 | 0.0678 | 0.80 |
+| Rating gap scaled by course (SSA from the layout) | -0.0002 [-0.0065, +0.0050] | 21 of 45 | 2.674 | 0.0678 | 0.80 |
 | Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0005 [-0.0106, +0.0093] | 24 of 45 | 2.674 | 0.0677 | 0.80 |
 | + age | +0.0069 [+0.0025, +0.0110] | 30 of 45 | 2.693 | 0.0677 | 0.79 |
 | + on the age list at all (no age) | +0.0065 [+0.0023, +0.0105] | 31 of 45 | 2.707 | 0.0678 | 0.79 |
 | + curvature in rating | +0.0007 [-0.0028, +0.0038] | 28 of 45 | 2.692 | 0.0675 | 0.80 |
 | + rest and travel | -0.0001 [-0.0035, +0.0031] | 24 of 45 | 2.710 | 0.0676 | 0.79 |
-| Course + form + spread by rating | +0.0171 [+0.0070, +0.0273] | 28 of 45 | 2.646 | 0.0670 | 0.79 |
-| Holes: rating gap's worth by par and length | +0.0026 [-0.0061, +0.0100] | 26 of 45 | 2.698 | 0.0678 | 0.80 |
+| Course + form + spread by rating | +0.0155 [+0.0052, +0.0256] | 29 of 45 | 2.623 | 0.0669 | 0.79 |
+| Holes: rating gap's worth by par and length | +0.0022 [-0.0015, +0.0054] | 25 of 45 | 2.684 | 0.0677 | 0.80 |
 | + each player's record against their rating, every hole | +0.0035 [+0.0004, +0.0066] | 26 of 45 | 2.730 | 0.0679 | 0.79 |
 | + tour premium: strokes beyond a caught-up rating | +0.0006 [-0.0006, +0.0017] | 24 of 45 | 2.714 | 0.0679 | 0.80 |
 | + rating lag: strokes beyond the rating then, by age of event | +0.0030 [-0.0006, +0.0066] | 24 of 45 | 2.736 | 0.0678 | 0.80 |
@@ -28,9 +28,9 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 | + premium and lag, apart | +0.0042 [+0.0003, +0.0079] | 26 of 45 | 2.746 | 0.0678 | 0.80 |
 | + rating lag, last 180 days (the forecast switch's shape) | +0.0038 [+0.0002, +0.0072] | 24 of 45 | 2.727 | 0.0677 | 0.80 |
 | Rating lag + spread by rating | +0.0145 [+0.0051, +0.0244] | 32 of 45 | 2.739 | 0.0674 | 0.79 |
-| + each player's record on par 4s and on long holes (contrasts) | +0.0012 [-0.0011, +0.0036] | 27 of 45 | 2.697 | 0.0677 | 0.80 |
-| + both records | +0.0032 [-0.0006, +0.0071] | 26 of 45 | 2.730 | 0.0679 | 0.79 |
-| Holes: slope + both records + form + spread by rating | +0.0179 [+0.0076, +0.0286] | 33 of 45 | 2.692 | 0.0674 | 0.79 |
+| + each player's record on par 4s and on long holes (contrasts) | +0.0019 [+0.0005, +0.0034] | 30 of 45 | 2.699 | 0.0675 | 0.80 |
+| + both records | +0.0054 [+0.0021, +0.0087] | 31 of 45 | 2.733 | 0.0676 | 0.79 |
+| Holes: slope + both records + form + spread by rating | +0.0207 [+0.0110, +0.0309] | 35 of 45 | 2.677 | 0.0669 | 0.79 |
 
 Weights fitted on every archived event of the division:
 
@@ -39,14 +39,14 @@ Weights fitted on every archived event of the division:
 - **Baseline: rating, refitted**: 6.24 rating points a stroke; sigma 4.52
 - **+ spread by rating**: 6.24 rating points a stroke; sigma 4.41 -2.58 per 100 rating points
 - **+ recent form**: 6.23 rating points a stroke; form -0.25 strokes per 10 points; sigma 4.51
-- **Rating gap scaled by course (SSA from the layout)**: 6.61 rating points a stroke; sigma 4.51
+- **Rating gap scaled by course (SSA from the layout)**: 6.65 rating points a stroke; sigma 4.52
 - **Rating gap scaled by course (actual SSA, not knowable in advance)**: 6.72 rating points a stroke; sigma 4.52
 - **+ age**: 6.75 rating points a stroke; age +0.23 strokes per 10 years; age unknown +0.80 strokes; sigma 4.49
 - **+ on the age list at all (no age)**: 6.74 rating points a stroke; age unknown +0.84 strokes; sigma 4.49
 - **+ curvature in rating**: 6.32 rating points a stroke; curvature -2.241 strokes per (100 rating points)^2; sigma 4.51
 - **+ rest and travel**: 6.27 rating points a stroke; back to back +0.09 strokes; layoff +0.59 strokes; travel -0.03 strokes; sigma 4.51
-- **Course + form + spread by rating**: 6.60 rating points a stroke; form -0.25 strokes per 10 points; sigma 4.38 -2.58 per 100 rating points
-- **Holes: rating gap's worth by par and length**: strokes per 100 rating points over 18 holes: every hole +12.62, par4 +6.50, par5 +13.07, length +0.57; then sigma 4.51
+- **Course + form + spread by rating**: 6.64 rating points a stroke; form -0.25 strokes per 10 points; sigma 4.39 -2.62 per 100 rating points
+- **Holes: rating gap's worth by par and length**: strokes per 100 rating points over 18 holes: every hole +12.35, par4 +6.25, par5 +12.58, length +0.75; then sigma 4.51
 - **+ each player's record against their rating, every hole**: 6.26 rating points a stroke; overall skill x0.28; sigma 4.51
 - **+ tour premium: strokes beyond a caught-up rating**: 6.22 rating points a stroke; premium x0.21; sigma 4.52
 - **+ rating lag: strokes beyond the rating then, by age of event**: 6.25 rating points a stroke; lag 0-60 x0.26; lag 60-180 x0.04; lag 180-365 x-0.00; lag 365-up x0.03; sigma 4.50
@@ -54,9 +54,9 @@ Weights fitted on every archived event of the division:
 - **+ premium and lag, apart**: 6.24 rating points a stroke; premium x0.20; lag 0-60 x0.26; lag 60-180 x0.04; sigma 4.50
 - **+ rating lag, last 180 days (the forecast switch's shape)**: 6.25 rating points a stroke; lag 0-60 x0.26; lag 60-180 x0.04; sigma 4.50
 - **Rating lag + spread by rating**: 6.25 rating points a stroke; lag 0-60 x0.26; lag 60-180 x0.04; sigma 4.39 -2.53 per 100 rating points
-- **+ each player's record on par 4s and on long holes (contrasts)**: 6.24 rating points a stroke; par4 skill x0.37; length skill x0.19; sigma 4.51
-- **+ both records**: 6.26 rating points a stroke; overall skill x0.24; par4 skill x0.37; length skill x0.11; sigma 4.50
-- **Holes: slope + both records + form + spread by rating**: strokes per 100 rating points over 18 holes: every hole +12.60, par4 +6.49, par5 +13.05, length +0.57; then overall skill x0.14; par4 skill x0.00; length skill x0.09; form -0.17 strokes per 10 points; sigma 4.37 -2.51 per 100 rating points
+- **+ each player's record on par 4s and on long holes (contrasts)**: 6.24 rating points a stroke; par4 skill x0.39; length skill x0.60; sigma 4.51
+- **+ both records**: 6.27 rating points a stroke; overall skill x0.29; par4 skill x0.42; length skill x0.61; sigma 4.49
+- **Holes: slope + both records + form + spread by rating**: strokes per 100 rating points over 18 holes: every hole +12.32, par4 +6.23, par5 +12.55, length +0.74; then overall skill x0.19; par4 skill x0.24; length skill x0.60; form -0.17 strokes per 10 points; sigma 4.37 -2.60 per 100 rating points
 
 ## FPO: 45 events graded, 2,019 player-events
 
@@ -67,14 +67,14 @@ Weights fitted on every archived event of the division:
 | Baseline: rating, refitted | — | — | 2.049 | 0.1037 | 0.82 |
 | + spread by rating | +0.0146 [+0.0093, +0.0196] | 35 of 45 | 2.048 | 0.1034 | 0.80 |
 | + recent form | +0.0216 [+0.0075, +0.0369] | 27 of 45 | 2.012 | 0.1023 | 0.81 |
-| Rating gap scaled by course (SSA from the layout) | +0.0034 [-0.0032, +0.0108] | 23 of 45 | 2.037 | 0.1038 | 0.82 |
+| Rating gap scaled by course (SSA from the layout) | +0.0007 [-0.0053, +0.0072] | 20 of 45 | 2.032 | 0.1038 | 0.81 |
 | Rating gap scaled by course (actual SSA, not knowable in advance) | +0.0034 [-0.0033, +0.0109] | 22 of 45 | 2.043 | 0.1037 | 0.81 |
 | + age | +0.0041 [-0.0040, +0.0121] | 25 of 45 | 2.053 | 0.1038 | 0.81 |
 | + on the age list at all (no age) | +0.0020 [-0.0033, +0.0083] | 25 of 45 | 2.032 | 0.1033 | 0.81 |
 | + curvature in rating | -0.0024 [-0.0064, +0.0009] | 25 of 45 | 2.054 | 0.1037 | 0.81 |
 | + rest and travel | -0.0019 [-0.0092, +0.0052] | 21 of 45 | 2.045 | 0.1042 | 0.81 |
-| Course + form + spread by rating | +0.0368 [+0.0205, +0.0533] | 31 of 45 | 1.999 | 0.1023 | 0.80 |
-| Holes: rating gap's worth by par and length | -0.0010 [-0.0164, +0.0132] | 23 of 45 | 2.053 | 0.1039 | 0.81 |
+| Course + form + spread by rating | +0.0339 [+0.0176, +0.0507] | 31 of 45 | 1.996 | 0.1023 | 0.80 |
+| Holes: rating gap's worth by par and length | +0.0039 [-0.0012, +0.0092] | 25 of 45 | 2.037 | 0.1035 | 0.81 |
 | + each player's record against their rating, every hole | +0.0219 [+0.0095, +0.0361] | 33 of 45 | 2.060 | 0.1036 | 0.81 |
 | + tour premium: strokes beyond a caught-up rating | -0.0001 [-0.0007, +0.0004] | 13 of 45 | 2.051 | 0.1037 | 0.82 |
 | + rating lag: strokes beyond the rating then, by age of event | +0.0211 [+0.0086, +0.0355] | 31 of 45 | 2.016 | 0.1045 | 0.80 |
@@ -82,9 +82,9 @@ Weights fitted on every archived event of the division:
 | + premium and lag, apart | +0.0209 [+0.0087, +0.0349] | 33 of 45 | 2.022 | 0.1042 | 0.80 |
 | + rating lag, last 180 days (the forecast switch's shape) | +0.0208 [+0.0087, +0.0350] | 33 of 45 | 2.023 | 0.1042 | 0.80 |
 | Rating lag + spread by rating | +0.0316 [+0.0185, +0.0462] | 35 of 45 | 2.032 | 0.1042 | 0.80 |
-| + each player's record on par 4s and on long holes (contrasts) | +0.0057 [+0.0005, +0.0115] | 32 of 45 | 2.056 | 0.1019 | 0.81 |
-| + both records | +0.0223 [+0.0096, +0.0365] | 32 of 45 | 2.065 | 0.1026 | 0.80 |
-| Holes: slope + both records + form + spread by rating | +0.0361 [+0.0157, +0.0577] | 32 of 45 | 2.049 | 0.1021 | 0.80 |
+| + each player's record on par 4s and on long holes (contrasts) | -0.0010 [-0.0030, +0.0009] | 23 of 45 | 2.057 | 0.1035 | 0.82 |
+| + both records | +0.0210 [+0.0085, +0.0355] | 32 of 45 | 2.063 | 0.1034 | 0.80 |
+| Holes: slope + both records + form + spread by rating | +0.0419 [+0.0257, +0.0597] | 34 of 45 | 2.021 | 0.1020 | 0.80 |
 
 Weights fitted on every archived event of the division:
 
@@ -93,14 +93,14 @@ Weights fitted on every archived event of the division:
 - **Baseline: rating, refitted**: 7.83 rating points a stroke; sigma 4.66
 - **+ spread by rating**: 7.83 rating points a stroke; sigma 4.59 -1.64 per 100 rating points
 - **+ recent form**: 7.82 rating points a stroke; form -0.48 strokes per 10 points; sigma 4.56
-- **Rating gap scaled by course (SSA from the layout)**: 7.17 rating points a stroke; sigma 4.64
+- **Rating gap scaled by course (SSA from the layout)**: 7.18 rating points a stroke; sigma 4.65
 - **Rating gap scaled by course (actual SSA, not knowable in advance)**: 7.16 rating points a stroke; sigma 4.65
 - **+ age**: 8.15 rating points a stroke; age +0.38 strokes per 10 years; age unknown +0.52 strokes; sigma 4.63
 - **+ on the age list at all (no age)**: 8.22 rating points a stroke; age unknown +0.58 strokes; sigma 4.64
 - **+ curvature in rating**: 8.04 rating points a stroke; curvature +0.226 strokes per (100 rating points)^2; sigma 4.66
 - **+ rest and travel**: 7.90 rating points a stroke; back to back -0.82 strokes; layoff -0.12 strokes; travel +0.18 strokes; sigma 4.64
-- **Course + form + spread by rating**: 7.16 rating points a stroke; form -0.48 strokes per 10 points; sigma 4.48 -1.51 per 100 rating points
-- **Holes: rating gap's worth by par and length**: strokes per 100 rating points over 18 holes: every hole +9.78, par4 +5.01, par5 +10.68, length +0.71; then sigma 4.64
+- **Course + form + spread by rating**: 7.17 rating points a stroke; form -0.48 strokes per 10 points; sigma 4.48 -1.51 per 100 rating points
+- **Holes: rating gap's worth by par and length**: strokes per 100 rating points over 18 holes: every hole +9.45, par4 +4.94, par5 +10.14, length +1.39; then sigma 4.64
 - **+ each player's record against their rating, every hole**: 7.76 rating points a stroke; overall skill x0.50; sigma 4.55
 - **+ tour premium: strokes beyond a caught-up rating**: 7.82 rating points a stroke; premium x0.08; sigma 4.66
 - **+ rating lag: strokes beyond the rating then, by age of event**: 7.72 rating points a stroke; lag 0-60 x0.45; lag 60-180 x0.17; lag 180-365 x0.12; lag 365-up x0.10; sigma 4.54
@@ -108,7 +108,7 @@ Weights fitted on every archived event of the division:
 - **+ premium and lag, apart**: 7.71 rating points a stroke; premium x0.11; lag 0-60 x0.46; lag 60-180 x0.20; sigma 4.55
 - **+ rating lag, last 180 days (the forecast switch's shape)**: 7.72 rating points a stroke; lag 0-60 x0.46; lag 60-180 x0.19; sigma 4.55
 - **Rating lag + spread by rating**: 7.72 rating points a stroke; lag 0-60 x0.46; lag 60-180 x0.19; sigma 4.50 -1.46 per 100 rating points
-- **+ each player's record on par 4s and on long holes (contrasts)**: 7.80 rating points a stroke; par4 skill x0.59; length skill x0.31; sigma 4.63
-- **+ both records**: 7.75 rating points a stroke; overall skill x0.46; par4 skill x0.25; length skill x0.15; sigma 4.54
-- **Holes: slope + both records + form + spread by rating**: strokes per 100 rating points over 18 holes: every hole +9.84, par4 +5.04, par5 +10.74, length +0.72; then overall skill x0.31; par4 skill x-0.05; length skill x0.05; form -0.29 strokes per 10 points; sigma 4.45 -1.49 per 100 rating points
+- **+ each player's record on par 4s and on long holes (contrasts)**: 7.82 rating points a stroke; par4 skill x0.87; length skill x0.29; sigma 4.66
+- **+ both records**: 7.76 rating points a stroke; overall skill x0.50; par4 skill x0.34; length skill x0.31; sigma 4.55
+- **Holes: slope + both records + form + spread by rating**: strokes per 100 rating points over 18 holes: every hole +9.51, par4 +4.97, par5 +10.20, length +1.40; then overall skill x0.32; par4 skill x0.33; length skill x0.32; form -0.30 strokes per 10 points; sigma 4.45 -1.45 per 100 rating points
 

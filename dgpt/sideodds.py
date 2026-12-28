@@ -233,7 +233,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     """
     import numpy as np
 
-    from . import scoremodel, simulate
+    from . import lies, scoremodel, simulate
 
     state = state if state is not None else live_api.live_field(tid, division)
     if not state:
@@ -255,8 +255,9 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     rem = np.array([float(state[p]["rem"]) for p in pdga])
     tie = np.array([simulate.TIE_EPS * (state[p].get("place") or 0) for p in pdga])
 
-    mu = cur + model.expected(division, rtg, rtg.mean(), rem) + tie
-    sd = model.spread(division, rtg, rem)
+    standing = lies.standing(division, [state[p].get("lie") for p in pdga]) if model.lies else None
+    left, sd = model.remaining(division, rtg, rtg.mean(), rem, standing)
+    mu = cur + left + tie
     n = len(pdga)
     wins = np.zeros(n, dtype=np.int64)
     place_hist = np.zeros((n, n), dtype=np.int64)   # [player, place - 1]

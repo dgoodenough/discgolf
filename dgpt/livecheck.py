@@ -6,6 +6,12 @@ event's completed/live status flipped. If nothing changed it signals a skip,
 so the 15-minute cron effectively idles between rounds and overnight instead
 of re-running the full simulation every time.
 
+A throw alone does not count as a change (dgpt/lies.py reads them from these
+same sheets). While a field is on the course some hole is scored in nearly
+every five-minute check anyway, and that refresh reads the latest lies with
+the scores; hashing lies too would add full simulations only in the quiet
+spells, for a card between two hole scores.
+
 Writes `changed=true|false` to $GITHUB_OUTPUT (and prints it). On a change it
 updates data/live_signature.txt, which the refresh commit then persists.
 """

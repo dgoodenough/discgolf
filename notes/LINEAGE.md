@@ -20,6 +20,8 @@ ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
               PDGA event pages (signups; results: at-event ratings, age divisions)   Disc Golf Scene (doubles, 2026 only)
               StatMando (rankings, card lists; player event histories: ageest, by hand)
               pdga.com/news, Nominatim, OSRM (by hand)
+              PDGA Live hole maps (assets.pdga.com), caddie books (dgpt.com -> Google Drive),
+              Tesseract's English data (GitHub): dgpt.media, by hand
               people: DGPT announcements, owner edits, browser captures, credentials,
               Ultiworld's Pro Worlds age list (pasted in by hand)
                  |
@@ -28,9 +30,14 @@ KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
               docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
               player_age_{evidence,estimates}.csv (python -m dgpt.ageest build),
-              player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in)
+              player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in),
+              lie_strokes.csv (python -m dgpt.lies, from data/archive/*/throws.csv; lies.py reads it
+              for a live event when the score model has `lies` on),
+              hole_meta/staged_attributes.csv (on trial; dgpt.media writes it, only
+              lab/holeaudit.py reads it), media/{caddie_books,hole_visual_meta}.csv
+              (dgpt.media's index of books and the rules as printed; nothing reads them yet)
                  |
-FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_official
+FETCHED       live_api (normalize, cache; the lie off each round-sheet row)  schedule.build  ratings  refresh_official
               gates: any_live -> livecheck (stdlib, decides whether to refresh)
                  |
 BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
@@ -78,8 +85,9 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 
 | how long it lives | what |
 |---|---|
+| tracked on main, written by hand | `data/archive/<season>/throws.csv` (PDGA's throw feed, `python -m dgpt.throws --season <season>`; read only by `dgpt/lab/throwtest.py`) |
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
-| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
+| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `lie_strokes.csv`, `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | the score models in `scoremodel.py` (numbers from `calibrate` and the lab), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `events_<year>.json` (finished years, for the planners' likely repeats), `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |

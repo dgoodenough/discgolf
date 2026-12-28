@@ -1,0 +1,5 @@
+# Only for `python -m dgpt.media` (reading hole maps and caddie books). The
+# pipeline, the site and the tests never import these.
+pymupdf==2.3
+pillow==13.0.0.post1
+anthropic==2.25.0

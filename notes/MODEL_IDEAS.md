@@ -769,8 +769,8 @@ rating at tour events mix two things, now measured separately:
   33 and 35 of 45 events. The clearest, steadiest finding the lab has, and
   already a switch (`simulate.SD_BY_RATING`).
 - **Rating lag**, above: real in FPO, small in MPO.
-- **Combinations.** Course + form + spread by rating: MPO +0.0171, FPO +0.0368
-  [+0.0203, +0.0546], the best FPO model. Lag + spread by rating: MPO +0.0145,
+- **Combinations.** Course + form + spread by rating: MPO +0.0155, FPO +0.0339
+  [+0.0169, +0.0517]; slope + records + form + spread, FPO +0.0419 [+0.0242, +0.0600], the best. Lag + spread by rating: MPO +0.0145,
   FPO +0.0316.
 
 **What does not help:**
@@ -779,10 +779,10 @@ rating at tour events mix two things, now measured separately:
 - **Hole effects by par and length.** A par 4 separates the field about 1.5
   times as much as a par 3 and a par 5 about twice as much (MPO: 12.6, 19.1 and
   25.7 strokes per 100 rating points over 18 such holes); no help to a forecast
-  (MPO +0.0026, FPO −0.0010). Hole-type specialists by par and length: MPO
-  +0.0012, FPO +0.0057 [+0.0005, +0.0111], marginal at best.
+  (MPO +0.0022, FPO +0.0039, intervals include zero). Players by par 4: nothing.
+  By length: something in MPO, below.
 - **Course difficulty as PDGA prices it** (a stroke is about 21.1 − 0.22 × SSA
-  rating points): +0.0015 / +0.0034, intervals include zero.
+  rating points): −0.0002 / +0.0007, intervals include zero.
 - **Age.** MPO's "+ age" (+0.0069) still comes from the flag "on the age list at
   all" (+0.0065 alone), and that list is of 2026 Worlds competitors, published
   25 August: look-ahead for every earlier event, so not a finding.
@@ -800,6 +800,113 @@ against the published 6.0 and 7.3. The spread's level went to 4.5 on
 hole, attribute, value, source), so elevation change, the direction a hole
 plays, how wooded it is, OB or water are new rows, not new code. Every hole
 candidate picks up every attribute in the file.
+
+### Is it worth filling in? (2026-12-28)
+
+`python -m dgpt.lab.holeaudit` ([LAB_HOLES.md](LAB_HOLES.md)), run before any
+collecting at scale, on staged facts (`data/hole_meta/staged_attributes.csv`):
+`wooded` 0-3 for every hole of 15 courses, and the caddie-book flags of the 32
+archived layouts whose par and lengths match a book exactly (173 since the
+scraper ran).
+
+**A second correction.** The lab read metric layouts' lengths as feet: 11 of 48
+MPO events, all of Europe, looked like courses of 150-foot holes. Fixed, and
+LAB.md regenerated. FPO's marginal hole-type finding (+0.0057) was that bug and
+is gone (−0.0010); MPO's length skill was hidden by it. The shipped switches
+use no lengths, and their grades and weights did not move.
+
+- **Length is a real skill in MPO.** A player one SD better on long holes gains
+  about 0.5 strokes a round on a layout one SD longer. Alone it earns +0.0039
+  [+0.0019, +0.0063] at shrinkage 1200, and on top of the shipped shape (lag +
+  spread) +0.0050 [+0.0023, +0.0081] at 800, 31 of 45 events. Most of that is
+  2026 (+0.0084); 2025 alone is +0.0011 with zero inside. FPO: nothing clear.
+- **`wooded`, hole by hole: real in FPO, too small in MPO, no use to the forecast
+  yet.** The first try guessed one number per course and measured nothing clear
+  (0.31 [−0.11, +0.47] MPO, 0.18 [−0.33, +0.45] FPO). Read hole by hole off PDGA
+  Live's maps, with form, length and par 4s taken out and only different courses
+  compared, a player one SD better in the trees gains 0.56 strokes a round [+0.32,
+  +0.74] in FPO and 0.36 [+0.10, +0.52] in MPO on a layout one SD more wooded. The
+  plain measure says 0.62 and 0.27. Neither improves a forecast: −0.0028
+  [−0.0080, +0.0015] FPO and −0.0006 [−0.0014, −0.0001] MPO on annotated events at
+  shrinkage 300. That does not contradict the size: a planted 0.6 on these
+  courses is noticed 5 times in 20 in FPO, and averages −0.0023.
+- **How the tags were made.** One reader (Claude), 31 sheets of 18 maps, 0-3 on a
+  rubric fixed first: 0 open, 1 scattered trees or one side, 2 trees both sides or
+  a wooded green or landing area, 3 tight corridor. The 213 holes with the same
+  par and length in both years were read twice: 183 the same, none more than one
+  apart, r = 0.94. That flatters it: same reader, often the same artwork, and four
+  courses' 2025 maps (Shelton, New London, Maple Hill, Swenson) were read after
+  their 2026 ones. Glendoveer agreed on only
+  9 of 17. Where the readings differ the tag is their average. FPO layouts carry
+  the MPO map's reading; Brazos 2026 has no maps and carries 2025's.
+- **Hole numbers move between years** at Shelton, New London and Tallinn, and
+  Swenson's A and B layouts differ, so tags are per layout, never course-wide.
+- **PDGA Live has the caddie-book maps**, no PDF needed:
+  `https://assets.pdga.com/{tournament}/hole-maps/{layout}/hole{N}.jpg` (403 where
+  there is none). Some carry an elevation profile.
+- **The size it needs to be.** With an attribute known perfectly on every
+  archived hole, a planted 0.3 earns nothing (−0.0004), 0.6 earns +0.0025 and is
+  noticed half the time in MPO, 0.9 earns +0.0101. So on two seasons an attribute
+  is worth collecting only if its skill SD is about 0.6 strokes a round or more.
+- **Four more scales off the same maps: no forecast gain either.** `ob_tight` and
+  `green_ob` 0-3, `turn_right` −2..2, `carry` 0-2, same reader and holes. The bar,
+  set before looking: skill clear of zero with length and par 4 taken out, and a
+  gain on annotated events. None passes. Of eight tries (four scales, two
+  divisions) three are real by the first half:
+  - `turn_right` in MPO, 0.54 strokes a round per SD [+0.39, +0.66], the steadiest
+    hole-type skill found: no course carries it (0.45 to 0.59 with one left out)
+    and trees do not explain it. But courses balance their lefts and rights:
+    events differ by 0.18 of a hole's SD, so it separates players by about 0.1
+    strokes a round at a typical event. Gain −0.0016 [−0.0045, +0.0007]. It is
+    spread evenly over players, not a few outliers. Use it hole by hole (live
+    odds, matchups on one hole) if anywhere, not for a tournament.
+    An outside check (the owner, 2026-12-28): Chandler Kramer, the player it rates
+    best on right-bending holes, is a heavily right-hand-forehand player, whose
+    throws finish right. A player's forehand share may explain the skill better
+    than scores do; PDGA's throw feed does not record throw type.
+  - `green_ob` 0.58 [+0.15, +0.81] and `carry` 0.56 [+0.21, +0.79] in FPO, which
+    no longer clear zero once wooded holes are taken out too.
+  - `ob_tight`: nothing in either division.
+- **Throw data (`notes/LAB_THROWS.md`, 2026-12-28): how a player scored does not
+  beat what they scored, before an event.** Every throw of 24,000 cards, both
+  seasons. Splitting recent strokes beyond the rating into long game, putting and
+  chance loses 0.0010 to the same strokes whole in both divisions (MPO [-0.0028,
+  +0.0006], FPO [-0.0048, +0.0027]); the bar, set first, was a clear gain in one.
+  The parts themselves are very real: 2025 against 2026, putting correlates 0.74
+  MPO / 0.70 FPO and the long game 0.60 / 0.60, where the whole does 0.05 / 0.31.
+  Once a rating is fixed the parts trade off, so they cancel in a total. Some of
+  that trade is the measure's: a longer putt counts as worse putting, since the
+  feed's distances cannot be used (`dgpt/throws.py`). FPO penalty avoidance is a
+  skill (0.71); MPO's is mostly luck (0.23), and throw-ins are luck in both.
+- **Hole traits add up, hole by hole.** Each player's wooded, right, left and long
+  par 4 tendencies from earlier events on other courses, summed over a hole's
+  traits, against how they then split their strokes between holes at the next
+  event: slope 0.89 [+0.60, +1.18] MPO (15 events), 0.90 [+0.45, +1.32] FPO (12),
+  where 1 is a perfectly sized forecast. Small, about 0.02 strokes a hole. On long
+  wooded par 4s bending right it holds in MPO (2.02 [+1.16, +2.78], so undersized)
+  and not in FPO (-0.67 [-2.45, +1.63]). The skill sizes used were measured on both
+  seasons, a little look-ahead, and it was a one-off script. A case for single-hole
+  odds, not event odds.
+- **OB, water, mando, island, hazard**: no gain, on 43 MPO and 44 FPO annotated
+  events since every map and book was read (14 and 8 before). None is worth more
+  collecting.
+- **The full scraper exists** (`dgpt/media/`, 2026-12-28): 142 of 182 archived
+  layouts have PDGA hole maps, the caddie books cover 33 more. Checked against
+  1,080 hand-tagged facts of six 2026 courses (1,078 match; the miss is a creek
+  only labelled on Sprinkle Valley 14's drawing, kept from the hand tags), 1,815 facts read both off a
+  map and out of a book (all agree), and by eye on every page read as having
+  no rules (272, one wrong, now guarded).
+- **Shrinkage.** 60 is far too light for hole types: length wants about 850, and
+  a course-level attribute thousands, because a player's holes within one event
+  share the week. Much of the harm is undone by the candidate's fitted weight.
+  `holes.SKILL_SHRINK` is also the shipped lag's (`lag.SHRINK`), where 60 is
+  fitted together with its weights: pass `add_skills(shrink=)`, never edit it.
+- **Rating leaks into hole types.** A rating point is worth more on a par 4, but
+  skills were measured against one flat slope, so every high-rated MPO player
+  looked like a par-4 specialist (correlation −0.39). Priced by hole
+  (`rating_lines=True`) the MPO par-4 skill halves, 0.78 to 0.42.
+- **Rare flags**: 5% of holes (island) carry 95% of the flag's evidence, and those
+  holes are noisier (1.03 against 0.60). Clipping at 2.5 changes nothing that matters.
 
 Next, in order of what each would buy:
 
@@ -828,11 +935,125 @@ Next, in order of what each would buy:
    and +0.0032 [-0.0052, +0.0114] FPO, better in 21 and 23 of 45 events;
    refitted on earlier events only it is slightly worse than 6.0 / 7.3 (-0.0010,
    -0.0007), and winner-picking leans the wrong way in both.
-4. **Fill in hole attributes** for the courses the tour returns to, then rerun.
+4. **MPO length skill**: confirm on 2027's events (or an archived 2024), then
+   consider it for the forecast. `wooded` has been tagged hole by hole on 15
+   courses: too small in MPO, about 0.6 in FPO but no forecast gain. Rerun the
+   audit once 2027 events or an archived 2024 add evidence.
 5. **More seasons:** `python -m dgpt.archive --season 2024 --discover`, if live
    scoring still serves them, would add a third; the ratings pass reads its
    results pages the same way.
 6. **Weather**, which still needs a source.
+
+## 4. The lie on the hole being played (2026-12-28)
+
+**Built, graded, off.** Between hole scores the live forecast treats a player five
+feet from the basket and one in the woods alike. `dgpt/lies.py` reads where the disc
+lies from the round sheet the pipeline already fetches; `ScoreModel.remaining` puts
+strokes thrown plus strokes expected from there in place of the whole hole, with that
+lie's own spread. Turning it on is `lies=True` on `scoremodel.LIVE`.
+
+**What a lie is worth.** `data/lie_strokes.csv`, fitted on 22,060 cards of 2025 and
+2026 (`python -m dgpt.lies`). Strokes to hole out, MPO / FPO: circle 1 1.11 / 1.17,
+circle 2 1.82 / 1.95. Further out it goes by par, throws made and hole length.
+
+**The feet in the archive leak the outcome.** A made putt always has its distance; a
+missed one usually does not. Taken at face value, MPO makes 94% of putts from 45-66 ft
+in cards that never give a distance for a miss. On cards that do (judged on their other
+holes) it is 16%, and by band:
+
+| feet | 0-10 | 11-20 | 21-33 | 34-44 | 45-66 |
+|---|---|---|---|---|---|
+| MPO made (circle 1 to 33 ft, then circle 2) | 99% | 94% | 68% | 35% | 16% |
+
+Anything else built on throws.csv has to respect this. The backtest uses no feet at
+all, because a live putt has none until it is made (below).
+
+**The backtest** (`python -m dgpt.liereplay`): 90 final rounds of 48 tournaments,
+replayed on their tee times and frozen at 15 moments, each lie valued only from events
+that ended earlier, against the live model without its rating lag. "Measured" knows the
+lie of a random 23.5% of cards, about the share recorded throw by throw; "all" knows
+every recorded one. Change against today, negative is better, 95% intervals from
+resampling tournaments:
+
+| measure | today | measured | all |
+|---|---|---|---|
+| winner, -log P | 0.6739 | -0.0052 [-0.0098, -0.0009] | -0.0295 [-0.0441, -0.0166] |
+| win odds, Brier | 0.3650 | -0.0021 [-0.0046, +0.0004] | -0.0140 [-0.0216, -0.0069] |
+| projected final score, RMSE, players still out | 1.7526 | -0.0387 [-0.0465, -0.0317] | -0.1614 [-0.1868, -0.1381] |
+
+The bar, set beforehand: at "measured", the winner score better by 1% with an interval
+clear of zero, and nothing else worse. The gain is real but 0.8%, so **it misses the
+bar and stays off**. With every throw in time it would be 4.4%, and 12% over the last
+card's final two holes. So the open question is not the model but how many throws
+arrive before the hole is scored.
+
+(The clock inside a hole was corrected once, after a run on 2026 alone: it had spaced
+throws by how many the player went on to need, which gave the result away. The bar and
+the model did not change.)
+
+**How many throws arrive in time.** Throws carry database ids, which count up across
+every card. On 720 holes of 40 cards sampled from both seasons, 76% of holes had their
+throws numbered consecutively (entered together, almost certainly after the hole), and
+24% had at least one gap (169 holes: entered as play went on, wholly or in part). It
+goes by card and scorer: some cards are throw by throw all round, most not at all. In
+the gapped holes every putt that dropped had its distance and none of 68 that missed
+did, so the feet come with the make.
+
+**Established about PlayerThrowStatus**, on 22,411 finished cards: it is the last throw
+recorded; ThrowOrdinal counts throws; ThrowCount adds the penalties of earlier throws
+(it equals the hole's score); Distance is the length of the throw just made, not what
+is left. It can stop at a hole the scorer stopped recording and stay there. **Assumed**,
+because no sheet was ever saved mid-hole: that it updates during a hole at all, and
+that ThrowCount counts a penalty at once (if not, a first out-of-bounds is ignored
+rather than misread, but a later one on a hole already penalised would read one short).
+
+**Next, at the first live event of 2027.** The live loop saves each changed sheet in
+`data/cache/flight/`. After a round, run `python -m dgpt.lies --check
+data/cache/flight` where that cache is: it prints how many throws arrived before their
+hole was scored, any status not understood, and any hole that finished in fewer strokes
+than its lie implied. Turn `lies` on if more than about a third of the players mid-hole
+have one (the gain grows about in proportion, so that is where it clears 1%) and nothing
+is at odds. The caches from the 2026 season's last live rounds may still hold such
+sheets; the same command would settle it sooner.
+
+## 5. The week a player is having (2026-12-28)
+
+**Status:** tested, missed its bar, not in the live forecast. `ScoreModel.form`
+holds the formula; nothing in the live path fills it in.
+
+A good week lasts. The variance a player's rounds share beyond their rating is
+a week of about 1.6 strokes a round (1.58 MPO, 1.62 FPO), some 12-14% of the
+spread in three-round results; anything course-specific is 1-3%, at most 5-6%
+(the same player at the same course, 2025 against 2026). The live model counts
+strokes gained and then projects from rating alone.
+
+`python -m dgpt.formreplay` replays 90 event-divisions of 48 tournaments on real
+tee times, the size of a week fitted on earlier events only. The bar, set
+first: 1% off the winner score, interval clear of zero, brier and score no worse.
+
+| change against today | winner, -log P | brier | final score, RMSE |
+|---|---|---|---|
+| all | +0.0082 [-0.0320, +0.0515] | +0.0076 [-0.0058, +0.0212] | -0.0771 [-0.0946, -0.0595] |
+| MPO | -0.0397 [-0.0882, +0.0128] | -0.0082 [-0.0259, +0.0102] | -0.0554 [-0.0811, -0.0300] |
+| FPO | +0.0562 [+0.0036, +0.1161] | +0.0234 [+0.0043, +0.0436] | -0.0988 [-0.1302, -0.0685] |
+
+Scores improve by 2.2% and win odds do not; in FPO they get worse. Looking into
+why, after the fact: form carries over for the field and not for leaders. Going
+into the last round, strokes a round beyond rating:
+
+| standing | form predicts | MPO actual | form predicts | FPO actual |
+|---|---|---|---|---|
+| leader (60 / 55) | -0.98 | -0.18 [-0.88, +0.55] | -0.86 | +0.38 [-0.79, +1.58] |
+| 2-5 | -0.71 | -0.76 | -0.57 | -0.38 |
+| 6-15 | -0.45 | -0.69 | -0.21 | -0.19 |
+
+It could be pressure, playing safe with a lead, or chance: there are few leaders.
+Projecting leaders from rating and everyone else with form does not rescue it
+(all -0.0058 [-0.0311, +0.0207]; MPO -0.0430 [-0.0801, -0.0068]; FPO +0.0314
+[+0.0004, +0.0656]). Where it helps is down the board: the error in expected
+finishing place falls 2.1% (-0.1085 of 5.18 places [-0.1383, -0.0781]), in both
+divisions. That was measured after the first run, so the next test, on 2027's
+events, is form for places and points with win odds left as they are.
 
 ## Backlog (unfleshed — one-liners to expand later)
 

@@ -17,6 +17,7 @@ and the 95% interval on the difference comes from resampling events.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -29,7 +30,7 @@ SIMS = 4000
 BOOT = 2000
 
 
-def _grade(e: Event, pred, rng: np.random.Generator) -> dict:
+def _grade(e: Event, pred, rng: np.random.Generator, sims: int = SIMS) -> dict:
     R = e.rounds
     obs = e.score - e.score.mean()
     mean = R * pred.mu
@@ -37,24 +38,25 @@ def _grade(e: Event, pred, rng: np.random.Generator) -> dict:
     z = (obs - mean) / sd
     ll = -0.5 * z ** 2 - np.log(sd) - 0.5 * math.log(2 * math.pi)
     inside = np.abs(z) <= 1.2816                      # central 80%
-    draws = mean[None, :] + sd[None, :] * rng.standard_normal((SIMS, e.n))
+    out = {"n": e.n, "ll": float(ll.mean()), "ll_each": ll, "cover80": float(inside.mean())}
+    if not sims:                                      # the log score alone
+        return out
+    draws = mean[None, :] + sd[None, :] * rng.standard_normal((sims, e.n))
     draws += rng.uniform(0, 1e-6, draws.shape)        # break exact ties
     order = np.argsort(draws, axis=1)
-    p_win = np.bincount(order[:, 0], minlength=e.n) / SIMS
+    p_win = np.bincount(order[:, 0], minlength=e.n) / sims
     top = np.zeros(e.n)
     np.add.at(top, order[:, :10].ravel(), 1.0)
-    p_top = top / SIMS
+    p_top = top / sims
     won = e.place == e.place.min()
     hit = (e.place <= 10).astype(float)
-    return {
-        "n": e.n, "ll": float(ll.mean()), "cover80": float(inside.mean()),
-        "winner": float(-math.log(max(p_win[won].sum(), 0.5 / SIMS))),
-        "top10": float(np.mean((p_top - hit) ** 2)),
-    }
+    out["winner"] = float(-math.log(max(p_win[won].sum(), 0.5 / sims)))
+    out["top10"] = float(np.mean((p_top - hit) ** 2))
+    return out
 
 
 def walk_forward(events: list[Event], cands: list[Candidate] | None = None,
-                 seed: int = 7) -> dict:
+                 seed: int = 7, sims: int = SIMS) -> dict:
     """{division: {"events": [...], "grades": {name: [grade per event]}, "final": {name: Candidate}}}"""
     out = {}
     for div in ("MPO", "FPO"):
@@ -71,9 +73,10 @@ def walk_forward(events: list[Event], cands: list[Candidate] | None = None,
                 c.fit(history)
                 # the same draws for every candidate: differences are the models'
                 rng = np.random.default_rng([seed, e.tid])
-                grades[c.name].append(_grade(e, c.predict(e), rng))
+                grades[c.name].append(_grade(e, c.predict(e), rng, sims))
         final = {}
-        for c in (cands if cands is not None else candidates()):
+        # copies: `cands` are shared by both divisions, and the next would refit these
+        for c in (copy.deepcopy(cands) if cands is not None else candidates()):
             c.fit(evs)                                   # the whole season, for the weights
             final[c.name] = c
         out[div] = {"events": graded, "grades": grades, "final": final}
@@ -109,6 +112,27 @@ def summary(result: dict, seed: int = 11) -> dict:
             }
         out[div] = rows
     return out
+
+
+def gain(res: dict, name: str, base: str = "baseline", keep=None, seed: int = 11) -> dict | None:
+    """One candidate's log-score gain over another in one division's result,
+    counted only over the player-events `keep(event)` marks True (a mask per
+    player): an attribute known for few courses can only move the events that
+    have it, and the season-wide mean dilutes it. None if nothing is kept."""
+    tot, n = [], []
+    for e, a, b in zip(res["events"], res["grades"][name], res["grades"][base]):
+        m = np.ones(e.n, bool) if keep is None else keep(e)
+        if m.any():
+            tot.append(float((a["ll_each"] - b["ll_each"])[m].sum()))
+            n.append(int(m.sum()))
+    if not n:
+        return None
+    tot, n = np.array(tot), np.array(n, float)
+    idx = np.random.default_rng(seed).integers(0, len(n), (BOOT, len(n)))
+    boot = tot[idx].sum(axis=1) / n[idx].sum(axis=1)
+    return {"gain": float(tot.sum() / n.sum()), "lo": float(np.percentile(boot, 2.5)),
+            "hi": float(np.percentile(boot, 97.5)), "beat": int((tot > 0).sum()),
+            "events": len(n), "players": int(n.sum())}
 
 
 def report(result: dict, seasons) -> str:

@@ -252,11 +252,12 @@ class HoleSlope(Candidate):
     `features` (no rating column).
     """
     attrs: tuple[str, ...] = ()
+    auto: bool = True          # also take every attribute in the table; False: only `attrs`
     theta: np.ndarray | None = field(default=None, repr=False)
     level: float = 1.0
 
     def _attrs(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(self.attrs + holes.known_attributes()))
+        return tuple(dict.fromkeys(self.attrs + (holes.known_attributes() if self.auto else ())))
 
     def _hole_mu(self, e: Event) -> np.ndarray:
         d = holes.hole_columns(e, self._attrs(), self.state["scale"]) @ self.theta

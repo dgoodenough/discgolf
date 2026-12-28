@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import (asis, config, context, fields, live_api, points, postseason, priorseason, ratings,
+from . import (asis, config, context, fields, lies, live_api, points, postseason, priorseason, ratings,
                schedule, scoremodel, season, sideodds, standings)
 
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
@@ -470,6 +470,7 @@ class _LiveState:
     place: dict[int, dict[int, int]] = field(default_factory=dict)  # ev_i -> {i: standing}
     thru: dict[int, dict[int, int]] = field(default_factory=dict)   # ev_i -> {i: holes played}
     tie: dict[int, np.ndarray] = field(default_factory=dict)        # ev_i -> (n,) tie-break
+    standing: dict[int, scoremodel.Standing] = field(default_factory=dict)  # ev_i -> lies on the hole in play
 
 
 # A nudge, in strokes, applied per unit of the sheet's own RunningPlace, so
@@ -529,6 +530,7 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
         in_field = np.zeros(n, dtype=bool)
         place_now: dict[int, int] = {}
         thru_now: dict[int, int] = {}
+        lie_now: list = [None] * n
         for pdga, info in state.items():
             if pdga in roster.idx:
                 j = roster.idx[pdga]
@@ -536,6 +538,7 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
                 if info.get("place"):
                     place_now[j] = info["place"]
                 thru_now[j] = int(info.get("thru") or 0)
+                lie_now[j] = info.get("lie")
         if ev_i == doubles.ei and doubles.staged:
             _share_team_state(cur, rem, in_field, place_now, thru_now, doubles.pairs)
         favg = float(roster.draw_ratings[in_field].mean()) if in_field.any() else 1000.0
@@ -546,6 +549,8 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
         live.place[ev_i] = place_now
         live.thru[ev_i] = thru_now
         live.tie[ev_i] = tie
+        if scoremodel.LIVE.lies and (standing := lies.standing(division, lie_now)) is not None:
+            live.standing[ev_i] = standing
     return live
 
 
@@ -679,8 +684,9 @@ class _Drawer:
             # in progress: lock in the score so far, project the holes left
             cur, rem, in_field, favg = self.live.data[ev_i]
             plays = np.broadcast_to(in_field, (c, n))
-            mu = cur + self.model.expected(self.division, rtg, favg, rem) + self.live.tie[ev_i]
-            scores = scoremodel.scores(self.rng, (c, n), mu, self.model.spread(self.division, rtg, rem))
+            left, sd = self.model.remaining(self.division, rtg, favg, rem, self.live.standing.get(ev_i))
+            mu = cur + left + self.live.tie[ev_i]
+            scores = scoremodel.scores(self.rng, (c, n), mu, sd)
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
             n_rounds = self.events_meta[ev_i]["rounds"]

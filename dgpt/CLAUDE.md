@@ -261,7 +261,14 @@ asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
 (`course_id,layout_id,hole,attribute,value,source`), and every hole
-candidate picks up every attribute in it with no code change. Results:
+candidate picks up every attribute in it with no code change, so an attribute
+on trial stays in `data/hole_meta/staged_attributes.csv`, which only
+`lab/holeaudit.py` reads (`notes/LAB_HOLES.md`: how big a hole-type skill must be
+to matter). `media/` fills that table from the tour's own hole maps, by hand
+(`python -m dgpt.media discover|text|vision`, `requirements-media.txt`):
+printed rules and elevation by OCR, ratings of trees, bend and OB squeeze by
+looking. An unread rules box must stay unknown, never "no OB", and a row
+entered by hand is never overwritten. Results:
 `notes/LAB.md`, read with MODEL_IDEAS §3.
 
 `scoremodel.py` is how a rating becomes a score, and the only place that is
@@ -278,6 +285,30 @@ The test suite runs `MODEL_2026` unless a test asks for `shipped_model`
 `LIVE.signature()` in `predictions/model_changes.csv`, recorded by the refresh
 before it simulates; the movers panel reads it to say "model change" rather
 than "field drift".
+
+`throws.py` reads where every throw of an archived card landed (PDGA Live's public
+throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:
+`python -m dgpt.throws --season 2026`, resumable. A hole is kept only if its
+throws and penalties add up to its score. **The feet in it leak the outcome**: a
+made putt always has its distance, a missed one mostly not, so never condition on
+feet (or on their absence) without `lies._logs_misses`.
+
+`lies.py` is the lie on the hole being played: `read` takes it from
+`PlayerThrowStatus` on the round sheet `live_field` already fetches (no extra
+request; `live_field` adds it as `lie`, never in `cur` or `thru`), and
+`data/lie_strokes.csv` says what each lie is worth (refit: `python -m dgpt.lies`).
+`ScoreModel.remaining` is the only place it enters a score, and only with
+`ScoreModel.lies`, **off as shipped**: add `lies=True` to `scoremodel.LIVE` to turn
+it on (`signature()` then says so, and the refresh dates it). It covers singles,
+odds-only events and the Cup, not the doubles teams. Anything unrecognised is no
+lie, which is exactly the forecast without it. `liereplay.py` grades it on archived
+final rounds (notes/MODEL_IDEAS.md §4). What the status looks like mid-hole has not
+been seen yet: `python -m dgpt.lies --check data/cache/flight` reads it off the
+sheets saved during a live event.
+
+`formreplay.py` tests in-event form (`ScoreModel.form`: part of a player's week so
+far carries on) by replaying archived events; it missed its bar and the live path
+never passes it (MODEL_IDEAS §5).
 
 `record.py` is the live model's rating lag (`ScoreModel.lag`, `record.WEIGHT`).
 It takes a player's record against their rating apart the way `lab/lag.py`
@@ -366,7 +397,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 698 tests, ~30s, gates every PR. The suite's
+`python -m pytest tests -q` — 815 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
