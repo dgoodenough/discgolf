@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import argparse
 
-from . import (banked, export, feed, liveodds, movers, project, schedule, scorecard,
-               season2027, sideodds, simulate, snapshot, standings, swings)
+from . import (banked, export, feed, liveodds, movers, oddslog, project, schedule,
+               scorecard, season2027, sideodds, simulate, snapshot, standings, swings)
 
 
 def banked_check(division: str, table: list[dict]) -> list[str]:
@@ -177,8 +177,10 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json())
-        # Read-side panels over the tracked history; both swallow their own
-        # failures, so neither can cost the forecast a publish.
+        # The permanent 15-minute odds log, then the read-side panels over the
+        # tracked history; all swallow their own failures, so none can cost
+        # the forecast a publish.
+        print("  " + oddslog.write())
         print("  " + swings.write())
         print("  " + scorecard.write_json())
 
