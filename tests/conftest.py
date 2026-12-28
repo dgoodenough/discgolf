@@ -23,10 +23,10 @@ from pathlib import Path
 
 import pytest
 
-from dgpt import (amplan, archive, calibrate, config, export, feed, fields, invariants, live_api,
-                  liveodds, modelchange, movers, oddslog, pdga_api, points, project, racecal,
-                  ratings, record, repeats, roundquality, schedule, scorecard, season2027, sideodds,
-                  simulate, snapshot, swings, tourplan)
+from dgpt import (ageest, amplan, archive, calibrate, config, export, feed, fields, invariants,
+                  live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, project,
+                  racecal, ratings, record, repeats, roundquality, schedule, scorecard, season2027,
+                  sideodds, simulate, snapshot, swings, tourplan)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
@@ -60,6 +60,7 @@ REPO_OUTPUTS = {
         (invariants, ("MARKER",)),
         (ratings, ("FETCH_STAMP",)),
         (pdga_api, ("SESSION_CACHE",)),
+        (ageest, ("CACHE",)),
     )
     for attr in attrs
 }
@@ -159,6 +160,12 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
     monkeypatch.setattr(archive, "ROOT", tmp_path / "_capture" / "archive")
     monkeypatch.setattr(modelchange, "PATH", tmp_path / "_capture" / "model_changes.csv")
+    # The Age column's tracked files: a test only sees ages it writes itself.
+    for name in ("EVIDENCE", "ESTIMATES", "OVERRIDES", "KNOWN"):
+        monkeypatch.setattr(ageest, name, tmp_path / "_ages" / getattr(ageest, name).name)
+    # ageest fetches with its own opener; in tests it reads through the same
+    # seam as every other page fetch (empty, or fake_pages)
+    monkeypatch.setattr(ageest, "_fetch_page", lambda url: live_api._fetch_page(url))
     record._ledgers.cache_clear()
 
     def _no_network(*args, **kwargs):

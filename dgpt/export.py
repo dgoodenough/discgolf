@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import config, fields, points, schedule, simulate, tourcards
+from . import ageest, config, fields, points, schedule, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -266,6 +266,10 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 
     # 2027 Tour Card dots (players[].tour_card, meta.tour_card). Never raises.
     print("  " + tourcards.annotate(bundle, division))
+    # The Age column: players[].age = {lo, hi, mid, known, basis}, a published
+    # age or an estimated range on meta.generated's date (dgpt/ageest.py);
+    # absent when nothing is known. Never raises.
+    print("  " + ageest.annotate(bundle))
     write_bundle(bundle, division.lower())
 
 

@@ -108,6 +108,11 @@ class PDGAClient:
                          limit=PAGE)
         return data.get("players") or []
 
+    def player_history(self, pdga_number: int) -> list[dict]:
+        """Season stats for one player: a record per year and division played
+        (dgpt/ageest.py reads its year and division_code)."""
+        return self._paged("player-statistics", "players", pdga_number=int(pdga_number))
+
     def player_statistics(self, *, year: int, division_code: str) -> list[dict]:
         """Season stats (incl. current rating) for every player in a division."""
         return self._paged("player-statistics", "players",

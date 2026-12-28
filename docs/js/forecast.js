@@ -33,7 +33,7 @@ const COL_GLOSS = {
   mean_pts: "Average season-end points across all simulated seasons.",
   spark: "Final standings position across all simulated seasons: one bar per position, green inside the cut.",
   rating: "PDGA rating, the model's only measure of skill. About 6 rating points = 1 stroke per round in MPO, 7.3 in FPO.",
-  age: "Age in years. A plain number is a published age, from a public list. A range in italics (<i>21–25</i>) is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions they have entered and the year they joined the PDGA bound how old they can be. Tap one for what it rests on. A dash means nothing to go on. Sorts by the middle of the range, dashes last.",
+  age: "Age in years. A plain number is a published age, from Ultiworld's list of the 2026 Pro Worlds field. A range in italics (<i>21–25</i>) is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions they have entered and the year they joined the PDGA bound how old they can be. Tap one for what it rests on. Ages are not estimated for players who are probably under 18: they show a dash unless their age is published. Sorts by the middle of the range, dashes last.",
   starts: "Points events played this season.",
   mean_rank: "Average final standings position across all simulated seasons.",
 };
@@ -172,10 +172,12 @@ function asIsCell(p, meta) {
    estimate is neither good nor bad news, so it is marked in greyscale. */
 function ageCell(p) {
   const a = p.age;
-  if (!a) return `<span class="dim">—</span>`;
+  if (!a) return `<span class="dim" ${tipAttrs("No published age. Ages are not estimated for players who are probably under 18.")}>—</span>`;
   const text = a.known ? `${a.lo}` : a.lo === a.hi ? `~${a.lo}` : `${a.lo}–${a.hi}`;
+  // a published age's basis is already a sentence: "published age 26 on 2026-08-25"
   const why = a.known ? "Published age" : "Estimated from PDGA records";
-  return `<span class="dim${a.known ? "" : " age-est"}" ${tipAttrs(a.basis ? `${why}: ${a.basis}` : why)}>${text}</span>`;
+  const tip = !a.basis ? why : a.known ? a.basis[0].toUpperCase() + a.basis.slice(1) : `${why}: ${a.basis}`;
+  return `<span class="dim${a.known ? "" : " age-est"}" ${tipAttrs(tip)}>${text}</span>`;
 }
 
 // Columns in priority order (left = most important). None of them is ever
