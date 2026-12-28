@@ -27,7 +27,11 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   2025 and 2026 tour event), narrower for higher-rated players and wider for
   lower-rated ones. Each player is drawn at a *model rating*: their rating,
   moved by part of how far they have beaten or trailed it at tour events in
-  the last six months, since PDGA ratings lag. Both were graded walking
+  the last six months, since PDGA ratings lag, and a little for seven smaller
+  things a rating leaves out: its six-month trend, how new the player's PDGA
+  number is, age, long game against putting, and, where the course is known,
+  their record on par 4s and long holes and how hard it is
+  (`notes/LAB_SIGNALS.md`). All were graded walking
   forward over every 2025 and 2026 tour event, on the ratings players held at
   the time (`notes/MODEL_IDEAS.md` §3); the ratings shown stay official.
   Fields use real registration lists where they

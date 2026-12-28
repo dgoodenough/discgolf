@@ -10,6 +10,10 @@ and a score model is what answers the three questions in that line:
     expected(division, ratings, field, rounds)   strokes against the field (negative is better)
     spread(division, ratings, rounds)            the standard deviation of the total
 
+and one before them, for an event whose course is known:
+
+    at_event(division, pdga_numbers, ratings, event_id)   the ratings, for this course
+
 `simulate` (singles, doubles teams, the play-in, the Cup, live events),
 `project` and `sideodds` all ask LIVE, and nothing else. The browser's
 what-ifs draw with the same model from the bundle (docs/js/sim.js, one copy of
@@ -38,7 +42,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from . import record
+from . import record, signals
 
 DIVISIONS = ("MPO", "FPO")
 HOLE = 1 / 18                 # of a round
@@ -82,7 +86,10 @@ class ScoreModel:
                         None: one spread for everyone
     lag                 {division: {component: share that carries}} of each
                         player's record against their rating (dgpt/record.py).
-                        None: players are drawn at their official rating
+                        None: no part of it carries
+    signals             {division: {signal: strokes a round}}: the small things a
+                        rating leaves out, about the player and about them at this
+                        course (dgpt/signals.py). None: left out
     lies                in a live event, count the throws already made on the
                         hole being played and where they left the disc
     form                {division: strokes a round} the typical size of a good
@@ -98,6 +105,7 @@ class ScoreModel:
     lag: dict | None = None
     lies: bool = False
     form: dict | None = None
+    signals: dict | None = None
 
     # ------------------------------------------------- the three questions
 
@@ -105,12 +113,28 @@ class ScoreModel:
         """The rating each player is drawn at: the official one, moved by their
         recent record against it. Read wherever a rating is: the field average,
         the spread, teams, the Cup. `components` overrides what record.py reads
-        from the archive for today; the lab passes what was known at the time."""
+        and signals.py read from the archive for today; the lab passes what was
+        known at the time, and a signal it leaves out counts for nothing."""
         official = np.asarray(official, dtype=float)
-        if self.lag is None:
-            return official
-        return record.model_ratings(division, pdga_numbers, official, self.lag[division],
-                                    self.points_per_stroke[division], known=components)
+        out = official
+        if self.lag is not None:
+            out = record.model_ratings(division, pdga_numbers, official, self.lag[division],
+                                       self.points_per_stroke[division], known=components)
+        if self.signals is not None:
+            known = (signals.today(division, pdga_numbers, official) if components is None
+                     else {n: components[n] for n in signals.NAMES if n in components})
+            out = out - signals.strokes(division, known, self.signals[division]) * self.points_per_stroke[division]
+        return out
+
+    def at_event(self, division: str, pdga_numbers, ratings, event_id: int | None) -> np.ndarray:
+        """`ratings` (from the method above) for one event's course: the same
+        array where the model has nothing to say about it."""
+        if self.signals is None or event_id is None:
+            return ratings
+        known = signals.at_course(division, pdga_numbers, ratings, event_id)
+        if known is None:
+            return ratings
+        return ratings - signals.strokes(division, known, self.signals[division]) * self.points_per_stroke[division]
 
     def expected(self, division: str, ratings, field, rounds):
         """Strokes against a field averaging `field`, over `rounds` rounds
@@ -183,7 +207,7 @@ class ScoreModel:
 
     @property
     def moves_ratings(self) -> bool:
-        return self.lag is not None
+        return self.lag is not None or self.signals is not None
 
     def signature(self) -> str:
         """One line naming the model. dgpt/modelchange.py records it whenever it
@@ -196,6 +220,9 @@ class ScoreModel:
         else:
             parts.append("rating lag " + ", ".join(
                 f"{d} " + "/".join(f"{w:g}" for w in self.lag[d].values()) for d in DIVISIONS))
+        if self.signals is not None:
+            parts.append("signals " + ", ".join(
+                f"{d} " + "/".join(f"{n} {w:g}" for n, w in self.signals[d].items()) for d in DIVISIONS))
         if self.lies:
             parts.append("lies on the hole in play")
         if self.form is not None:
@@ -220,6 +247,10 @@ class ScoreModel:
             out.append("Each player is simulated at a model rating: their rating, moved by part of "
                        "how far they have beaten or trailed it at tour events in the last six months "
                        "(the rating catching up). The rating shown is the official one.")
+        if self.signals is not None:
+            out.append("The model rating also moves a little for the rating's six-month trend, how new a "
+                       "player's PDGA number is, age, and long game against putting; and, at events whose "
+                       "course we know, for their record on par 4s and long holes and how hard the course is.")
         return out
 
 
@@ -245,13 +276,16 @@ SHAPE_2026 = {
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
 
-# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Three
+# What the forecast runs (notes/MODEL_IDEAS.md §2-§3 has the grades). Four
 # changes from 2026's model, each graded on the ratings players held at the time:
 #   since 2026-12-27, the spread by rating
 #   since 2026-12-27, the rating's lag, at the lab's weights (record.WEIGHT)
 #   since 2026-12-28, a spread of 4.5: 4.2 was fitted against ratings published
 #   after the rounds, which explain them a little too well
-LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT)
+#   for 2027, the small signals, at weights pulled toward zero (signals.WEIGHT,
+#   notes/LAB_SIGNALS.md)
+LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT,
+               signals=signals.WEIGHT)
 #
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.

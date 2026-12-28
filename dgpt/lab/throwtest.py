@@ -169,19 +169,22 @@ def slopes(events, before=None) -> np.ndarray:
     return -np.array([x @ np.concatenate([e.parts[:, k] for e in use]) for k in range(len(PARTS))]) / (x @ x)
 
 
-def add_history(events) -> None:
+def add_history(events, window: int | None = WINDOW, only=None) -> None:
     """Fill e.record's throw values: per part and group, strokes a round beyond
-    the rating over the last WINDOW days, shrunk as the live lag is."""
+    the rating over the last `window` days (None: ever), shrunk as the live lag
+    is. `only`: just those of the events."""
     book = ledger(events)
     for div in ("MPO", "FPO"):
         evs = [e for e in events if e.division == div]
         for e in evs:
+            if only is not None and not any(e is o for o in only):
+                continue
             past = [b for b in evs if b.end < e.start and len(b.p_rows)]
             rows = np.zeros((e.n, len(PARTS)))
             if past:
                 sl = slopes(past)
                 for i, p in enumerate(e.pdga):
-                    got = [g for g in book.get((div, int(p)), []) if 0 < (e.start - g[0].end).days < WINDOW]
+                    got = [g for g in book.get((div, int(p)), []) if 0 < (e.start - g[0].end).days < (window or 10 ** 6)]
                     n = sum(g[1] for g in got)
                     if n:
                         rows[i] = sum(g[3] + g[2] * sl for g in got) / (n + lag.SHRINK) * lag.PER_ROUND

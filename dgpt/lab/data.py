@@ -83,6 +83,8 @@ class Event:
     evidence: dict = field(default_factory=dict, repr=False)
     # tour premium and rating lag (lag.add_record): name -> (n,) arrays
     record: dict = field(default_factory=dict, repr=False)
+    # the score model's small signals (lab/signals.py): name -> (n,) arrays
+    signals: dict = field(default_factory=dict, repr=False)
 
     @property
     def n(self) -> int:
@@ -127,9 +129,10 @@ def load(years: int | list[int] | None = None, features: bool = True,
     if not features:
         return out
     add_features(out)
-    from . import holes, lag
+    from . import holes, lag, signals
     holes.add_skills(out)
     lag.add_record(out)
+    signals.add_known(out)
     return out
 
 

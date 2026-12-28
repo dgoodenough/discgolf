@@ -82,7 +82,7 @@ def load() -> list[Replay]:
     drawn = {}
     for e in data.load():
         r = model.ratings(e.division, e.pdga, e.rating, components={
-            n: e.record.get(n, np.zeros(e.n)) for n in lag.RECORD_FEATURES})
+            **{n: e.record.get(n, np.zeros(e.n)) for n in lag.RECORD_FEATURES}, **e.signals})
         drawn.update({(e.tid, e.division, int(p)): float(x) for p, x in zip(e.pdga, r)})
     out = []
     for year in data.seasons():

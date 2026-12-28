@@ -50,7 +50,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (815 tests, ~45s). CI gates every PR.
+- Tests: `python -m pytest tests -q` (826 tests, ~45s). CI gates every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
   `.env.example`).
 
@@ -68,6 +68,7 @@ one when you are working in the area it covers:
 | `notes/LAB_HORIZON.md` | judging rating drift or anything about forecasting months ahead: the same grades from 3, 6 and 9-12 months out (`python -m dgpt.lab.horizon`; read with MODEL_IDEAS §2) |
 | `notes/LAB_HOLES.md` | collecting hole attributes, or judging a hole-type skill: how big one must be to matter (`python -m dgpt.lab.holeaudit`; read with MODEL_IDEAS §3) |
 | `notes/LAB_THROWS.md` | judging throw data, or how a player scores (driving, putting): which parts repeat and whether they help (`python -m dgpt.lab.throwtest`; read with MODEL_IDEAS §3) |
+| `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, long game against putting, par 4s, long holes, course difficulty), or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |
 | `notes/PDGA_API_REVIEW.md` | changing what the pipeline fetches from PDGA, or how — the request inventory and the deferred fetch changes |

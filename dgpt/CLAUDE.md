@@ -319,6 +319,17 @@ the rating's lag (strokes beyond the rating then, in events under 60 and
 rating every score is drawn at (`players[].model_rating`); the shown rating
 stays official. `python -m dgpt.record` lists every player's components.
 
+`signals.py` is the live model's small signals (`ScoreModel.signals`,
+`signals.WEIGHT`; notes/LAB_SIGNALS.md). Four are about the player and move the
+model rating with the lag. Three are about the player at a course, so
+`ScoreModel.at_event` gives each event its own ratings
+(`players[].course_shift` in the bundle); the course comes from the season file's
+`venues`, by calendar id. Doubles, the play-in and events with no venue use the
+plain model rating. Refit with `python -m dgpt.lab.signals` and paste the block it
+ends with. `python -m dgpt.signals --event 270022` lists who moves and why.
+`throws.csv` is not collected by the refresh: run `python -m dgpt.throws --season
+<year>` now and then to keep `style` current.
+
 `context.py` is the refresh's shared view: a stage that takes `ctx` reads
 the schedule and standings from it, and a stage called on its own (a test, a
 CLI) builds one from disk with `Context.from_disk()`. Add a new stage's reads
@@ -397,7 +408,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 815 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 826 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

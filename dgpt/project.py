@@ -240,7 +240,9 @@ def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
     keep = prob > 0.0
     if not keep.any():
         return {}
-    return {i: (rtg[keep], prob[keep]) for i, e in enumerate(evs) if e.tour == "both"}
+    pdga = [r["pdga_number"] for r in pool]
+    return {i: (scoremodel.LIVE.at_event(division, pdga, rtg, e.event_id)[keep], prob[keep])
+            for i, e in enumerate(evs) if e.tour == "both"}
 
 
 class _Drawer:
@@ -261,12 +263,17 @@ class _Drawer:
     def __init__(self, division: str, evs: list[season2027.Event], tour: str,
                  ratings: np.ndarray, rng: np.random.Generator,
                  groups: list[np.ndarray] | None, meta: list[dict],
-                 outside: dict[int, tuple[np.ndarray, np.ndarray]] | None = None):
+                 outside: dict[int, tuple[np.ndarray, np.ndarray]] | None = None,
+                 pdga: list[int] | None = None):
         self.evs = evs
         self.rtg = ratings
         self.rng = rng
         self.model = scoremodel.LIVE
         self.division = division
+        # each player's rating at each event's course
+        self.pdga = pdga
+        self.at = [self.rating_at(e.event_id) for e in evs]
+        self.cup_rtg = self.rtg
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
         self.outside = outside or {}
@@ -278,11 +285,16 @@ class _Drawer:
         self.curves = [_curve_vector(division, e, tour, self.depth) for e in evs]
         self.att_count = np.zeros((len(evs), n))
 
+    def rating_at(self, event_id: int | None) -> np.ndarray:
+        if self.pdga is None:
+            return self.rtg
+        return self.model.at_event(self.division, self.pdga, self.rtg, event_id)
+
     def draw(self, ei: int, plays: np.ndarray, rows_ix: np.ndarray,
              first_chunk: bool) -> tuple[np.ndarray, np.ndarray]:
         ev = self.evs[ei]
         c, n = plays.shape
-        scores, ext = self._scores(ev, plays, c, n, self.outside.get(ei))
+        scores, ext = self._scores(ev, plays, c, n, self.outside.get(ei), self.at[ei])
         if ev.cls == "et_nat" and self.groups:
             place = self._place_by_country(scores, plays, n)
         else:
@@ -309,7 +321,7 @@ class _Drawer:
         return pts, place
 
     def _scores(self, ev: season2027.Event, plays: np.ndarray, c: int, n: int,
-                out: tuple[np.ndarray, np.ndarray] | None
+                out: tuple[np.ndarray, np.ndarray] | None, rtg: np.ndarray | None = None
                 ) -> tuple[np.ndarray, np.ndarray | None]:
         """Event totals for the table, and for the outside field if there is one.
 
@@ -318,26 +330,27 @@ class _Drawer:
         national championship.
         """
         rnds = ev.rounds
+        rtg = self.rtg if rtg is None else rtg
         expected, division = self.model.expected, self.division
-        sd = self.model.spread(division, self.rtg, rnds)
+        sd = self.model.spread(division, rtg, rnds)
         if ev.cls == "et_nat" and self.groups:
             # each country plays its own championship, so "the field" a player
             # is measured against is their compatriots, not the continent
             mu = np.zeros(n)
             for ix in self.groups:
-                mu[ix] = expected(division, self.rtg[ix], self.rtg[ix].mean(), rnds)
+                mu[ix] = expected(division, rtg[ix], rtg[ix].mean(), rnds)
             return np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf), None
 
         if out is None:
-            fsum, fcnt = (plays * self.rtg).sum(axis=1), plays.sum(axis=1)
+            fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
             ext = None
         else:
             rtg_o, prob_o = out
             plays_o = self.rng.random((c, rtg_o.size)) < prob_o
-            fsum = (plays * self.rtg).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
+            fsum = (plays * rtg).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
             fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        mu = expected(division, self.rtg[None, :], avg[:, None], rnds)
+        mu = expected(division, rtg[None, :], avg[:, None], rnds)
         scores = np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd), np.inf)
         if out is not None:
             mu_o = expected(division, rtg_o[None, :], avg[:, None], rnds)
@@ -372,7 +385,7 @@ class _Drawer:
         m["field_size"] = round(listed + outside, 1)
         m["field_listed"] = round(listed, 1)
         played = plays[0]
-        m["field_avg_rating"] = round(float(self.rtg[played].mean()), 1) if played.any() else 0.0
+        m["field_avg_rating"] = round(float(self.at[ei][played].mean()), 1) if played.any() else 0.0
 
 
 # ------------------------------------------------------------ counting
@@ -440,7 +453,9 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
 
     att = _attendance(spec, evs, roster, rates, countries)
     outside = _outside_fields(spec, evs, roster, table, rates, countries, division)
-    drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, groups, events_meta, outside)
+    drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, groups, events_meta, outside,
+                      pdga=[r["pdga_number"] for r in roster])
+    drawer.cup_rtg = drawer.rating_at(next((e.event_id for e in all_evs if e.cls == "championship"), None))
 
     post = _Postseason.build(spec, evs, division) if spec.championship else None
     cards = season2027.ET_CARDS.get(division, {"full": 0, "card_through": 0})
@@ -616,7 +631,7 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     flat = bucket + (np.arange(n) * nb)[None, :]
     acc.strokes += np.bincount(flat.ravel(), minlength=n * nb).reshape(n, nb)
 
-    rtg = drawer.rtg
+    rtg = drawer.cup_rtg
     fcnt = champ.sum(axis=1)
     favg = np.where(fcnt > 0, (champ * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
     rounds = season2027.CUP_ROUNDS

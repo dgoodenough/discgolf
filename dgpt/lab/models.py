@@ -321,7 +321,7 @@ class Shipped(Candidate):
 
     def predict(self, e: Event) -> Prediction:
         rating = self.model.ratings(e.division, e.pdga, e.rating, components={
-            name: e.record.get(name, np.zeros(e.n)) for name in lag.RECORD_FEATURES})
+            **{name: e.record.get(name, np.zeros(e.n)) for name in lag.RECORD_FEATURES}, **e.signals})
         mu = self.model.expected(e.division, rating, rating.mean(), 1)
         return Prediction(mu=mu, sd=np.broadcast_to(self.model.spread(e.division, rating, 1), (e.n,)))
 

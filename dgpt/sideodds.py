@@ -251,6 +251,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     unrated = [state[p].get("name") or str(p) for p in pdga if not rated[p]]
     model = scoremodel.LIVE
     rtg = model.ratings(division, pdga, [float(rated[p] or floor) for p in pdga])
+    rtg = model.at_event(division, pdga, rtg, tid)
     cur = np.array([float(state[p]["cur"]) + head.get(p, 0.0) for p in pdga])
     rem = np.array([float(state[p]["rem"]) for p in pdga])
     tie = np.array([simulate.TIE_EPS * (state[p].get("place") or 0) for p in pdga])
