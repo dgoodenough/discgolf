@@ -146,6 +146,10 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 # replays with it so the row what-if matches the forecast
                 **({"model_rating": round(float(res.model_ratings[i]), 1)}
                    if res.model_ratings is not None else {}),
+                # and how much further it moves at each remaining event's
+                # course, in att's order; absent when it moves at none
+                **({"course_shift": [round(float(x), 1) for x in res.course_shift[:, i]]}
+                   if res.course_shift is not None and np.any(np.abs(res.course_shift[:, i]) >= 0.05) else {}),
                 **_season_player_fields(res, i),
             }
         )

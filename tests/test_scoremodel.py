@@ -60,11 +60,12 @@ def _use(monkeypatch, **changes):
     monkeypatch.setattr(scoremodel, "LIVE", replace(scoremodel.MODEL_2026, **changes))
 
 
-def test_the_pipeline_ships_spread_by_rating_the_rating_lag_and_4_5():
-    from dgpt import record
+def test_the_pipeline_ships_spread_by_rating_the_rating_lag_the_signals_and_4_5():
+    from dgpt import record, signals
     from tests.conftest import SHIPPED_MODEL
     assert SHIPPED_MODEL.spread_shape is scoremodel.SHAPE_2026
     assert SHIPPED_MODEL.lag is record.WEIGHT
+    assert SHIPPED_MODEL.signals is signals.WEIGHT
     assert SHIPPED_MODEL.spread_level == 4.5
     assert SHIPPED_MODEL is scoremodel.MODELS["live"]       # so the lab grades it
 

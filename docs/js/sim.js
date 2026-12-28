@@ -21,6 +21,12 @@ import { POOL_BY_CLS } from "./cells.js";
    official one. Shown ratings stay p.rating. */
 export const drawRating = (p) => p.model_rating ?? p.rating;
 
+/* ... and at event number `ei` of d.events, where the forecast knows the course
+   and the player's record on courses like it (p.course_shift, rating points in
+   att's order; dgpt/signals.py). Doubles teams have none. */
+const eventNo = (d, e) => d.events.findIndex((x) => x.tid === e.tid);
+const ratingAt = (p, ei) => drawRating(p) + (p.course_shift?.[ei] ?? 0);
+
 /* A player's spread per sqrt(round): the pipeline's rating-dependent shape
    (meta.sd_shape) at the rating they are drawn at, so
    the better player is the steadier one; else one meta.round_sd for everyone
@@ -47,7 +53,7 @@ function eventProj(d, p, e) {
     return { win: l.win, p10: l.p10, p50: l.p50, p90: l.p90, pl50: Math.round(l.mean_place), live: l };
   }
   // doubles: project the TEAM (avg rating) against the team field
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : ratingAt(p, eventNo(d, e));
   return projectPoints(d, p, e, 2500, rating);
 }
 
@@ -79,7 +85,7 @@ function eventField(d, e, selfPdga) {
   }
   for (const q of d.players) {
     if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) {
-      const r = drawRating(q);
+      const r = ratingAt(q, ei);
       out.push({ r, a: q.att[ei], s: roundSd(d.meta, r) });
     }
   }
@@ -185,7 +191,7 @@ function seasonTotal(pools, meta) {
    Factored out of replay() so the leverage grid can pre-sample an event once
    and reuse it across its nine conditional runs instead of redrawing per run. */
 function samplePoints(d, p, e, n) {
-  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : drawRating(p);
+  const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : ratingAt(p, eventNo(d, e));
   const field = eventField(d, e, p.pdga);
   const mySd = selfSd(d, p, e, rating);
   const arr = new Float64Array(n);

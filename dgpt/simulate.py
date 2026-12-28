@@ -133,6 +133,7 @@ class SimResult:
     preseason: bool = False                            # nothing banked yet this season
     prior: dict = field(default_factory=dict)          # pdga -> {rank, points} last season
     model_ratings: list | None = None                  # drawn-at ratings, when not the official ones
+    course_shift: np.ndarray | None = None             # (events, n) rating points more at each event's course
 
 
 def _curve_vector(division: str, cls: str, size: int) -> np.ndarray:
@@ -541,7 +542,10 @@ def _load_live_state(remaining: list[dict], roster: _Roster, live_tids: set[int]
                 lie_now[j] = info.get("lie")
         if ev_i == doubles.ei and doubles.staged:
             _share_team_state(cur, rem, in_field, place_now, thru_now, doubles.pairs)
-        favg = float(roster.draw_ratings[in_field].mean()) if in_field.any() else 1000.0
+        rtg = roster.draw_ratings
+        if row["cls"] != "doubles":
+            rtg = scoremodel.LIVE.at_event(division, roster.pdga_numbers, rtg, row["tournament_id"])
+        favg = float(rtg[in_field].mean()) if in_field.any() else 1000.0
         tie = np.zeros(n)
         for j, standing in place_now.items():
             tie[j] = TIE_EPS * standing
@@ -579,6 +583,10 @@ class _Drawer:
         self.division = division
         self.model = scoremodel.LIVE
         self.events_meta = events_meta
+        # each player's rating at each event's course (the doubles is a partner's too)
+        self.ratings = [roster.draw_ratings if row["cls"] == "doubles" else
+                        self.model.at_event(division, roster.pdga_numbers, roster.draw_ratings, row["tournament_id"])
+                        for row in remaining]
         self.att_count = np.zeros((len(remaining), roster.n))
         self.place_hist = {ev_i: np.zeros((roster.n, LIVE_CAP), dtype=np.int64) for ev_i in live.data}
 
@@ -678,7 +686,7 @@ class _Drawer:
     def _draw_singles(self, ev_i: int, plays: np.ndarray, c: int, rows_ix: np.ndarray,
                       first_chunk: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         n = self.roster.n
-        rtg = self.roster.draw_ratings
+        rtg = self.ratings[ev_i]
         row = self.remaining[ev_i]
         if ev_i in self.live.data:
             # in progress: lock in the score so far, project the holes left
@@ -1188,10 +1196,10 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               drawer: _Drawer, event_probs: list[np.ndarray], live: _LiveState,
               qual: _Qual, rng: np.random.Generator,
               playin: _Playin | None = None,
-              invitationals: list[_Invitational] | None = None) -> _Totals:
+              invitationals: list[_Invitational] | None = None, cup_tid: int | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n = roster.n
-    rtg = roster.draw_ratings
+    rtg = drawer.model.at_event(drawer.division, roster.pdga_numbers, roster.draw_ratings, cup_tid)
     invitationals = invitationals or []
     t = _Totals(
         total_pts=np.zeros((n_sims, n)),
@@ -1354,13 +1362,13 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
                       division: str, doubles: _Doubles) -> dict[int, dict]:
     """Per-player finish + points distribution for each event in progress."""
     model = drawer.model
-    rtg = roster.draw_ratings
     live_stats: dict[int, dict] = {}
     places = np.arange(1, LIVE_CAP + 1)
     PRE_DRAWS = 4000
     rng_pre = np.random.default_rng(11)
     for ev_i, hist in drawer.place_hist.items():
         tid = remaining[ev_i]["tournament_id"]
+        rtg = drawer.ratings[ev_i]
         cur, rem, in_field, favg_live = live.data[ev_i]
         cv = curves[tid]
         pts_by_place = np.zeros(LIVE_CAP)
@@ -1548,8 +1556,9 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
     ]
     drawer = _Drawer(division, roster, remaining, curves, doubles, live, rng, events_meta)
 
+    cup_tid = roles.championship["tournament_id"] if roles.championship else None
     t = _simulate(n_sims, chunk, roster, banked, drawer, event_probs, live, qual, rng, playin,
-                  invitationals)
+                  invitationals, cup_tid)
 
     # per-banked-event P(dropped by season end); playoff/jomez never drop
     p_drop: list[dict[int, float]] = [{} for _ in range(roster.n)]
@@ -1561,7 +1570,6 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
 
     live_stats = _live_projections(drawer, roster, live, remaining, curves, division, doubles)
     p_cup_win = t.cup_win_hits / n_sims
-    cup_tid = roles.championship["tournament_id"] if roles.championship else None
     cup = _live_cup(division, roster, sched, n_sims, cup_tid)
     if cup is not None:
         live_stats[cup_tid] = cup.stats
@@ -1649,6 +1657,8 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         preseason=not any(r["completed"] for r in sched if r[division.lower()]),
         prior={r["pdga_number"]: {"rank": r["rank"], "points": r["points"]} for r in prior},
         model_ratings=list(roster.draw_ratings) if scoremodel.LIVE.moves_ratings else None,
+        course_shift=np.array([r - roster.draw_ratings for r in drawer.ratings]).reshape(-1, roster.n)
+        if scoremodel.LIVE.signals is not None else None,
     )
 
 

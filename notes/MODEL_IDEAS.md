@@ -1055,6 +1055,35 @@ finishing place falls 2.1% (-0.1085 of 5.18 places [-0.1383, -0.0781]), in both
 divisions. That was measured after the first run, so the next test, on 2027's
 events, is form for places and points with win odds left as they are.
 
+## 6. Small signals, together (2026-12-28)
+
+**Status:** live for 2027 (owner's call). `scoremodel.LIVE.signals`,
+`dgpt/signals.py`; grades in [LAB_SIGNALS.md](LAB_SIGNALS.md).
+
+§2 and §3 tried these one at a time, fitted freely, and mostly found nothing. The
+owner expected small positives and wanted them in. Fitted together and pulled
+toward zero (a typical step worth 0.1 strokes a round unless the data say
+otherwise, set before the first run), they are one: over the live model, log score
+at the event / 2-4 / 5-8 / 9-12 months ahead is +0.007 / +0.008 / +0.010 / +0.011
+in MPO, all clear of zero, and +0.003 / +0.013 / +0.017 / +0.030 in FPO, the last
+three clear. Half and double the pull agree. With no pull, FPO's next event gets
+worse: the pull is what makes them safe to use.
+
+- MPO's is mostly the record on long holes, then the rating's trend (a rating that
+  has just risen tends to give some back). FPO's is mostly PDGA number.
+- par4 and style add nothing measurable alone, and course little outside FPO far
+  out. They are in because they were asked for and the pull keeps them small.
+- **Winners are not picked better:** the change is within noise at every distance,
+  and points the wrong way at the next event (+0.025 [-0.020, +0.075] MPO, +0.031
+  [-0.016, +0.072] FPO). Watch this first in 2027.
+- Caveats: this is the same archive the ideas came from, so 2027 is the real test;
+  a few of the ages are estimates made with evidence from after these events; the
+  grades use the layouts actually played, the forecast last year's. LAB.md's row
+  for the live model flatters it: these weights were fitted on the events it grades.
+- Travel is out: before the week of an event it is the same for everyone.
+
+Refit after each block of 2027 events, and regrade before trusting a new weight.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._
