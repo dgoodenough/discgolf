@@ -42,6 +42,7 @@ from . import record
 
 DIVISIONS = ("MPO", "FPO")
 HOLE = 1 / 18                 # of a round
+FORM_ROUNDS = 3               # the event length spread_level was fitted at (_week)
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,14 @@ class Standing:
 
 
 @dataclass(frozen=True)
+class Form:
+    """How each player of a live event has played so far. One entry per player."""
+    played: np.ndarray        # rounds played, parts of one included
+    strokes: np.ndarray       # over those holes, against the players on the same holes
+    against: np.ndarray       # those players' average rating (anything where played is 0)
+
+
+@dataclass(frozen=True)
 class ScoreModel:
     """Ratings to strokes by one straight line, with a normal spread.
 
@@ -76,12 +85,19 @@ class ScoreModel:
                         None: players are drawn at their official rating
     lies                in a live event, count the throws already made on the
                         hole being played and where they left the disc
+    form                {division: strokes a round} the typical size of a good
+                        or bad week: how far a player's level at one event sits
+                        from their rating. In a live event it is read off the
+                        holes they have played. None: rating alone. Only
+                        dgpt/formreplay.py passes it: it missed its bar
+                        (notes/MODEL_IDEAS.md §5)
     """
     points_per_stroke: dict
     spread_level: float
     spread_shape: dict | None = None
     lag: dict | None = None
     lies: bool = False
+    form: dict | None = None
 
     # ------------------------------------------------- the three questions
 
@@ -110,7 +126,8 @@ class ScoreModel:
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
 
-    def remaining(self, division: str, ratings, field, rounds, standing: Standing | None = None):
+    def remaining(self, division: str, ratings, field, rounds, standing: Standing | None = None,
+                  form: Form | None = None):
         """(expected, spread) over the `rounds` each player has left of a live
         event, to add to their score so far.
 
@@ -118,14 +135,43 @@ class ScoreModel:
         rounds left and put back as strokes already thrown on it plus what the
         lie is worth, against par, with that lie's own variance. Their edge over
         the field on the hole shrinks with the share of it left to play.
+
+        With `form`, see _week: each player also carries on part of the week
+        they are having, and what is left is that much less uncertain.
         """
-        expected, spread = self.expected(division, ratings, field, rounds), self.spread(division, ratings, rounds)
+        if self.form is None or form is None:
+            week, spread_over = 0.0, lambda r: self.spread(division, ratings, r)
+        else:
+            week, spread_over = self._week(division, ratings, form)
+        expected, spread = self.expected(division, ratings, field, rounds) + week * rounds, spread_over(rounds)
         if not self.lies or standing is None:
             return expected, spread
         rest = np.maximum(rounds - HOLE, 0.0)
-        with_lie = standing.to_par + self.expected(division, ratings, field, rest + standing.share * HOLE)
-        spread_lie = np.sqrt(self.spread(division, ratings, rest) ** 2 + standing.variance)
+        left = rest + standing.share * HOLE
+        with_lie = standing.to_par + self.expected(division, ratings, field, left) + week * left
+        spread_lie = np.sqrt(spread_over(rest) ** 2 + standing.variance)
         return np.where(standing.known, with_lie, expected), np.where(standing.known, spread_lie, spread)
+
+    def _week(self, division: str, ratings, form: Form):
+        """(strokes a round each player's week is worth, their spread over r rounds).
+
+        The spread this model draws an event with is two things at once: a week
+        that lasts the event (standard deviation `form`) and luck that starts
+        again every round. Over FORM_ROUNDS rounds they add up to spread_level.
+        A player's strokes beyond their rating so far are split between the two
+        in proportion, so the more they have played the more of it is the week,
+        and the less there is left to learn about it.
+        """
+        week = self.form[division] ** 2
+        luck = self.spread_level ** 2 - FORM_ROUNDS * week
+        known = form.played * week / (form.played * week + luck)
+        beyond = form.strokes - self.expected(division, ratings, form.against, form.played)
+        level = np.where(form.played > 0, known * beyond / np.where(form.played > 0, form.played, 1.0), 0.0)
+
+        def spread(rounds):
+            scale = self.spread(division, ratings, 1.0) / self.spread_level
+            return scale * np.sqrt(rounds ** 2 * week * (1 - known) + rounds * luck)
+        return level, spread
 
     def flat_spread(self, rounds):
         """The spread where rating does not shape it: doubles teams, the Worlds
@@ -152,6 +198,8 @@ class ScoreModel:
                 f"{d} " + "/".join(f"{w:g}" for w in self.lag[d].values()) for d in DIVISIONS))
         if self.lies:
             parts.append("lies on the hole in play")
+        if self.form is not None:
+            parts.append("in-event form " + "/".join(f"{self.form[d]:g}" for d in DIVISIONS))
         return "; ".join(parts)
 
     def bundle(self, division: str) -> dict:

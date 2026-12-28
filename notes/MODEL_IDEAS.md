@@ -1016,6 +1016,45 @@ have one (the gain grows about in proportion, so that is where it clears 1%) and
 is at odds. The caches from the 2026 season's last live rounds may still hold such
 sheets; the same command would settle it sooner.
 
+## 5. The week a player is having (2026-12-28)
+
+**Status:** tested, missed its bar, not in the live forecast. `ScoreModel.form`
+holds the formula; nothing in the live path fills it in.
+
+A good week lasts. The variance a player's rounds share beyond their rating is
+a week of about 1.6 strokes a round (1.58 MPO, 1.62 FPO), some 12-14% of the
+spread in three-round results; anything course-specific is 1-3%, at most 5-6%
+(the same player at the same course, 2025 against 2026). The live model counts
+strokes gained and then projects from rating alone.
+
+`python -m dgpt.formreplay` replays 90 event-divisions of 48 tournaments on real
+tee times, the size of a week fitted on earlier events only. The bar, set
+first: 1% off the winner score, interval clear of zero, brier and score no worse.
+
+| change against today | winner, -log P | brier | final score, RMSE |
+|---|---|---|---|
+| all | +0.0082 [-0.0320, +0.0515] | +0.0076 [-0.0058, +0.0212] | -0.0771 [-0.0946, -0.0595] |
+| MPO | -0.0397 [-0.0882, +0.0128] | -0.0082 [-0.0259, +0.0102] | -0.0554 [-0.0811, -0.0300] |
+| FPO | +0.0562 [+0.0036, +0.1161] | +0.0234 [+0.0043, +0.0436] | -0.0988 [-0.1302, -0.0685] |
+
+Scores improve by 2.2% and win odds do not; in FPO they get worse. Looking into
+why, after the fact: form carries over for the field and not for leaders. Going
+into the last round, strokes a round beyond rating:
+
+| standing | form predicts | MPO actual | form predicts | FPO actual |
+|---|---|---|---|---|
+| leader (60 / 55) | -0.98 | -0.18 [-0.88, +0.55] | -0.86 | +0.38 [-0.79, +1.58] |
+| 2-5 | -0.71 | -0.76 | -0.57 | -0.38 |
+| 6-15 | -0.45 | -0.69 | -0.21 | -0.19 |
+
+It could be pressure, playing safe with a lead, or chance: there are few leaders.
+Projecting leaders from rating and everyone else with form does not rescue it
+(all -0.0058 [-0.0311, +0.0207]; MPO -0.0430 [-0.0801, -0.0068]; FPO +0.0314
+[+0.0004, +0.0656]). Where it helps is down the board: the error in expected
+finishing place falls 2.1% (-0.1085 of 5.18 places [-0.1383, -0.0781]), in both
+divisions. That was measured after the first run, so the next test, on 2027's
+events, is form for places and points with win odds left as they are.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

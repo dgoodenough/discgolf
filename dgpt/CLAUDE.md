@@ -306,6 +306,10 @@ final rounds (notes/MODEL_IDEAS.md §4). What the status looks like mid-hole has
 been seen yet: `python -m dgpt.lies --check data/cache/flight` reads it off the
 sheets saved during a live event.
 
+`formreplay.py` tests in-event form (`ScoreModel.form`: part of a player's week so
+far carries on) by replaying archived events; it missed its bar and the live path
+never passes it (MODEL_IDEAS §5).
+
 `record.py` is the live model's rating lag (`ScoreModel.lag`, `record.WEIGHT`).
 It takes a player's record against their rating apart the way `lab/lag.py`
 does, with the lab's own code (held to it by `tests/test_record.py`): a tour
@@ -393,7 +397,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 807 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 815 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
