@@ -25,6 +25,10 @@ Trying another model
 3. To ship it, point LIVE at it. The refresh dates the change
    (dgpt/modelchange.py) and the movers panel says so.
 
+A live event asks one more question: `remaining`, the two above for the rounds
+still to play, given where a player's disc lies on the hole they are on
+(dgpt/lies.py). It answers differently only with `lies` switched on.
+
 One thing a new kind of model must also do is reach the browser: `bundle()` is
 all docs/js/sim.js knows about it.
 """
@@ -37,6 +41,25 @@ import numpy as np
 from . import record
 
 DIVISIONS = ("MPO", "FPO")
+HOLE = 1 / 18                 # of a round
+
+
+@dataclass(frozen=True)
+class Standing:
+    """Where each player of a field stands on a hole they have not finished.
+    One entry per player; `known` is False for everyone whose lie is unknown."""
+    known: np.ndarray
+    to_par: np.ndarray        # the hole's expected score from here, against par
+    variance: np.ndarray      # of that score
+    share: np.ndarray         # of the hole's play still to come, 1 (tee) to 0 (in)
+
+    @classmethod
+    def of(cls, n: int, players: dict[int, tuple[float, float, float]]) -> "Standing":
+        """From {index: (to_par, variance, share)} in a field of `n`."""
+        out = cls(np.zeros(n, dtype=bool), np.zeros(n), np.zeros(n), np.ones(n))
+        for i, (to_par, variance, share) in players.items():
+            out.known[i], out.to_par[i], out.variance[i], out.share[i] = True, to_par, variance, share
+        return out
 
 
 @dataclass(frozen=True)
@@ -51,11 +74,14 @@ class ScoreModel:
     lag                 {division: {component: share that carries}} of each
                         player's record against their rating (dgpt/record.py).
                         None: players are drawn at their official rating
+    lies                in a live event, count the throws already made on the
+                        hole being played and where they left the disc
     """
     points_per_stroke: dict
     spread_level: float
     spread_shape: dict | None = None
     lag: dict | None = None
+    lies: bool = False
 
     # ------------------------------------------------- the three questions
 
@@ -84,6 +110,23 @@ class ScoreModel:
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
 
+    def remaining(self, division: str, ratings, field, rounds, standing: Standing | None = None):
+        """(expected, spread) over the `rounds` each player has left of a live
+        event, to add to their score so far.
+
+        A player whose lie is known has the hole they are on taken out of the
+        rounds left and put back as strokes already thrown on it plus what the
+        lie is worth, against par, with that lie's own variance. Their edge over
+        the field on the hole shrinks with the share of it left to play.
+        """
+        expected, spread = self.expected(division, ratings, field, rounds), self.spread(division, ratings, rounds)
+        if not self.lies or standing is None:
+            return expected, spread
+        rest = np.maximum(rounds - HOLE, 0.0)
+        with_lie = standing.to_par + self.expected(division, ratings, field, rest + standing.share * HOLE)
+        spread_lie = np.sqrt(self.spread(division, ratings, rest) ** 2 + standing.variance)
+        return np.where(standing.known, with_lie, expected), np.where(standing.known, spread_lie, spread)
+
     def flat_spread(self, rounds):
         """The spread where rating does not shape it: doubles teams, the Worlds
         play-in, and the pre-event line on a live event. The shape was fitted
@@ -107,6 +150,8 @@ class ScoreModel:
         else:
             parts.append("rating lag " + ", ".join(
                 f"{d} " + "/".join(f"{w:g}" for w in self.lag[d].values()) for d in DIVISIONS))
+        if self.lies:
+            parts.append("lies on the hole in play")
         return "; ".join(parts)
 
     def bundle(self, division: str) -> dict:
@@ -159,6 +204,9 @@ SHAPE_2026 = {
 #   since 2026-12-28, a spread of 4.5: 4.2 was fitted against ratings published
 #   after the rounds, which explain them a little too well
 LIVE = replace(MODEL_2026, spread_level=4.5, spread_shape=SHAPE_2026, lag=record.WEIGHT)
+#
+# Built, graded and switched off: `lies`, the throws made on the hole in play
+# (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.
 
 # Every model the lab grades by name. LIVE has to be one of them.
 MODELS = {"2026": MODEL_2026, "live": LIVE}

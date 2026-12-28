@@ -713,6 +713,8 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
     null total in a later round means not-in-round (withdrawn) rather than
     not-started, and we leave those out.
     """
+    from . import lies   # reads the archive's modules, which read this one
+
     event = fetch_event(tournament_id)
     div = _division(event, division)
     if div is None:
@@ -766,7 +768,7 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
                 continue
             rec = state.setdefault(pdga, {"name": None, "rating": None, "cur": None,
                                           "holes": 0, "wd": False, "place": None,
-                                          "len": {}})
+                                          "len": {}, "lie": None})
             rec["len"][rnd] = _row_length(s, sheet_len[rnd])
             rec["name"] = s.get("Name") or rec["name"]
             rec["rating"] = s.get("Rating") or rec["rating"]
@@ -787,7 +789,11 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
             played = s.get("Played") or (rec["len"][rnd] if s.get("HasRoundScore") else 0)
             active = bool(s.get("HasRoundScore")) or played > 0
             if not active:
-                continue  # not started this round: carry what's accumulated
+                # Not started this round: carry what's accumulated. Their
+                # opening tee shot may be on the sheet before any hole is.
+                rec["lie"] = lies.read(s, sheet) or rec["lie"]
+                continue
+            rec["lie"] = lies.read(s, sheet)
             rtp, topar = s.get("RoundtoPar"), s.get("ToPar")
             if rtp is not None:
                 rec["cur"] = (rec["cur"] or 0.0) + float(rtp)
@@ -836,6 +842,10 @@ def live_field(tournament_id: int, division: str) -> dict[int, dict] | None:
             # over holes actually played, as at every other event. The sheet's
             # own total and RunningPlace are cur + adv.
             "adv": adv.get(pdga, 0.0),
+            # Where their disc lies on a hole not scored yet, only when the
+            # sheet says so in terms lies.read recognises. No part of `cur` or
+            # `thru`; only the projection may use it (ScoreModel.lies).
+            **({"lie": r["lie"]} if r["lie"] and planned > holes else {}),
         }
     return out or None
 

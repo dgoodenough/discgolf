@@ -53,6 +53,7 @@ FIELDS = ["season", "tournament_id", "division", "round", "pdga_number", "state"
 # The feed's zoneId. C1 is 33 ft (10 m) and C2 66 ft; PDGA's "parked" is C1
 # inside 11 ft. 1, 2, 3, 4 and 6 are confirmed against its own hole-breakdowns.
 FAIRWAY, OFF_FAIRWAY, C1, C2, TARGET, OB, HAZARD = 1, 2, 3, 4, 5, 6, 7
+# 12 has no name anywhere read so far; it is always penalised and replayed (dgpt/lies.py).
 TEE, DROP_ZONE, PENALTY = 9, 10, 11
 WORKERS = 4
 PACE = 0.2                      # seconds between requests, across the workers

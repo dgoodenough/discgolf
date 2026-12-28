@@ -289,7 +289,22 @@ than "field drift".
 `throws.py` reads where every throw of an archived card landed (PDGA Live's public
 throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:
 `python -m dgpt.throws --season 2026`, resumable. A hole is kept only if its
-throws and penalties add up to its score.
+throws and penalties add up to its score. **The feet in it leak the outcome**: a
+made putt always has its distance, a missed one mostly not, so never condition on
+feet (or on their absence) without `lies._logs_misses`.
+
+`lies.py` is the lie on the hole being played: `read` takes it from
+`PlayerThrowStatus` on the round sheet `live_field` already fetches (no extra
+request; `live_field` adds it as `lie`, never in `cur` or `thru`), and
+`data/lie_strokes.csv` says what each lie is worth (refit: `python -m dgpt.lies`).
+`ScoreModel.remaining` is the only place it enters a score, and only with
+`ScoreModel.lies`, **off as shipped**: add `lies=True` to `scoremodel.LIVE` to turn
+it on (`signature()` then says so, and the refresh dates it). It covers singles,
+odds-only events and the Cup, not the doubles teams. Anything unrecognised is no
+lie, which is exactly the forecast without it. `liereplay.py` grades it on archived
+final rounds (notes/MODEL_IDEAS.md §4). What the status looks like mid-hole has not
+been seen yet: `python -m dgpt.lies --check data/cache/flight` reads it off the
+sheets saved during a live event.
 
 `record.py` is the live model's rating lag (`ScoreModel.lag`, `record.WEIGHT`).
 It takes a player's record against their rating apart the way `lab/lag.py`
@@ -378,7 +393,7 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
 
 ## Tests
 
-`python -m pytest tests -q` — 756 tests, ~45s, gates every PR. The suite's
+`python -m pytest tests -q` — 807 tests, ~45s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).
