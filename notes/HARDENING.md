@@ -124,10 +124,22 @@ pattern across them, not any single bug, is what this backlog addresses.
     `publish-docs.yml` their own groups (they gate on `live_events()`
     instead, which can only cost a superseded force-push), and by making
     the yield verify a queued successor exists and fail the run when it
-    does not. The residual gap is that failing is all it can do: without a
-    PAT the loop cannot dispatch its own successor, so a missing successor
-    is still a stall — just a loud one, ~20 minutes earlier than the hard
-    timeout would have made it.
+    does not. That check was itself wrong, see 12.
+
+12. **The successor check cried wolf at every yield.** It counted runs with
+    status `queued`, but a run waiting on a concurrency group is `pending`,
+    so it always found none and failed the run. All 31 long runs that went
+    red from 2026-10-08 to 2026-10-19 ended that way, and nearly every one
+    had a successor that started within seconds: about four false alarms a
+    day, hiding any real one. Item 11 also said the loop could not dispatch
+    its own successor without a PAT. It can: `workflow_dispatch` is a
+    documented exception to the rule that `GITHUB_TOKEN` events start no
+    runs. Fixed 2026-12-28: the yielding run dispatches its successor and
+    confirms it exists (`.github/dispatch-successor.sh`, first written for
+    #56 after a 3h16m gap at Worlds on 2026-08-27), and a crash or an
+    invariant alert, which end the run and so the loop, restart it the same
+    way, at most once per 30 minutes. What still rides on the cron: starting
+    the loop when play begins, and recovery if the runner itself dies.
 
 ## The plan
 
