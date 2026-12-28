@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from dgpt import evaluate, scorecard
+from dgpt import evaluate, liveodds, racecal, scorecard
 
 
 def snap(date, pdga, rank, **p):
@@ -149,6 +149,8 @@ def paths(monkeypatch, tmp_path):
     monkeypatch.setattr(scorecard, "OUT", docs / "scorecard.json")
     monkeypatch.setattr(scorecard, "OUTCOMES", tmp_path / "outcomes.json")
     monkeypatch.setattr(scorecard, "HISTORY_DIR", tmp_path)
+    monkeypatch.setattr(racecal, "LEDGER", tmp_path / "win_calibration.csv")
+    monkeypatch.setattr(liveodds, "HISTORY", tmp_path / "live_odds.csv")
     return tmp_path
 
 
@@ -178,8 +180,8 @@ def test_write_json_with_nothing_decided(paths):
     msg = scorecard.write_json()
     assert "0 markets graded" in msg
     card = json.loads((paths / "docs" / "scorecard.json").read_text())
-    assert card["mpo"]["markets"] == [] and len(card["mpo"]["pending"]) == 5
+    assert card["mpo"]["markets"] == [] and len(card["mpo"]["pending"]) == 6
 
 
 def test_markets_cover_everything_evaluate_grades():
-    assert {col for col, *_ in scorecard.MARKETS} == set(evaluate.OUTCOMES)
+    assert {col for col, *_ in scorecard.MARKETS + scorecard.CURVE_MARKETS} == set(evaluate.OUTCOMES)

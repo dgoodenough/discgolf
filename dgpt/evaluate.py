@@ -46,8 +46,11 @@ OUTCOMES = {
     "p_gmc": "made_gmc",
     "p_mvp": "made_mvp",
     "p_cup_win": "won_cup",
+    "p_first": "finished_first",
+    "p_mvp_qual": "mvp_bid",
 }
-ACTUAL_COLS = ["auto_bid", "made_cup", "made_gmc", "made_mvp", "won_cup"]
+ACTUAL_COLS = ["auto_bid", "made_cup", "made_gmc", "made_mvp", "won_cup",
+               "finished_first", "mvp_bid"]
 
 
 def load_history(division: str, season: int | None = None) -> list[dict]:
@@ -121,6 +124,7 @@ def actuals_from_bundle(bundle: dict, hist: list[dict]) -> dict[int, dict]:
         out[n] = {
             "pdga_number": n, "auto_bid": int(p["p_cut"]), "made_cup": int(p["p_champ"]),
             "made_gmc": gmc.get(n, 0), "made_mvp": mvp.get(n, 0), "won_cup": int(p["p_cup_win"]),
+            "finished_first": int(p.get("p_first", 0)), "mvp_bid": int(p.get("p_mvp_qual", 0)),
         }
     for r in hist:
         n = int(r["pdga_number"])

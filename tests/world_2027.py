@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dgpt import (config, export, fields, invariants, live_api, liveodds, movers, points,
-                  priorseason, project, ratings, schedule, scorecard, sideodds, snapshot,
+                  priorseason, project, racecal, ratings, schedule, scorecard, sideodds, snapshot,
                   swings)
 from tests.conftest import event_payload, finished_sheet, round_payload
 
@@ -114,6 +114,7 @@ def setup(tmp_path, monkeypatch, fake_api, days: dict[int, int], *,
     monkeypatch.setattr(liveodds, "OUT", docs_data / "liveodds.json")
     monkeypatch.setattr(swings, "LEDGER", data_dir / "hole_swings.csv")
     monkeypatch.setattr(swings, "OUT", docs_data / "swings.json")
+    monkeypatch.setattr(racecal, "LEDGER", data_dir / "win_calibration.csv")
     monkeypatch.setattr(scorecard, "APP_DATA", docs_data)
     monkeypatch.setattr(scorecard, "OUT", docs_data / "scorecard.json")
     monkeypatch.setattr(scorecard, "OUTCOMES", tmp_path / "predictions" / "outcomes.json")

@@ -58,7 +58,8 @@ standings.compute()     per division, from banked results
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
 swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
-scorecard.write_json()  predictions/outcomes.json + docs/data/scorecard.json, never fatal
+scorecard.write_json()  predictions/outcomes.json + data/win_calibration.csv (racecal)
+                        + docs/data/scorecard.json, never fatal
 capture()               data/ratings_archive.csv, data/round_quality.csv:
                         append-only offseason records, never fatal
 tourplan.export()       docs/data/tourplan.json, offline, never fatal
@@ -121,6 +122,12 @@ swallows its own failures, like `asis.run`.
 records who it happened for in `predictions/outcomes.json`, never rewriting a
 recorded market, then grades only the snapshots taken while that market was
 still open, against the naive "if the season ended today" forecast.
+`racecal.py` is the same for the in-play event-win odds, which are in
+`data/live_odds.csv` rather than the snapshots: each finished event's odds are
+cut into per-band counts in `data/win_calibration.csv` before
+`liveodds.KEEP_EVENTS` prunes them, and `scorecard.json` carries the season's
+total under `<div>.curves` (curve only, no Brier table row; the MVP Bid is
+there too, having no naive forecast to beat).
 `swings.py` cuts the biggest single-hole win-probability swings out of
 `data/live_odds.csv` into `data/hole_swings.csv`, which keeps an event's top
 swings after `liveodds.KEEP_EVENTS` prunes it — that ledger is the season
@@ -214,6 +221,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
   `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
+  `data/win_calibration.csv`,
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `predictions/history_*.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/final_<season>_<div>.json`,
   `predictions/flagged_snapshots.csv` and `predictions/outcomes.json` are read
@@ -222,7 +230,7 @@ rating-drift fit; its sampler runs only when `season2027.RATING_DRIFT` is on).
 
 ## Tests
 
-`python -m pytest tests -q` — 513 tests, ~7s, gates every PR. The suite's
+`python -m pytest tests -q` — 522 tests, ~7s, gates every PR. The suite's
 reference season is 2026 (`tests/conftest.py` switches to it); 2027 tests
 opt in with the `season_2027` fixture, and `tests/world_2027.py` is the
 2027-shaped world (calendar build, Ivy Hill / KC, the invited USDGC).

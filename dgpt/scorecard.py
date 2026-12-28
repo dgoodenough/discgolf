@@ -56,7 +56,7 @@ import datetime as dt
 import json
 from collections import defaultdict
 
-from . import config, evaluate
+from . import config, evaluate, racecal
 
 APP_DATA = config.REPO_ROOT / "docs" / "data"
 OUT = APP_DATA / "scorecard.json"
@@ -72,7 +72,16 @@ MARKETS = (
     ("p_gmc", "field", "GMC field", "gmc_cut"),
     ("p_mvp", "field", "MVP Open field", "mvp_cut"),
     ("p_cup_win", "cup", "Win the Powerball Cup", None),
+    ("p_first", "standings", "No. 1 seed", None),
 )
+# Graded for the reliability curve only. "If the season ended today" has no
+# answer for a bid earned by a finish at one event, so there is no skill to
+# report and it stays out of the market table.
+CURVE_MARKETS = (
+    ("p_mvp_qual", "standings", "MVP Bid", "mvp_perf"),
+)
+CURVE_FIELDS = ("through", "first", "outcome_players", "n_snapshots", "n_forecasts", "n_players",
+                "bins", "zero", "one")
 FIELD_TID = {"p_gmc": "gmc_tid", "p_mvp": "mvp_tid"}
 
 BINS = 10
@@ -146,7 +155,7 @@ def resolve(bundle: dict, hist: list[dict]) -> dict[str, dict]:
     """Every market that is decided in this bundle, keyed by actuals column."""
     meta = bundle.get("meta") or {}
     out = {}
-    for col, kind, _label, kkey in MARKETS:
+    for col, kind, _label, kkey in MARKETS + CURVE_MARKETS:
         act = evaluate.OUTCOMES[col]
         if kind == "standings":
             r = _resolve_standings(bundle, col, {"championship"})
@@ -268,7 +277,10 @@ def grade(hist: list[dict], col: str, res: dict) -> dict | None:
     }
 
 
-def build(store: dict, season: int, histories: dict[str, list[dict]]) -> dict:
+def build(store: dict, season: int, histories: dict[str, list[dict]],
+          races: list[dict] = ()) -> dict:
+    """`races` is racecal's ledger: the in-play event-win odds, which are not
+    in the snapshots and are graded on their own."""
     out = {"generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
            "season": season}
     for div, hist in histories.items():
@@ -283,14 +295,25 @@ def build(store: dict, season: int, histories: dict[str, list[dict]]) -> dict:
                 markets.append({"key": col, "label": label, **g})
             else:
                 pending.append(label)
-        out[div] = {"markets": markets, "pending": pending}
+        curves = []
+        race = racecal.curve(races, season, div)
+        if race:
+            curves.append({"key": "event_win", "label": "Win the event in progress", **race})
+        for col, _kind, label, _k in CURVE_MARKETS:
+            act = evaluate.OUTCOMES[col]
+            g = grade(rows, col, recorded[act]) if act in recorded else None
+            if g:
+                curves.append({"key": col, "label": _label(col, label, season),
+                               **{k: g[k] for k in CURVE_FIELDS}})
+        out[div] = {"markets": markets, "pending": pending, "curves": curves}
     return out
 
 
 def _label(col: str, label: str, season: int) -> str:
     """A playoff market's label is the season's own playoff (p_gmc / p_mvp
-    are the first and second playoff by role: 2027's Ivy Hill and KC)."""
-    slot = {"p_gmc": "gmc", "p_mvp": "mvp"}.get(col)
+    are the first and second playoff by role: 2027's Ivy Hill and KC), and so
+    is the bid earned at the second one."""
+    slot = {"p_gmc": "gmc", "p_mvp": "mvp", "p_mvp_qual": "mvp"}.get(col)
     if not slot:
         return label
     from . import season as _season
@@ -301,7 +324,7 @@ def _label(col: str, label: str, season: int) -> str:
     p = next((p for p in spec.playoffs if p.get("legacy") == slot), None)
     if not p or not p.get("short_name"):   # 2026: the labels above are its own
         return label
-    return f"{p.get('short') or p['short_name']} field"
+    return f"{p.get('short') or p['short_name']} {'bid' if col == 'p_mvp_qual' else 'field'}"
 
 
 def _load_hist(division: str, season: int | None = None) -> list[dict]:
@@ -325,11 +348,13 @@ def write_json() -> str:
     try:
         store = load_outcomes()
         season, changed = config.SEASON, False
+        bundles = {}
         for div in ("mpo", "fpo"):
             path = APP_DATA / f"{div}.json"
             if not path.exists():
                 continue
             bundle = json.loads(path.read_text(encoding="utf-8"))
+            bundles[div] = bundle
             season = int((bundle.get("meta") or {}).get("season", season))
             hist = _load_hist(div, season)   # the bundle's own season's snapshots
             found = resolve(bundle, _season_rows(hist, season))
@@ -343,11 +368,16 @@ def write_json() -> str:
         graded = [int(s) for s, divs in store.items() if any(divs.values())]
         season = max(graded) if graded else season
         histories = {div: _load_hist(div, season) for div in ("mpo", "fpo")}
-        card = build(store, season, histories)
+        note = ""
+        try:
+            races = racecal.update(bundles)
+        except Exception as e:  # noqa: BLE001 - one curve; the rest of the card stands
+            races, note = [], f" (event-win curve skipped: {type(e).__name__}: {e})"
+        card = build(store, season, histories, races)
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(card, separators=(",", ":")), encoding="utf-8")
         n = sum(len(card[d]["markets"]) for d in ("mpo", "fpo"))
-        return f"scorecard: {season}, {n} markets graded{' (new outcomes recorded)' if changed else ''}"
+        return f"scorecard: {season}, {n} markets graded{' (new outcomes recorded)' if changed else ''}{note}"
     except Exception as e:  # noqa: BLE001 - never fails the publish
         return f"scorecard: skipped ({type(e).__name__}: {e})"
 

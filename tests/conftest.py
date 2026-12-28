@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from dgpt import (config, export, fields, invariants, live_api, liveodds, movers, points,
-                  project, ratings, roundquality, schedule, scorecard, season2027, sideodds,
+                  project, racecal, ratings, roundquality, schedule, scorecard, season2027, sideodds,
                   snapshot, swings)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
@@ -269,6 +269,7 @@ def tiny_world(tmp_path, fake_api, monkeypatch) -> World:
     monkeypatch.setattr(liveodds, "OUT", docs_data / "liveodds.json")
     monkeypatch.setattr(swings, "LEDGER", data_dir / "hole_swings.csv")
     monkeypatch.setattr(swings, "OUT", docs_data / "swings.json")
+    monkeypatch.setattr(racecal, "LEDGER", data_dir / "win_calibration.csv")
     monkeypatch.setattr(scorecard, "APP_DATA", docs_data)
     monkeypatch.setattr(scorecard, "OUT", docs_data / "scorecard.json")
     monkeypatch.setattr(scorecard, "OUTCOMES", tmp_path / "predictions" / "outcomes.json")
