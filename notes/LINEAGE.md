@@ -34,7 +34,8 @@ FETCHED       live_api (normalize, cache)  schedule.build  ratings  refresh_offi
 BETWEEN RUNS  schedule_live_2027.csv  side_events_2027.csv  current_ratings.json
               player_countries.csv  official_<div>.csv  live_signature.txt
               final_2026_<div>.json  schedule_2026.csv  tourplan/*
-              CI cache (evictable): results/, live/, flight/, amplan_events.json
+              CI cache (evictable): results/, live/, flight/, amplan_events.json,
+              events_<year>.json
                  |
 COMBINED      points engine, fields, standings.compute, banked, postseason ladder,
               record (data/archive/ -> rating lag -> model ratings, only while RATING_RECORD is on),
@@ -66,7 +67,10 @@ READ BY       forecast table, row what-if, What's left, Event odds, swings, move
 ```
 
 The forecast's data meets in one place, `simulate.run`. The planners
-(`tourplan`, `amplan`) share nothing with the forecast but the site branch.
+(`tourplan`, `amplan`) share nothing with the forecast but the site branch and,
+since 2026-12-27, the 2027 calendar: `tourplan` reads its DGPT stops and majors
+from `schedule_2027.csv` and `schedule_live_2027.csv`. Their map and home finder
+read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 
 ## Where it rests
 
@@ -75,7 +79,7 @@ The forecast's data meets in one place, `simulate.run`. The planners
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
 | tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv`), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | `RATING_PTS_PER_STROKE`, `ROUND_SD` (copied in from `calibrate`), `LIVE` in `seasons.js` |
-| CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
+| CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `events_<year>.json` (finished years, for the planners' likely repeats), `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |
 | git history | every version of `current_ratings.json` (`ratingdrift` reads it) |
 | written, never read | `data/standings_<div>_<season>.csv`, `results/<season>/projections_<div>.csv` |
@@ -343,6 +347,10 @@ so a planner event can't be linked to the forecast or to its PDGA page.
 
 *Suggested:* carry the PDGA `tournament_id` into `events_2027.csv` from the
 REST listing, which has every sanctioned event.
+
+*Partly done 2026-12-27:* the planner's DGPT stops, majors and JomezPro stops
+now come from the calendar, with the PDGA ids the refresh links in. The other
+A-tiers are still the scrape's, with no id.
 
 #### 20. Names and docstrings that outlived the rollover
 
