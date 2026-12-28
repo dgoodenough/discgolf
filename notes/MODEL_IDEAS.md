@@ -867,6 +867,26 @@ use no lengths, and their grades and weights did not move.
   - `green_ob` 0.58 [+0.15, +0.81] and `carry` 0.56 [+0.21, +0.79] in FPO, which
     no longer clear zero once wooded holes are taken out too.
   - `ob_tight`: nothing in either division.
+- **Throw data (`notes/LAB_THROWS.md`, 2026-12-28): how a player scored does not
+  beat what they scored, before an event.** Every throw of 24,000 cards, both
+  seasons. Splitting recent strokes beyond the rating into long game, putting and
+  chance loses 0.0010 to the same strokes whole in both divisions (MPO [-0.0028,
+  +0.0006], FPO [-0.0048, +0.0027]); the bar, set first, was a clear gain in one.
+  The parts themselves are very real: 2025 against 2026, putting correlates 0.74
+  MPO / 0.70 FPO and the long game 0.60 / 0.60, where the whole does 0.05 / 0.31.
+  Once a rating is fixed the parts trade off, so they cancel in a total. Some of
+  that trade is the measure's: a longer putt counts as worse putting, since the
+  feed's distances cannot be used (`dgpt/throws.py`). FPO penalty avoidance is a
+  skill (0.71); MPO's is mostly luck (0.23), and throw-ins are luck in both.
+- **Hole traits add up, hole by hole.** Each player's wooded, right, left and long
+  par 4 tendencies from earlier events on other courses, summed over a hole's
+  traits, against how they then split their strokes between holes at the next
+  event: slope 0.89 [+0.60, +1.18] MPO (15 events), 0.90 [+0.45, +1.32] FPO (12),
+  where 1 is a perfectly sized forecast. Small, about 0.02 strokes a hole. On long
+  wooded par 4s bending right it holds in MPO (2.02 [+1.16, +2.78], so undersized)
+  and not in FPO (-0.67 [-2.45, +1.63]). The skill sizes used were measured on both
+  seasons, a little look-ahead, and it was a one-off script. A case for single-hole
+  odds, not event odds.
 - **OB, water, mando, island, hazard**: no gain, on 43 MPO and 44 FPO annotated
   events since every map and book was read (14 and 8 before). None is worth more
   collecting.

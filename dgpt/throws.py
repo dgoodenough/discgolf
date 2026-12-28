@@ -20,6 +20,11 @@ basket, `5` the throw that went in, `6+1>10` one out of bounds for a one-stroke
 penalty, played next from the drop zone. Nothing the feed says about a throw
 is dropped but its database id. An empty hole is one nobody recorded.
 
+The feet are not missing at random. Scorers fill them in with the make: over
+2025 and 2026 every made putt has its distance and only a third of the missed
+ones do. A make rate by distance, or "distance unknown" as an input,
+therefore leaks the result. Use the zone.
+
 `state` is `full` (every played hole's throws and penalties add up to the
 hole's score), `part` (some holes are missing or do not add up; those holes
 are left empty), or `none` (the feed has nothing for the card). A failed

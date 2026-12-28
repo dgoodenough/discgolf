@@ -83,6 +83,7 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 
 | how long it lives | what |
 |---|---|
+| tracked on main, written by hand | `data/archive/<season>/throws.csv` (PDGA's throw feed, `python -m dgpt.throws --season <season>`; read only by `dgpt/lab/throwtest.py`) |
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
 | tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | the score models in `scoremodel.py` (numbers from `calibrate` and the lab), `LIVE` in `seasons.js` |
