@@ -17,10 +17,12 @@ Three pieces:
    - auto bid, Cup field — every non-championship event is complete and the
      bundle's own column is all 0/1 (the standings are final);
    - Cup win — the Cup is complete and `p_cup_win` is all 0/1;
-   - GMC field, MVP Open field — the event is complete, and the field is read
-     back from the snapshot history: the pipeline pins `p_gmc`/`p_mvp` to 0/1
-     the moment the signup list is final and zeroes them once the event is
-     played, so the last all-0/1 block with anyone in it IS the field.
+   - the playoff points cuts — the playoff is complete, and who was inside
+     its cut is read back from the snapshot history. The history's
+     `p_gmc`/`p_mvp` are P(inside that playoff's points cut), not P(in its
+     field) as the bundle's columns of those names are: they lock to 0/1 once
+     every event before the playoff is banked and fall to 0 once it is
+     played, so the last all-0/1 block with anyone in it is who made the cut.
 
    Recording them is what lets the scorecard outlive the season: next year's
    bundle says nothing about 2026, and the history alone cannot say who won
@@ -69,8 +71,8 @@ HISTORY_DIR = config.REPO_ROOT / "predictions"
 MARKETS = (
     ("p_champ", "standings", "Powerball Cup field", "field_size"),
     ("p_cut", "standings", "Automatic Cup bid", "cut"),
-    ("p_gmc", "field", "GMC field", "gmc_cut"),
-    ("p_mvp", "field", "MVP Open field", "mvp_cut"),
+    ("p_gmc", "field", "GMC points cut", "gmc_cut"),
+    ("p_mvp", "field", "MVP Open points cut", "mvp_cut"),
     ("p_cup_win", "cup", "Win the Powerball Cup", None),
     ("p_first", "standings", "No. 1 seed", None),
 )
@@ -119,7 +121,8 @@ def _resolve_standings(bundle: dict, col: str, final_cls: set[str] | None) -> di
 
 
 def _resolve_field(hist: list[dict], bundle: dict, col: str) -> dict | None:
-    """A playoff field, read back from the snapshot history (module docstring)."""
+    """Who was inside a playoff's points cut, read back from the snapshot
+    history (module docstring)."""
     tid = (bundle.get("meta") or {}).get(FIELD_TID[col])
     ev = next((r for r in bundle.get("schedule") or [] if r.get("tid") == tid), None)
     if not ev or not ev.get("completed"):
@@ -148,7 +151,7 @@ def _resolve_field(hist: list[dict], bundle: dict, col: str) -> dict | None:
     if i == 0:
         return None   # the field was set before the first snapshot: nothing to grade
     return {"yes": sorted(yes), "through": dates[i - 1],
-            "set": dates[i], "source": "snapshot history (field as published)"}
+            "set": dates[i], "source": "snapshot history (points cut once settled)"}
 
 
 def resolve(bundle: dict, hist: list[dict]) -> dict[str, dict]:
@@ -206,6 +209,15 @@ def actuals_for(store: dict, season: int, division: str) -> dict[int, dict]:
 
 def _season_rows(hist: list[dict], season: int) -> list[dict]:
     return [r for r in hist if r["snapshot_date"][:4] == str(season)]
+
+
+def _trusted(hist: list[dict], division: str) -> tuple[list[dict], dict[str, str]]:
+    """(rows to grade, {date: reason} left out): the days evaluate flags —
+    publish-gate checks that could not run, and the hand-kept list of known-bad
+    days in predictions/flagged_snapshots.csv — are not forecasts of record."""
+    present = {r["snapshot_date"] for r in hist}
+    flagged = {d: why for d, why in evaluate.flagged_dates(hist, division).items() if d in present}
+    return [r for r in hist if r["snapshot_date"] not in flagged], flagged
 
 
 def grade(hist: list[dict], col: str, res: dict) -> dict | None:
@@ -285,7 +297,7 @@ def build(store: dict, season: int, histories: dict[str, list[dict]],
            "season": season}
     for div, hist in histories.items():
         recorded = (store.get(str(season)) or {}).get(div) or {}
-        rows = _season_rows(hist, season)
+        rows, flagged = _trusted(_season_rows(hist, season), div)
         markets, pending = [], []
         for col, _kind, label, _k in MARKETS:
             label = _label(col, label, season)
@@ -305,14 +317,15 @@ def build(store: dict, season: int, histories: dict[str, list[dict]],
             if g:
                 curves.append({"key": col, "label": _label(col, label, season),
                                **{k: g[k] for k in CURVE_FIELDS}})
-        out[div] = {"markets": markets, "pending": pending, "curves": curves}
+        out[div] = {"markets": markets, "pending": pending, "curves": curves,
+                    "excluded": [{"date": d, "reason": why} for d, why in sorted(flagged.items())]}
     return out
 
 
 def _label(col: str, label: str, season: int) -> str:
     """A playoff market's label is the season's own playoff (p_gmc / p_mvp
-    are the first and second playoff by role: 2027's Ivy Hill and KC), and so
-    is the bid earned at the second one."""
+    are the first and second playoff's points cuts by role: 2027's Ivy Hill
+    and KC), and so is the bid earned at the second one."""
     slot = {"p_gmc": "gmc", "p_mvp": "mvp", "p_mvp_qual": "mvp"}.get(col)
     if not slot:
         return label
@@ -324,7 +337,7 @@ def _label(col: str, label: str, season: int) -> str:
     p = next((p for p in spec.playoffs if p.get("legacy") == slot), None)
     if not p or not p.get("short_name"):   # 2026: the labels above are its own
         return label
-    return f"{p.get('short') or p['short_name']} {'bid' if col == 'p_mvp_qual' else 'field'}"
+    return f"{p.get('short') or p['short_name']} {'bid' if col == 'p_mvp_qual' else 'points cut'}"
 
 
 def _load_hist(division: str, season: int | None = None) -> list[dict]:
@@ -357,7 +370,7 @@ def write_json() -> str:
             bundles[div] = bundle
             season = int((bundle.get("meta") or {}).get("season", season))
             hist = _load_hist(div, season)   # the bundle's own season's snapshots
-            found = resolve(bundle, _season_rows(hist, season))
+            found = resolve(bundle, _trusted(_season_rows(hist, season), div)[0])
             changed |= record_outcomes(store, season, div, found)
         if changed:
             OUTCOMES.write_text(json.dumps(store, indent=1, sort_keys=True) + "\n", encoding="utf-8")

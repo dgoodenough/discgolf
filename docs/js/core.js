@@ -444,4 +444,4 @@ const hrs = (min) => (min / 60).toFixed(min < 600 ? 1 : 0) + " h";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-export { $, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hasDetail, hm, hrs, loadDetail, loadDiv, ordinal, playoffNames, plural, readHash, setSeason, src, state, storeKey, updatedAt, writeHash };
+export { $, DEFAULT_SORT, agoText, bust, dateRange, esc, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, fmtStroke, hasDetail, hm, hrs, loadDetail, loadDiv, ordinal, playoffNames, plural, readHash, setSeason, src, state, storeKey, updatedAt, writeHash };

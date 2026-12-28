@@ -89,8 +89,8 @@ def paths(monkeypatch, tmp_path):
     monkeypatch.setattr(swings, "LEDGER", tmp_path / "hole_swings.csv")
     monkeypatch.setattr(swings, "OUT", tmp_path / "swings.json")
     monkeypatch.setattr(liveodds, "HISTORY", tmp_path / "live_odds.csv")
-    monkeypatch.setattr(swings, "_event_names", lambda: {"1": "Test Open"})
-    monkeypatch.setattr(swings, "_side_tids", lambda: set())
+    monkeypatch.setattr(swings, "_event_names", lambda ctx=None: {"1": "Test Open"})
+    monkeypatch.setattr(swings, "_side_tids", lambda ctx=None: set())
     return tmp_path
 
 

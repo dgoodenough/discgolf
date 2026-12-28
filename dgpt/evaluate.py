@@ -39,7 +39,8 @@ from collections import defaultdict
 
 from . import config
 
-# prediction column -> actuals column
+# prediction column -> actuals column. made_gmc / made_mvp are "inside that
+# playoff's points cut" (the history's p_gmc / p_mvp), not "in its field".
 OUTCOMES = {
     "p_champ": "made_cup",
     "p_cut": "auto_bid",

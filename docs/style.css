@@ -222,6 +222,8 @@ tbody tr.detail > td { background: var(--chrome-2, var(--paper-2)) !important; p
 .table-ledger td .pos { color: var(--pos); }
 .table-ledger td .pend { color: var(--pend); }
 .table-ledger td .neg { color: var(--neg); }
+/* an estimated age (a range from PDGA records) against a published one */
+.age-est { font-style: italic; white-space: nowrap; }
 .asis { white-space: nowrap; }
 .asis-mv, .asis-cup { font-size: .7em; margin-left: 2px; }
 /* at phone width the rank and its colour carry it; the move and tag are in the tap-tip */
@@ -438,7 +440,7 @@ td.msparkcell { width: 84px; padding-top: 3px; padding-bottom: 3px; }
    not good or bad news, and the row's arrow already carries the direction */
 .driver-tag { display: inline-block; font-size: var(--fs-caption); padding: 0 5px; white-space: nowrap;
               border: 1px dashed var(--grid-strong); border-radius: var(--radius); color: var(--ink-2); }
-.driver-tag.drv-field-drift { color: var(--ink-3); }
+.driver-tag.drv-field-drift, .driver-tag.drv-model-change { color: var(--ink-3); }
 
 /* ==========================================================================
    "What's left" view. Colour keeps its Ledger meaning throughout: green =

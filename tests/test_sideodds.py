@@ -227,9 +227,11 @@ def test_a_live_points_event_outranks_an_odds_only_one(side, fake_api, monkeypat
     cup = config.TID_CHAMPIONSHIP
     monkeypatch.setattr(schedule, "load", lambda: [
         {"tournament_id": cup, "name": "DGPT Powerball Cup", "cls": "championship"}])
+    # the Cup is live; of the odds-only rows, the ones that have started
     monkeypatch.setattr(schedule, "live_events",
-                        lambda rows=None: [{"tournament_id": cup}] if rows is None
-                        else [r for r in rows if r["tournament_id"] != cup and r["start_date"] <= day(0)])
+                        lambda rows=None: [r for r in (rows if rows is not None else schedule.load())
+                                           if r["tournament_id"] == cup
+                                           or r.get("start_date", "9999-12-31") <= day(0)])
 
     class Res:
         pdga_numbers, names = [9001], ["Lead Er"]

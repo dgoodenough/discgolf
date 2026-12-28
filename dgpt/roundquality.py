@@ -100,11 +100,11 @@ def summarize_event(row: dict, division: str, today: str) -> list[dict]:
     return out
 
 
-def record(today: str | None = None) -> str:
+def record(today: str | None = None, ctx=None) -> str:
     """Summarize banked events not yet in OUT; returns a log line."""
     today = today or dt.date.today().isoformat()
     done = _done()
-    todo = [(r, d) for r in schedule.load() if r["completed"]
+    todo = [(r, d) for r in (ctx.schedule if ctx else schedule.load()) if r["completed"]
             for d in ("MPO", "FPO") if r[d.lower()] and (r["tournament_id"], d) not in done]
     rows: list[dict] = []
     events = 0

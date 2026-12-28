@@ -38,7 +38,7 @@ def tight_qual(monkeypatch):
 @pytest.fixture
 def waves_open(monkeypatch):
     """Every registration window has opened, so a staged roster can be final."""
-    monkeypatch.setattr(fields, "_waves_all_open", lambda tid, now=None, division=None: True)
+    monkeypatch.setattr(fields, "_waves_all_open", lambda tid, now=None, division=None, sched=None: True)
 
 
 @pytest.fixture
@@ -59,9 +59,9 @@ def waves_before_gmc(monkeypatch):
     # GMC unplayed, too: the MVP's last phase is gated on its schedule row,
     # which in the real committed schedule is long since `completed`.
     monkeypatch.setattr(fields, "_waves_all_open",
-                        lambda tid, now=None, completed=None, division=None: real(
+                        lambda tid, now=None, completed=None, division=None, sched=None: real(
                             tid, now or pinned, set() if completed is None else completed,
-                            division))
+                            division, sched))
 
 
 # ------------------------------------------------------------ signup lists

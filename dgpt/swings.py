@@ -165,22 +165,23 @@ def payload(ledger: list[dict], season: int, side: set[int] = frozenset()) -> di
     return out
 
 
-def _event_names() -> dict[str, str]:
+def _event_names(ctx=None) -> dict[str, str]:
     from . import schedule, sideodds
     names = {}
-    for r in list(sideodds.load()) + list(schedule.load()):
+    rows = (list(ctx.side) + list(ctx.schedule)) if ctx else list(sideodds.load()) + list(schedule.load())
+    for r in rows:
         names[str(r["tournament_id"])] = r["name"]
     return names
 
 
-def _side_tids() -> set[int]:
+def _side_tids(ctx=None) -> set[int]:
     """Odds-only events (USDGC, Throw Pink): on the board, but marked, since
     they are not part of the points season."""
     from . import sideodds
-    return {int(r["tournament_id"]) for r in sideodds.load()}
+    return {int(r["tournament_id"]) for r in (ctx.side if ctx else sideodds.load())}
 
 
-def write() -> str:
+def write(ctx=None) -> str:
     """Refresh the ledger from the live history and write docs/data/swings.json.
 
     Never raises: the swings board is a side panel on the event-odds tab and
@@ -189,7 +190,7 @@ def write() -> str:
         from . import liveodds
         live_rows = _read(liveodds.HISTORY)
         try:
-            names, side = _event_names(), _side_tids()
+            names, side = _event_names(ctx), _side_tids(ctx)
         except Exception:  # noqa: BLE001 - a name is cosmetic; the ledger keeps the last one
             names, side = {}, set()
         ledger = _read(LEDGER)

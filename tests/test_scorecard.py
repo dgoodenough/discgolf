@@ -165,7 +165,7 @@ def test_write_json_end_to_end(paths):
     card = json.loads((paths / "docs" / "scorecard.json").read_text())
     keys = [m["key"] for m in card["mpo"]["markets"]]
     assert keys == ["p_champ", "p_cut"]
-    assert "GMC field" in card["mpo"]["pending"]
+    assert "GMC points cut" in card["mpo"]["pending"]
     assert json.loads((paths / "outcomes.json").read_text())["2026"]["mpo"]["made_cup"]["yes"] == [1]
     # second run: nothing new to record, same card
     assert "new outcomes" not in scorecard.write_json()
@@ -185,3 +185,25 @@ def test_write_json_with_nothing_decided(paths):
 
 def test_markets_cover_everything_evaluate_grades():
     assert {col for col, *_ in scorecard.MARKETS + scorecard.CURVE_MARKETS} == set(evaluate.OUTCOMES)
+
+
+def test_flagged_days_are_left_out_of_every_grade_and_listed():
+    """A day evaluate flags (here: its publish-gate checks could not run) is not
+    a forecast of record: build() grades around it and says it did."""
+    hist = [
+        snap("2026-09-01", 1, 2, p_champ=0.7), snap("2026-09-01", 2, 1, p_champ=0.3),
+        {**snap("2026-09-02", 1, 2, p_champ=0.0), "checks": "unchecked"},
+        {**snap("2026-09-02", 2, 1, p_champ=1.0), "checks": "unchecked"},
+    ]
+    store = {"2026": {"mpo": {"made_cup": {"yes": [1], "through": "2026-09-27", "k": 1}}}}
+    card = scorecard.build(store, 2026, {"mpo": hist})
+    m = next(m for m in card["mpo"]["markets"] if m["key"] == "p_champ")
+    assert m["by_date"]["d"] == ["2026-09-01"]
+    assert m["brier"] == pytest.approx(0.09)
+    # only days the history holds: the hand-kept list's July 2026 days are not in it
+    assert card["mpo"]["excluded"] == [{"date": "2026-09-02", "reason": "publish-gate checks could not run"}]
+
+
+def test_playoff_markets_say_they_grade_the_points_cut():
+    labels = {col: label for col, _k, label, _m in scorecard.MARKETS}
+    assert labels["p_gmc"].endswith("points cut") and labels["p_mvp"].endswith("points cut")

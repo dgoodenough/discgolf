@@ -22,8 +22,15 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   refresh and fails loudly if we ever drift.
 - **A calibrated simulation.** Scores are drawn from PDGA ratings. I refit
   the model against all 6,667 completed 2026 player-rounds: about 6 rating
-  points equal one stroke per round in MPO (7.3 in FPO), with a 4.2-stroke
-  event-level round spread. Fields use real registration lists where they
+  points equal one stroke per round in MPO (7.3 in FPO), with a 4.5-stroke
+  event-level round spread (refitted on the ratings players held at each
+  2025 and 2026 tour event), narrower for higher-rated players and wider for
+  lower-rated ones. Each player is drawn at a *model rating*: their rating,
+  moved by part of how far they have beaten or trailed it at tour events in
+  the last six months, since PDGA ratings lag. Both were graded walking
+  forward over every 2025 and 2026 tour event, on the ratings players held at
+  the time (`notes/MODEL_IDEAS.md` §3); the ratings shown stay official.
+  Fields use real registration lists where they
   exist and cohort-based participation rates (tour card, European) where
   they don't. The playoffs read their published signup lists and take them
   literally — an entered player is in that field however the standings
@@ -182,6 +189,8 @@ model from cached rounds.
   EuroTour), transcribed by hand into `data/schedule_2027.csv` — it is the
   only source the experimental tabs have
 - [StatMando](https://statmando.com/rankings/dgpt/mpo) for validation only
+- [Ultiworld Disc Golf](https://discgolf.ultiworld.com/2026/08/25/how-old-are-the-competitors-at-the-pdga-pro-world-championships-2026-update/)
+  for player ages (`data/player_ages.csv`), research only for now
 
 Styled with [Ledger](https://github.com/dgoodenough/style). Inspired by
 FiveThirtyEight's sports forecasts.

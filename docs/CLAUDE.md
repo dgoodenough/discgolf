@@ -20,7 +20,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), the season store (`setSeason`, `src`), `playoffNames`, and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
-| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in |
+| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the pipeline's `simulate.RATING_RECORD`), else `rating`, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one (`simulate.SD_BY_RATING`), else `meta.round_sd` |
 | `movers.js` | the biggest-movers panel |
 | `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
 | `theme.js` | the Dark / Light control (standalone; see above) |
@@ -96,6 +96,9 @@ archived (the live one included) is rewritten to live, and a view the season
 lacks to the table. `core.js` documents the grammar. Tab, division and season
 changes push a history entry (Back undoes them); sorting and opening a row
 replace it. Anything that changes one of those must call `writeHash()`.
+Standard / Advanced is not in the hash, so a sort on a column only Advanced
+has opens Advanced (`advOnly` in `forecast.js`), and leaving Advanced resets
+such a sort to the default.
 
 ## Conventions that are load-bearing
 
@@ -191,6 +194,13 @@ source, as_of, counts, untracked}`) come from `dgpt/tourcards.py`. The forecast
 table draws them as the dot before a name (`cardDot` in `cells.js`, opted into
 by passing `meta` to `nameCell`); a bundle without them draws no dot and no
 guide line.
+
+`players[].age` (`{lo, hi, mid, known, basis}`) is the Advanced view's Age
+column (`ageCell` in `forecast.js`): a published age (`known`) as a plain
+number, an estimate as its range in italics, `basis` in the tap-tip, sorted
+by `mid`. A player without one shows a dash, and a bundle where no player has
+one gets no column. A column whose `get` returns `null` sorts that row last
+in either direction.
 
 ## Archived seasons
 
