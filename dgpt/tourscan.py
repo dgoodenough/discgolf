@@ -112,10 +112,11 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return 2 * 6371 * np.arcsin(np.sqrt(h))
 
 
-def calibrate() -> tuple[float, float, dict]:
+def calibrate(max_km: float | None = None) -> tuple[float, float, dict]:
     """Fit drive minutes = a + b * km on the 2027 planner's real OSRM matrix,
     and report its error by distance band — the case for real road times only
-    on short legs."""
+    on short legs. With `max_km`, fit only the pairs closer than that (the
+    Tour planner's hop from a custom home to a routed town)."""
     drive = json.loads((config.DATA_DIR / "tourplan" / "drive_minutes.json").read_text())
     with open(config.DATA_DIR / "tourplan" / "venues.csv", newline="") as f:
         v = {r["key"]: (float(r["lat"]), float(r["lon"])) for r in csv.DictReader(f)}
@@ -124,6 +125,9 @@ def calibrate() -> tuple[float, float, dict]:
     iu = np.triu_indices(len(keys), 1)
     km = haversine_km(lat[iu[0]], lon[iu[0]], lat[iu[1]], lon[iu[1]])
     mins = (m[iu] + m.T[iu]) / 2
+    if max_km is not None:
+        s = (km > 1) & (km < max_km)
+        km, mins = km[s], mins[s]
     A = np.vstack([np.ones_like(km), km]).T
     a, b = np.linalg.lstsq(A, mins, rcond=None)[0]
     rel = np.abs(a + b * km - mins) / np.maximum(mins, 1)

@@ -259,7 +259,7 @@ def test_preseason_read_side_panels_are_quiet(pre):
     assert out["mpo"]["day"] is None and out["mpo"]["week"] is None
     assert not scorecard.write_json().startswith("scorecard: skipped")
     from dgpt import feed
-    assert not feed.write_feed().startswith("feed: skipped")
+    assert "skipped" not in feed.write_feed()
 
 
 def test_validate_skips_a_preseason_out_loud(pre):
@@ -413,4 +413,7 @@ def test_the_daily_refresh_runs_end_to_end(tmp_path, monkeypatch, fake_api, seas
     assert snapshot.history_path("MPO").exists()
     assert not snapshot.history_path("MPO", 2026).exists()
     assert (docs / "movers.json").exists() and (docs / "scorecard.json").exists()
+    # the feed and the Tour planner's bundle land in the world too, not in the
+    # repo's own docs/data (tests/test_isolation.py)
+    assert (docs / "movers.xml").exists() and (docs / "tourplan.json").exists()
     assert invariants.MARKER.read_text(encoding="utf-8") == ""

@@ -30,9 +30,12 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `projection.js` | the two experimental tables (2027, EuroTour) |
 | `scorecard.js` | the Scorecard tab: the reliability curve (its own market dropdown and MPO / FPO checkboxes, pooled in the browser) and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
-| `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json` |
-| `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search` |
+| `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json`; the "+ Likely repeats" mode plays its `likely` events |
+| `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search`; the "+ Likely repeats" mode adds its `likely` rows |
 | `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js` |
+| `geo.js` | the projection the planners' map is drawn in and the offline look-up behind the home finder (ZIP codes, towns, addresses read for their ZIP or "Town, ST"), over `geo/*.json`; no imports, no DOM |
+| `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location" |
+| `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map" |
 
 **The import graph is layered and must stay acyclic.** `core` imports nothing;
 each layer only reaches downward:
@@ -62,6 +65,50 @@ missing file is no panel rather than a broken tab. `scorecard` imports only
 `amplan` imports `core`, `tooltip` and `tourplan-search` and reads
 `data/amplan.json` (`dgpt/amplan.py`). The trip formatters both planners share
 (`dateRange`, `hm`, `hrs`, `esc`, `plural`) live in `core`.
+
+`geo` imports nothing; `homefind` imports `core` and `geo`; `planmap`
+imports `core`, `tooltip` and `geo`. Both planners import `homefind` and
+`planmap`, and nothing else does.
+
+**`docs/geo/` is tracked static data**, not a per-run bundle: built once by
+`python -m dgpt.geodata`, carried onto `site` with the pages. It is fetched
+lazily: `outline.json` (~70 KB gzipped) with the first map, `towns.json`
+(~200 KB) the first time a home box takes focus, and `zips.json` (~100 KB)
+only once digits are typed. The service worker treats it as code
+(network-first, last copy kept). The whole point of shipping it is that **a
+home never leaves the reader's device**: the finder searches the table in
+the page, and the map draws its own outlines, with no tiles and no
+geocoder. Keep it that way: a feature that sends a typed address or a home's
+coordinates anywhere needs the owner's say-so. Canadian postal codes are
+not in the table (no openly licensed source); Canadians type a town.
+
+The map is SVG over pre-projected outlines (Albers equal-area, km; the
+parameters come from `outline.json`, so `geo.albers` and
+`dgpt/geodata.project` cannot drift). It zooms between three fixed views
+(trip, region, all) rather than panning, so it never captures a scroll
+gesture on a phone. Unarmed, a tap opens a stop's details (`data-tip`) or
+plans from a ringed home base; "Set home on map" arms exactly one tap that
+places home wherever it lands. Its height follows its box: 0.62 × width on a
+phone, capped at 440 px.
+
+**GeoNames needs credit (CC-BY 4.0).** Both planners write it into
+`#pdga-attribution` with the Census and Natural Earth credits; keep it
+wherever the finder or the map is shown.
+
+Both planners mark a likely repeat (`dgpt/repeats.py`: held the last two
+years, not listed yet) the same way: a dashed yellow `.tp-likely` tag, "≈"
+before its dates, and its name linked to the last edition's PDGA page. A
+Tour planner venue marked `est` has no OSRM times; `isHome` in
+`tourplan-search` keeps it out of the home bases unless likely repeats are in
+play, so the sanctioned ranking never sees it, and its legs show "~".
+
+A Tour planner home that is not a routed town (`cfg.custom`) is one more
+venue appended client-side by `homeGeom`: each leg is the cheaper of the
+long straight-line fit (`meta.drive`) and a short hop (`meta.near`, fitted
+on legs under 150 km) to one of the three nearest routed towns plus that
+town's real road time. Its legs show "~", and the ranking (which only ever
+ranks routed towns) is untouched; the itinerary says where the custom home
+would rank. A pick within 1 km of a routed town *is* that town.
 
 `whatif` sits one layer above `projection` because it reuses `loadProj` — the
 two tabs read the same 2027 bundle, and fetching it twice would be a second

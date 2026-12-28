@@ -28,10 +28,12 @@ const dayNum = (iso) => Date.UTC(...iso.split("-").map((x, i) => (i === 1 ? x - 
 
 /* The events a reader can enter under the current settings, in weekend
    order, each with its predecessors: earlier events up to `maxDw` weekends
-   before it that end before it starts, with the weekend gap `dw` alongside. */
-function prepare(b, div, set, maxDw) {
+   before it that end before it starts, with the weekend gap `dw` alongside.
+   With `likely`, the bundle's likely repeats (events held the two previous
+   years and not on the calendar yet) are in the pool too. */
+function prepare(b, div, set, maxDw, likely = false) {
   const keep = SET_FILTER[set];
-  const ev = b.events
+  const ev = (likely && b.likely ? b.events.concat(b.likely) : b.events)
     .filter((e) => e[div] && keep(e.cat))
     .map((e) => ({ ...e, s: dayNum(e.start), f: dayNum(e.end) }))
     .sort((x, y) => x.wk - y.wk || x.s - y.s);
@@ -203,13 +205,18 @@ function seasonWeeks(ev) {
    n to the most events that fit in those weeks. Cheap (a few ms), so the page
    runs it before asking the worker and can set its sliders straight away. */
 function clampQuery(b, q) {
-  const ev = prepare(b, q.div, q.set, 52);
+  const ev = prepare(b, q.div, q.set, 52, q.likely);
   const span = seasonWeeks(ev);
   const weeks = Math.max(MIN_LEN, Math.min(q.weeks, span));
   const fitMax = maxFit(ev, b.minutes, b.venues.length, weeks);
   const n = Math.max(Math.min(q.n, fitMax, weeks), Math.min(MIN_LEN, fitMax));
   return { ...q, weeks, n, span, fitMax, ev };
 }
+
+/* Whether venue `h` is a home base for this query. A venue only likely
+   repeats reach (`est`: no real road times) is one only when they are in
+   play, so the sanctioned ranking is exactly what it was without them. */
+const isHome = (b, h, likely) => likely || !b.venues[h].est;
 
 /* Every home's cheapest trip, best first; the top TOP_HOMES come back. */
 function rank(b, q) {
@@ -220,6 +227,7 @@ function rank(b, q) {
   if (n >= 1 && ev.length) {
     const sc = newScratch(ev, n, weeks - n + 1);
     for (let h = 0; h < nv; h++) {
+      if (!isHome(b, h, q.likely)) continue;
       const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style, false, sc);
       if (best) homes.push({ h, total: best.total, path: best.path });
     }
@@ -228,4 +236,4 @@ function rank(b, q) {
   return { n, weeks, span: c.span, fitMax: c.fitMax, count: homes.length, homes: homes.slice(0, TOP_HOMES) };
 }
 
-export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, maxFit, newScratch, prepare, rank, tripsFrom };
+export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFit, newScratch, prepare, rank, tripsFrom };

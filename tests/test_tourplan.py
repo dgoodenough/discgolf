@@ -111,3 +111,97 @@ def test_tracked_data_exports():
     assert b["meta"]["n_venues"] > 100
     assert {e["cat"] for e in b["events"]} == {"elite", "major", "a"}
     assert all(m >= 0 for m in b["minutes"])
+    assert b["likely"] == [] and not any(v.get("est") for v in b["venues"])
+    # the page's custom-home estimate: a short-leg fit cheaper to start than the long one
+    assert b["meta"]["near"]["a"] < b["meta"]["drive"]["a"] and 0.5 < b["meta"]["near"]["b"] < 1.5
+
+
+@pytest.mark.parametrize("loc,want", [
+    ("Conyers, GA", ("Conyers", "GA", "USA")),
+    ("Milton, ON, Canada", ("Milton", "ON", "Canada")),
+    ("Lynchburg / Bedford County, VA", ("Lynchburg/Bedford County", "VA", "USA")),
+    ("Nol, Sweden", ("Nol", "", "Sweden")),
+    ("Various", ("Various", "", "")),
+])
+def test_split_calendar_location(loc, want):
+    assert tourplan.split_calendar_location(loc) == want
+
+
+def test_calendar_is_the_source_for_dgpt_events():
+    """The tracked 2027 calendar replaces the scrape's Elite stops, majors and
+    JomezPro A-tiers, and nothing else (regressions: Throw Pink shares the
+    USDGC's week at Rock Hill; the Carolina Clash is 37 km from it)."""
+    venues = tourplan.load_venues()
+    cal = tourplan.plannable(tourplan.load_calendar())
+    assert all(tourplan.venue_key(r) in venues for r in cal)       # every calendar town is routed
+    by_name = {r["name"]: r for r in cal}
+    assert (by_name["United States Disc Golf Championship"]["mpo"],
+            by_name["United States Disc Golf Championship"]["fpo"]) == (True, False)
+    assert by_name["U.S. Women's Disc Golf Championship"]["mpo"] is False
+    assert by_name["Cherry Blossom Open"]["cat"] == "a" and by_name["Cherry Blossom Open"]["pdga_id"] == 109873
+    assert by_name["Powerball Cup"]["cat"] == "elite"
+    assert "European Open" not in by_name                          # Sweden: not drivable
+
+    rows = tourplan.plannable(tourplan.load_events(venues))
+    names = {r["name"] for r in rows}
+    assert "The Classic at Maple Hill" in names and "MVP Open x OTB" not in names
+    assert "Greater Atlanta Open" not in names                     # PDGA 109873's old name
+    assert {"Throw Pink Women's Disc Golf Championship", "Carolina Clash Pro Weekend"} <= names
+    scraped = tourplan.load_scraped()
+    kept = {id(r) for r in tourplan.merge(scraped, tourplan.load_calendar(), venues)}
+    dropped = sorted(r["city"] for r in tourplan.plannable(scraped) if r["cat"] == "a" and id(r) not in kept)
+    assert dropped == ["Conyers", "Hawk Point", "Marion", "Milton", "San Diego", "Tulsa", "Willits"]  # JomezPro
+    assert len([r for r in rows if r["cat"] in ("elite", "major")]) == 19
+
+
+class _Hist:
+    """A history event the way repeats.Ev carries one."""
+    def __init__(self, name, lat, lon, tier="A", cls="Pro-Am", country="United States", city="Town", region="KS"):
+        self.name, self.lat, self.lon, self.tier, self.cls = name, lat, lon, tier, cls
+        self.country, self.city, self.region, self.id = country, city, region, 99
+        self.start = __import__("datetime").date(2026, 4, 11)
+
+
+@pytest.mark.parametrize("tier,cls,name,country,want", [
+    ("A", "Pro-Am", "Prairie Fire Open", "United States", ("a", True, True)),
+    ("A", "Pro", "Prairie Fire Open", "Canada", ("a", True, True)),
+    ("A", "Pro-Am", "Prairie Women's Open", "United States", ("a", False, True)),
+    ("A", "Am", "Prairie Fire Am", "United States", None),
+    ("B", "Pro-Am", "Prairie Fire Open", "United States", None),
+    ("ES", "Pro", "Prairie Fire Open", "United States", None),        # the calendar has every Elite stop
+    ("A", "Pro-Am", "Prairie Fire Open", "Finland", None),
+])
+def test_likely_eligible(monkeypatch, tmp_path, tier, cls, name, country, want):
+    monkeypatch.setattr(tourplan, "OVERRIDES_CSV", tmp_path / "none.csv")
+    got = tourplan.likely_eligible(_Hist(name, 0, 0, tier=tier, cls=cls, country=country))
+    assert (None if got is None else (got["cat"], got["mpo"], got["fpo"])) == want
+
+
+def test_likely_venues_and_estimated_minutes(monkeypatch, tmp_path):
+    """A likely event near a routed town takes it; one far from any gets an
+    `est` venue, and the matrix grows with straight-line estimates while the
+    routed block stays exactly as routed."""
+    import datetime as dt
+    from dgpt import repeats, tourscan
+    monkeypatch.setattr(tourplan, "OVERRIDES_CSV", tmp_path / "none.csv")
+    monkeypatch.setattr(tourscan, "calibrate", lambda: (10.0, 1.0, {}))
+    keys = ["Emporia, KS, USA", "Tulsa, OK, USA"]
+    venues = {keys[0]: {"lat": 38.40, "lon": -96.18}, keys[1]: {"lat": 36.15, "lon": -95.99}}
+    drive = {"keys": keys, "minutes": [[0, 200], [210, 0]]}
+
+    def likely(name, lat, lon, city):
+        e = _Hist(name, lat, lon, city=city)
+        return repeats.Likely(last=e, first=e, start=dt.date(2027, 4, 10), end=dt.date(2027, 4, 11),
+                              held=[2025, 2026])
+    lk = [likely("Near Emporia Open", 38.45, -96.20, "Emporia"),
+          likely("Far Away Open", 40.0, -100.0, "Faraway"),
+          likely("Also Far Open", 40.01, -100.0, "Faraway")]
+    b = tourplan.bundle([], venues, drive, lk)
+    assert [v.get("est") for v in b["venues"]] == [None, None, 1]
+    assert [e["v"] for e in b["likely"]] == [2, 2, 0]                # sorted by name: Also, Far, Near
+    assert all(e["likely"] == 1 and e["held"] == [2025, 2026] and e["id"] == 99 for e in b["likely"])
+    n = 3
+    m = b["minutes"]
+    assert (m[0 * n + 1], m[1 * n + 0]) == (200, 210)                 # routed, untouched
+    assert m[2 * n + 2] == 0 and m[0 * n + 2] == m[2 * n + 0] > 10    # estimated, symmetric
+    assert b["meta"]["n_routed"] == 2 and b["meta"]["n_venues"] == 3 and b["meta"]["likely"]["n"] == 3

@@ -4,13 +4,17 @@ end-to-end smoke test runs the real pipeline against.
 
 Nothing here touches the network or the repo's real data/docs outputs: every
 module-level path constant is repointed at tmp_path, and urllib is patched to
-fail loudly if anything tries a real request.
+fail loudly if anything tries a real request. For docs/data/ and data/cache/,
+gitignored and so silent when clobbered, that is checked: tests/test_isolation.py
+fails on a module-level path into either that _isolate does not repoint, and
+_outputs_untouched fails the run if the suite changed anything in either.
 """
 from __future__ import annotations
 
 import copy
 import datetime as dt
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -19,11 +23,46 @@ from pathlib import Path
 
 import pytest
 
-from dgpt import (archive, config, export, fields, invariants, live_api, liveodds, modelchange,
-                  movers, oddslog, points, project, racecal, ratings, record, roundquality,
-                  schedule, scorecard, season2027, sideodds, simulate, snapshot, swings)
+from dgpt import (amplan, archive, calibrate, config, export, feed, fields, invariants, live_api,
+                  liveodds, modelchange, movers, oddslog, pdga_api, points, project, racecal,
+                  ratings, record, repeats, roundquality, schedule, scorecard, season2027, sideodds,
+                  simulate, snapshot, swings, tourplan)
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
+
+# The repo's generated output and caches are gitignored, so a test writing into
+# them leaves nothing for `git status` to show: it silently clobbers a restored
+# site bundle or a real API cache. REPO_OUTPUTS is every module-level path into
+# either. Each is bound when its module is imported, so a world patching
+# config.REPO_ROOT does not move it, and whether it pointed at the real repo
+# used to depend on whether the module was first imported before or during a
+# patched test: the order-dependent leak. _isolate re-roots each at tmp_path in
+# the repo's own layout, the one the worlds build, so a world still finds what
+# the pipeline wrote (feed reads the movers.json movers wrote).
+REAL_ROOT = config.REPO_ROOT
+GUARDED = (REAL_ROOT / "docs" / "data", config.CACHE_DIR)
+REPO_OUTPUTS = {
+    (mod, attr): getattr(mod, attr)
+    for mod, attrs in (
+        (config, ("CACHE_DIR",)),          # and so every path built from it at call time
+        (export, ("DOCS_DATA",)),
+        (project, ("DOCS_DATA",)),
+        (movers, ("APP_DATA", "OUT")),
+        (feed, ("APP_DATA", "MOVERS_JSON", "OUT")),
+        (liveodds, ("OUT",)),
+        (swings, ("OUT",)),
+        (scorecard, ("APP_DATA", "OUT")),
+        (tourplan, ("BUNDLE",)),
+        (amplan, ("BUNDLE", "CACHE")),
+        (repeats, ("CURRENT_CACHE",)),
+        (live_api, ("LIVE_CACHE", "RESULTS_CACHE", "FLIGHT_DIR")),
+        (calibrate, ("LIVE_CACHE",)),
+        (invariants, ("MARKER",)),
+        (ratings, ("FETCH_STAMP",)),
+        (pdga_api, ("SESSION_CACHE",)),
+    )
+    for attr in attrs
+}
 
 # The suite's reference season is 2026 (see _season_2026). Switched at import,
 # before any test module is collected, because some read the 2026 ids at
@@ -93,11 +132,14 @@ def season_2027(_isolate, monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def _isolate(_season_2026, monkeypatch, tmp_path):
     """Per-test reset of process-level caches, a hard network guard, and
-    disk-cache paths pointed away from the repo's real data/cache."""
+    every output and disk-cache path pointed away from the repo's real
+    docs/data and data/cache (REPO_OUTPUTS)."""
     live_api._memo.clear()
     live_api._page_memo.clear()
     points.refresh_classes()
     season2027.load.cache_clear()
+    for (mod, attr), real in REPO_OUTPUTS.items():
+        monkeypatch.setattr(mod, attr, tmp_path / real.relative_to(REAL_ROOT))
     monkeypatch.setattr(ratings, "_memo", None)
     # The last-known-good roster is real committed data; point it at an absent
     # path so a test only sees one if it writes one (see known_fields).
@@ -107,9 +149,6 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     # is where playoff/play-in signups come from. Default is "no page", so a
     # test only sees signups if it asks for them (see fake_pages).
     monkeypatch.setattr(live_api, "_fetch_page", lambda url: "")
-    monkeypatch.setattr(live_api, "LIVE_CACHE", tmp_path / "_cache" / "live")
-    monkeypatch.setattr(live_api, "RESULTS_CACHE", tmp_path / "_cache" / "results")
-    monkeypatch.setattr(live_api, "FLIGHT_DIR", tmp_path / "_cache" / "flight")
     # Odds-only events are real config naming real tournaments; a test opts in
     # by setting its own (see tests/test_sideodds.py).
     monkeypatch.setattr(config, "SIDE_EVENTS", ())
@@ -131,6 +170,38 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     live_api._known_memo = None
     points.refresh_classes()
     season2027.load.cache_clear()
+
+
+def _fingerprint() -> dict[str, tuple[int, int]]:
+    """Every file under GUARDED, as {repo path: (mtime_ns, size)}."""
+    out = {}
+    for root in GUARDED:
+        for dirpath, _, names in os.walk(root):
+            for name in names:
+                p = Path(dirpath) / name
+                try:
+                    st = p.stat()
+                except FileNotFoundError:
+                    continue
+                out[p.relative_to(REAL_ROOT).as_posix()] = (st.st_mtime_ns, st.st_size)
+    return out
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _outputs_untouched():
+    """The docstring's promise, checked over the whole run: the suite leaves
+    the real docs/data/ and data/cache/ as it found them. On a fresh checkout
+    (CI) neither has files, so a leak shows up as a file that appeared."""
+    before = _fingerprint()
+    yield
+    after = _fingerprint()
+    touched = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    if touched:
+        pytest.fail(
+            "the suite wrote into the repo's real outputs: " + ", ".join(touched)
+            + ". A module-level path is missing from tests/conftest.py's REPO_OUTPUTS,"
+            " or a path is built at call time from an unpatched config.REPO_ROOT.",
+            pytrace=False)
 
 
 # ------------------------------------------------------------- fake live API
