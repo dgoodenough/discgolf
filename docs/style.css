@@ -855,7 +855,7 @@ td.sw-cell { width: 128px; padding-top: 2px; padding-bottom: 2px; }
 footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 
 /* ---------- tour planner ---------- */
-.tp-controls { display: grid; gap: 8px; }
+.tp-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tp-label { flex: 0 0 76px; font-size: var(--fs-small); font-weight: 700; color: var(--ink); }
 .tp-unit { font-size: var(--fs-caption); color: var(--ink-3); }

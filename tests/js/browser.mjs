@@ -37,6 +37,7 @@ export async function serve(moment, swap = {}) {
 
 export const DESKTOP = { viewport: { width: 1280, height: 900 } };
 export const PHONE = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true };
+export const NARROW = { ...PHONE, viewport: { width: 360, height: 640 } };       // most Android phones
 
 /* A page that keeps a list of everything that went wrong on it, including any
    request to somewhere other than this site (the page counter aside). */

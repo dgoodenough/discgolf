@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { DOCS, MOMENTS, bundle } from "./bundles.mjs";
-import { DESKTOP, PHONE, launch, open, serve } from "./browser.mjs";
+import { DESKTOP, NARROW, PHONE, launch, open, serve } from "./browser.mjs";
 
 const VIEWS = ["forecast", "possible", "race", "scorecard", "whatif", "euro", "tour", "am"];
 const ARCHIVED = ["forecast", "possible", "race", "scorecard"];
@@ -57,7 +57,7 @@ async function look(page, where) {
   assert.deepEqual(page.wrong, [], where);
 }
 
-for (const moment of MOMENTS) for (const [device, options] of [["desktop", DESKTOP], ["phone", PHONE]]) {
+for (const moment of MOMENTS) for (const [device, options] of [["desktop", DESKTOP], ["phone", NARROW]]) {
   test(`${moment}, ${device}: every tab, both divisions`, async () => {
     const page = await open(browser, sites[moment], options);
     await page.goto(sites[moment].url);
@@ -75,7 +75,7 @@ for (const moment of MOMENTS) for (const [device, options] of [["desktop", DESKT
   });
 }
 
-for (const [device, options] of [["desktop", DESKTOP], ["phone", PHONE]]) {
+for (const [device, options] of [["desktop", DESKTOP], ["phone", NARROW]]) {
   test(`the 2026 archive, ${device}: every tab, both divisions`, async () => {
     const page = await open(browser, sites.preseason, options);
     await page.goto(`${sites.preseason.url}#2026`);
