@@ -1,10 +1,10 @@
-/* The Amateur planner tab (alpha): plan a season of sanctioned amateur events
-   from your own home.
+/* The Am planner tab (alpha): plan a season of sanctioned events from your own
+   home, as an amateur or a pro.
 
    The Tour planner ranks home bases over ~200 A-tier-and-up events with real
-   road times. This is the same search turned toward amateurs: every
-   sanctioned event open to them, B and C tiers included (~7,000 a year), from
-   one home at a time — yours. dgpt/amplan.py writes the bundle;
+   road times. This is the same search over everything the PDGA sanctions, B
+   and C tiers included and in every country (~9,000 a year), from one home at
+   a time — yours. dgpt/amplan.py writes the bundle;
    dgpt/tourscan.py has the measurements behind the design.
 
    Two shortcuts make the scale work, both measured on the 2026 calendar:
@@ -18,6 +18,12 @@
    After pruning it is the Tour planner's own search (tourplan-search.js) on
    a few hundred events: a few milliseconds, so no worker.
 
+   A drive stays on the land home is on (dgpt/lands.py): from Kansas that is
+   North America, from Turku it is Finland. "Fly + rental" (tourplan-fly.js)
+   reaches everywhere else. Since somewhere near home nearly always has an
+   event, the least-travel trip would hardly ever be a flight: "Where to"
+   names a country or a state to make the trip in instead.
+
    One alternate mode: "+ Likely repeats" adds the bundle's `likely` rows,
    events held the two previous years that aren't sanctioned for the year
    yet (dgpt/repeats.py). Next season's B and C-tiers are sanctioned through
@@ -27,29 +33,51 @@
 
 import { $, bust, dateRange, esc, hm, hrs, plural } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
-import { km } from "./geo.js";
+import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
+import { FLY, NO_ROAD, landAt, legHow, planes, quicker, rowHow, stops, travel } from "./tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, maxFit, tripsFrom } from "./tourplan-search.js";
 
 const K_NEAREST = 10;
+const K_THERE = 20;        // with a destination, whose events can all be equally far
 const ALT_TRIPS = 5;
 const TIERS = [
   ["A", "A-tier"], ["B", "B-tier"], ["C", "C-tier"],
   ["X", "X-tier", "Experimental-format events (XA / XB / XC)"],
-  ["M", "Majors", "Amateur Majors: Am Worlds, US Amateur Championships and the like"],
+  ["M", "Majors", "Am Worlds, the US Amateur Championships, the pro Majors and the like"],
+  ["ES", "Elite Series", "The pro tour's own stops"],
 ];
 const STYLES = [
-  ["hub", "Home base", "Drive home after every event, and out again to the next"],
-  ["road", "Road trip", "Drive event to event; home only at the start and the end"],
+  ["hub", "Home base", "Home after every event, and out again to the next"],
+  ["road", "Road trip", "Event to event; home only at the start and the end"],
+];
+const PLAYING = [
+  ["am", "Amateur", "Events open to amateurs: Am and Pro-Am"],
+  ["pro", "Pro", "Events open to pros: Pro and Pro-Am"],
+];
+const TRAVEL = [
+  ["car", "Drive", "Drive every leg"],
+  ["fly", "Fly + rental", "Fly and rent a car wherever that is quicker than driving"],
 ];
 const CALS = [
   ["0", "Sanctioned", "Only events sanctioned so far"],
   ["1", "+ Likely repeats", "Also events held the last two years that aren't sanctioned for this season yet"],
 ];
+/* The states and provinces "Where to" offers by name. */
+const STATES = Object.fromEntries(`AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,
+  DE Delaware,DC Washington DC,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,
+  LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,
+  NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,
+  OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,
+  VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming`.split(",").map((s) => [s.trim().slice(0, 2), s.trim().slice(3)]));
+const PROVINCES = Object.fromEntries(`AB Alberta,BC British Columbia,MB Manitoba,NB New Brunswick,NL Newfoundland and Labrador,
+  NS Nova Scotia,ON Ontario,PE Prince Edward Island,QC Quebec,SK Saskatchewan,YT Yukon,NT Northwest Territories,NU Nunavut`
+  .split(",").map((s) => [s.trim().slice(0, 2), s.trim().slice(3)]));
 const HOME_KEY = "amplan.home";
 
-const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false };
+const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false,
+  playing: "am", travel: "car", to: "" };
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadAm() {
@@ -68,6 +96,17 @@ const iso = (day) => new Date(day * 864e5).toISOString().slice(0, 10);
 const tierGroups = (t) => [...new Set(String(t).toUpperCase().split("/").map((x) =>
   x.startsWith("X") ? "X" : x.trim()))];
 
+/* A place's label, its land, and the country or state "Where to" files it
+   under: whatever follows the last comma. */
+function whereIs(b, i) {
+  const place = b.places[i], land = (b.lands && b.lands[i]) || "NA", last = place.slice(place.lastIndexOf(",") + 1).trim();
+  // the PDGA's codes for Mexico's states run into Canada's, so they stay together
+  return { place, land, region: land !== "NA" || STATES[last] || PROVINCES[last] ? last : "Mexico" };
+}
+
+/* Whether someone playing as this can enter: a Pro-Am event takes both. */
+const enters = (e) => e.cls !== (cfg.playing === "pro" ? 1 : -1);
+
 /* Estimated road minutes. Same town (under a km) is no drive at all, not the
    fit's intercept — two events at one park shouldn't cost an hour. */
 function driveMin(b, lat1, lon1, lat2, lon2) {
@@ -77,10 +116,10 @@ function driveMin(b, lat1, lon1, lat2, lon2) {
 
 function rows(b) {
   const F = Object.fromEntries(b.meta.fields.map((f, i) => [f, i]));
-  return b.events.map((r) => ({
-    id: r[F.id], name: r[F.name], tier: r[F.tier], amOnly: r[F.am_only] === 1,
+  return b.events.concat(b.more || []).map((r) => ({
+    id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
-    place: b.places[r[F.place]], reg: r[F.reg],
+    reg: r[F.reg],
     year: Number(iso(r[F.start]).slice(0, 4)),
   }));
 }
@@ -89,10 +128,10 @@ function rows(b) {
 function likelyRows(b) {
   if (!b.likely || !b.meta.likely_fields) return [];
   const F = Object.fromEntries(b.meta.likely_fields.map((f, i) => [f, i]));
-  return b.likely.map((r) => ({
-    id: r[F.id], name: r[F.name], tier: r[F.tier], amOnly: r[F.am_only] === 1,
+  return b.likely.concat(b.more_likely || []).map((r) => ({
+    id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
-    place: b.places[r[F.place]], reg: "", held: r[F.held], likely: true,
+    reg: "", held: r[F.held], likely: true,
     year: Number(iso(r[F.start]).slice(0, 4)),
   }));
 }
@@ -100,36 +139,47 @@ function likelyRows(b) {
 /* Distinct places with a coordinate each, for the home picker. */
 function placeList(all) {
   const m = new Map();
-  for (const e of all) if (e.place && !m.has(e.place)) m.set(e.place, { label: e.place, lat: e.lat, lon: e.lon });
+  for (const e of all) if (e.place && !m.has(e.place)) m.set(e.place, { label: e.place, lat: e.lat, lon: e.lon, land: e.land });
   return [...m.values()].sort((x, y) => x.label.localeCompare(y.label));
 }
 
+/* ---------- flying ---------- */
+
+let air = null, fleet = null;   // the world's airports, and the flights between them
+const flying = () => cfg.travel === "fly" && !!fleet;
+const toll = () => (flying() ? "travel" : "driving");
+
+async function loadAir() {
+  air ||= await loadAirports();
+  if (air) fleet ||= planes(air);
+  return air;
+}
+
+/* The land a home is on: its nearest airport's, or, should that table not have
+   loaded, the nearest event's (Helsinki may be nearer one in Tallinn). */
+function homeLand(home, all) {
+  if (air) return landAt(home.lat, home.lon, air);
+  let best = "NA", bd = Infinity;
+  for (const e of all) {
+    const d = km(home.lat, home.lon, e.lat, e.lon);
+    if (d < bd) { bd = d; best = e.land; }
+  }
+  return best;
+}
+const roadMin = (b, p, q) => (p.land === q.land ? driveMin(b, p.lat, p.lon, q.lat, q.lon) : NO_ROAD);
+
 /* The search problem for one home: the year's events in the chosen tiers,
    pruned to the K nearest home each weekend, with a small distance matrix
-   over them (home at index 0) in the shape tourplan-search expects. */
+   over them (home at index 0) in the shape tourplan-search expects. Without
+   flying, only events a car can get to are in it. The matrix is kept from one
+   slider step to the next: only the weekends on the road change it, and those
+   only which events can follow which. */
+let kept = null;
 function problem(b, all, home, likely = []) {
   const src = cfg.likely ? all.concat(likely) : all;
-  const pool = src.filter((e) => e.year === cfg.year && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
-  const byWk = new Map();
-  for (const e of pool) {
-    const d = driveMin(b, home.lat, home.lon, e.lat, e.lon);
-    if (!byWk.has(e.wk)) byWk.set(e.wk, []);
-    byWk.get(e.wk).push({ ...e, home: d });
-  }
-  const ev = [];
-  for (const wk of [...byWk.keys()].sort((x, y) => x - y)) {
-    ev.push(...byWk.get(wk).sort((x, y) => x.home - y.home).slice(0, K_NEAREST));
-  }
-  ev.sort((x, y) => x.wk - y.wk || x.s - y.s);
-  const nv = ev.length + 1;
-  const M = new Float64Array(nv * nv);
-  const pt = [home, ...ev];
-  for (let i = 0; i < nv; i++) {
-    for (let j = i + 1; j < nv; j++) {
-      M[i * nv + j] = M[j * nv + i] = driveMin(b, pt[i].lat, pt[i].lon, pt[j].lat, pt[j].lon);
-    }
-  }
-  ev.forEach((e, i) => { e.v = i + 1; });
+  const key = JSON.stringify([cfg.year, cfg.playing, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon]);
+  if (!kept || kept.key !== key || kept.src !== all) kept = { key, src: all, ...near(b, src, all, home) };
+  const { pool, close, ev, M, nv, flown, away, leg } = kept;
   const span = ev.length ? ev[ev.length - 1].wk - ev[0].wk + 1 : MIN_LEN;
   const maxDw = Math.max(1, Math.min(cfg.weeks, span));
   for (const e of ev) {
@@ -139,7 +189,37 @@ function problem(b, all, home, likely = []) {
       if (dw >= 1 && dw <= maxDw && e.s > p.f) { e.pred.push(j); e.dw.push(dw); }
     });
   }
-  return { pool, ev, M, nv, span };
+  return { pool, close, ev, M, nv, span, h: 0, flown, away, leg, venues: [{ name: home.label }, ...ev.map((e) => ({ name: e.place }))] };
+}
+
+function near(b, src, all, home) {
+  const at = { ...home, land: homeLand(home, all) }, fly = flying();
+  const pool = src.filter((e) => e.year === cfg.year && enters(e) && (!cfg.to || e.region === cfg.to) &&
+    (fly || e.land === at.land) && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
+  const byWk = new Map();
+  for (const e of pool) {
+    const road = roadMin(b, at, e);
+    const d = fly ? quicker(fleet, at, e, road).min : road;
+    if (!byWk.has(e.wk)) byWk.set(e.wk, []);
+    byWk.get(e.wk).push({ ...e, home: d, road });
+  }
+  const ev = [];
+  for (const wk of [...byWk.keys()].sort((x, y) => x - y)) {
+    ev.push(...byWk.get(wk).sort((x, y) => x.home - y.home).slice(0, cfg.to ? K_THERE : K_NEAREST));
+  }
+  ev.sort((x, y) => x.wk - y.wk || x.s - y.s);
+  const nv = ev.length + 1;
+  const M = new Float64Array(nv * nv);
+  const pt = [at, ...ev];
+  for (let i = 0; i < nv; i++) {
+    for (let j = i + 1; j < nv; j++) {
+      M[i * nv + j] = M[j * nv + i] = roadMin(b, pt[i], pt[j]);
+    }
+  }
+  ev.forEach((e, i) => { e.v = i + 1; });
+  // how many of the pool a car reaches in an evening
+  const close = pool.filter((e) => roadMin(b, at, e) <= 180);
+  return { pool, close, ev, nv, ...(fly ? travel(pt, M, fleet) : { M }) };
 }
 
 /* ---------- home ---------- */
@@ -168,21 +248,39 @@ function rangeHtml(id, label, unit, tip) {
     <output class="tp-n-out" id="${id}-out"></output><span class="tp-unit">${unit}</span></div>`;
 }
 
+/* Where to: anywhere, or one country, state or province, with what is there
+   this year for this player. */
+function whereHtml() {
+  const n = new Map();
+  for (const e of cfg.likely ? all.concat(likely) : all) if (e.year === cfg.year && enters(e)) n.set(e.region, (n.get(e.region) || 0) + 1);
+  if (cfg.to && !n.has(cfg.to)) n.set(cfg.to, 0);
+  const name = (r) => STATES[r] || PROVINCES[r] || r;
+  const group = (label, rs) => (rs.length ? `<optgroup label="${label}">${rs.sort((x, y) => name(x).localeCompare(name(y))).map((r) =>
+    `<option value="${esc(r)}"${r === cfg.to ? " selected" : ""}>${esc(name(r))} (${n.get(r).toLocaleString()})</option>`).join("")}</optgroup>` : "");
+  const rs = [...n.keys()];
+  return `<option value="">Anywhere</option>` + group("Countries", rs.filter((r) => !STATES[r] && !PROVINCES[r])) +
+    group("United States", rs.filter((r) => STATES[r])) + group("Canada", rs.filter((r) => PROVINCES[r]));
+}
+
 function controlsHtml(b, all, likely) {
   const years = b.meta.years.map((y) => {
     const n = all.filter((e) => e.year === y).length, m = likely.filter((e) => e.year === y).length;
     return [y, `${y}`, `${n.toLocaleString()} events sanctioned${m ? `, ${m.toLocaleString()} likely repeats` : ""}`];
   });
   return `<div class="pv-panel">
-    <div class="pv-head"><h2>Plan a season</h2><span class="pv-form">${all.length.toLocaleString()} amateur events · alpha</span></div>
+    <div class="pv-head"><h2>Plan a season</h2><span class="pv-form">${all.length.toLocaleString()} events · alpha</span></div>
     <div class="pv-body tp-controls">
       <div class="tp-row tp-home-row-ctl"><label class="tp-label" for="am-home">Home</label>
         ${finderHtml("am-home", cfg.home ? cfg.home.label : "", "ZIP code, town or address: 66801, Emporia KS")}</div>
+      ${b.more ? `<div class="tp-row"><span class="tp-label">Playing</span>${segHtml("playing", PLAYING, cfg.playing)}</div>` : ""}
       <div class="tp-row"><span class="tp-label">Season</span>${segHtml("year", years, cfg.year)}</div>
       ${likely.length ? `<div class="tp-row"><span class="tp-label">Calendar</span>${segHtml("likely", CALS, cfg.likely ? "1" : "0")}
         <span id="am-cal-note" class="tp-unit"></span></div>` : ""}
       <div class="tp-row"><span class="tp-label">Tiers</span><div class="am-tiers">${TIERS.map(([t, label, tip]) =>
-        `<label class="am-tier" ${tip ? tipAttrs(tip) : ""}><input type="checkbox" value="${t}" ${cfg.tiers.has(t) ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
+        `<label class="am-tier" data-t="${t}" ${tip ? tipAttrs(tip) : ""}><input type="checkbox" value="${t}" ${cfg.tiers.has(t) ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
+      <div class="tp-row"><span class="tp-label">Travel</span>${segHtml("travel", TRAVEL, cfg.travel)}</div>
+      <div class="tp-row"><label class="tp-label" for="am-to">Where to</label>
+        <select id="am-to" class="am-to">${whereHtml()}</select></div>
       <div class="tp-row"><span class="tp-label">Style</span>${segHtml("style", STYLES, cfg.style)}</div>
       ${rangeHtml("am-w", "On the road", "weekends",
         "How many weekends the trip spans, first event to last. Weekends in that span without an event are weekends off.")}
@@ -207,28 +305,27 @@ function itineraryHtml(b, P, trips) {
   const d = (x, y) => P.M[x * P.nv + y];
   return trips.map((t, k) => {
     const S = t.path.map((i) => P.ev[i]);
-    let at = 0;
-    const legs = S.map((e) => { const there = d(hub ? 0 : at, e.v), back = hub ? d(e.v, 0) : 0; at = e.v; return { e, there, back }; });
-    const homeLeg = hub ? 0 : d(at, 0);
-    const longest = Math.max(...legs.map((l) => (hub ? Math.max(l.there, l.back) : l.there)), homeLeg);
+    const legs = stops(t, P, P.ev, cfg.style), last = S[S.length - 1].v;
+    const homeLeg = hub ? 0 : d(last, 0);
+    const longest = Math.max(...legs.map((l) => Math.max(l.there, l.back || 0)), homeLeg);
     const weeks = S[S.length - 1].wk - S[0].wk + 1, off = weeks - S.length;
     const rowsHtml = legs.map((l, x) => {
       const gap = x > 0 ? l.e.wk - legs[x - 1].e.wk - 1 : 0;
-      const drive = hub ? l.there + l.back : l.there;
+      const drive = l.there + (l.back || 0);
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
         `<tr${l.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${l.e.likely ? "≈ " : ""}${dateRange(iso(l.e.s), iso(l.e.f))}</td>
           <td><span class="tp-cat">${esc(l.e.tier)}</span> ${eventLink(l.e)}${likelyTag(l.e)}
-            <span class="tp-at">${esc(l.e.place)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}</span></td>
+            <span class="tp-at">${esc(l.e.place)}${rowHow(P, l)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}</span></td>
           <td class="num tp-drive">${drive ? "~" + hm(drive) : "—"}</td></tr>`;
-    }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}</td>
+    }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}${P.flown ? `<span class="tp-at">${legHow(P, last, 0)}</span>` : ""}</td>
         <td class="num tp-drive">${homeLeg ? "~" + hm(homeLeg) : "—"}</td></tr>`);
     const nLk = S.filter((e) => e.likely).length;
     return `<details class="tp-trip-block"${k === 0 ? " open" : ""}>
       <summary class="tp-trip-head"><b>${k === 0 ? "Best trip" : `Option ${k + 1}`}</b> ·
         ${dateRange(iso(S[0].s), iso(S[S.length - 1].f))} · ${plural(S.length, "event")} over ${plural(weeks, "weekend")}${off ? ` (${off} off)` : ""} ·
-        <b>~${hrs(t.total)}</b> driving · longest leg ~${hm(longest)}${nLk ? ` · <span class="tp-likely">${nLk} likely</span>` : ""}</summary>
+        <b>~${hrs(t.total)}</b> ${toll()} · longest leg ~${hm(longest)}${nLk ? ` · <span class="tp-likely">${nLk} likely</span>` : ""}</summary>
       <div class="pv-scroll"><table class="table-ledger pv-tbl tp-legs">
-        <thead><tr><th>Dates</th><th>Event</th><th class="num">${hub ? "Round trip" : "Drive there"}</th></tr></thead>
+        <thead><tr><th>Dates</th><th>Event</th><th class="num">${hub ? "Round trip" : flying() ? "Getting there" : "Drive there"}</th></tr></thead>
         <tbody>${rowsHtml}</tbody></table></div></details>`;
   }).join("");
 }
@@ -237,19 +334,27 @@ function notesHtml(b) {
   const err = b.meta.drive.error || {};
   const band = (k) => (err[k] ? `${Math.round(err[k][0] * 100)}%` : "?");
   return `<div class="exp-banner">
-      <p class="exp-title">Alpha · estimated drive times · every sanctioned amateur event</p>
-      <p class="exp-text">Pick a home, the tiers you play and how long you'll travel, and this finds the trip with the
-        least driving across every PDGA-sanctioned event open to amateurs in the US and Canada.</p>
+      <p class="exp-title">Alpha · estimated travel times · every sanctioned event${b.more ? ", worldwide" : ""}</p>
+      <p class="exp-text">Pick a home, the tiers you play and how long you'll travel, and this finds the trip with the least
+        time on the way across every event the PDGA sanctions${b.more ? ", in any country, as an amateur or a pro" : ""}.</p>
     </div>
     <details class="tp-notes"><summary>What this assumes</summary><ul>
       <li>Drive times are <b>estimates</b> from straight-line distance, fitted to real road times: typically within
         ${band("600-1500 km")} on long drives but ${band("0-200 km")} off on short ones, so nearby events can swap order.</li>
-      <li>Each weekend only the ${K_NEAREST} events nearest your home are considered. On the 2026 calendar that found the
+      <li>A drive never crosses water a car can't: from Kansas it covers North America, from Turku it covers Finland.
+        <i>Fly + rental</i> reaches everywhere, taking each leg by plane when that saves at least an hour, door to door. There
+        is no free source of fares or timetables, so a flight is an estimate too: the drive to an airport near you, ${FLY.before}
+        minutes before departure, the flying time, ${FLY.after} minutes to get the rental car, and ${FLY.connect} minutes for a
+        connection unless a nonstop is likely. Trips are ranked by time, not cost.</li>
+      <li><i>Where to</i> keeps the trip to one country, state or province. On <i>Home base</i>, events an ocean from home and no
+        more than two weekends apart are one trip: you stay over there between them.</li>
+      <li>Each weekend only the ${K_NEAREST} events nearest your home are considered (${K_THERE} with a place picked). On the 2026 calendar that found the
         same best trip as searching everything, for every home tested.</li>
       <li>A leg must fit between one event's last day and the next one's first at ${DRIVE_HOURS_PER_DAY} hours of driving a
         day.</li>
-      <li>Events are PDGA-sanctioned, open to amateurs (Am or Pro-Am), not cancelled, not leagues. Divisions aren't
-        checked: an event listed Pro-Am may not offer yours.</li>
+      <li>Events are PDGA-sanctioned, not cancelled, not leagues, and listed as open to you: Am or Pro-Am for amateurs, Pro or
+        Pro-Am for pros. Divisions, invitations and qualifying aren't checked: an event listed Pro-Am may not offer
+        yours.</li>
       <li>Next season fills in as events are sanctioned — B and C-tier dates are approved through the winter.${b.meta.likely && b.meta.likely.n
         ? ` <i>+ Likely repeats</i> fills the gap with events held each of the last two years that aren't sanctioned yet,
         matched year to year by name, place and weekend. They're a guess, not a schedule: dates are last year's moved
@@ -285,25 +390,35 @@ function update(b, backToBack = false) {
   }
   const calNote = $("#am-cal-note");
   if (calNote) {
-    const n = all.filter((e) => e.year === cfg.year).length, m = likely.filter((e) => e.year === cfg.year).length;
+    const mine = (list) => list.filter((e) => e.year === cfg.year && enters(e)).length, n = mine(all), m = mine(likely);
     calNote.textContent = m ? `${n.toLocaleString()} sanctioned + ${m.toLocaleString()} likely in ${cfg.year}`
       : `no likely repeats for ${cfg.year}`;
   }
   let P, fitMax;
   for (let guard = 0; guard < 60; guard++) {
     P = problem(b, all, cfg.home, likely);
+    if (!P.ev.length) break;
     cfg.weeks = Math.max(MIN_LEN, Math.min(cfg.weeks, P.span));
     fitMax = maxFit(P.ev, P.M, P.nv, cfg.weeks);
     cfg.n = Math.max(Math.min(cfg.n, fitMax, cfg.weeks), Math.min(MIN_LEN, fitMax));
     if (!(backToBack && cfg.n < cfg.weeks && cfg.n >= MIN_LEN)) break;
     cfg.weeks = cfg.n;
   }
+  const there = cfg.to ? ` in ${STATES[cfg.to] || PROVINCES[cfg.to] || cfg.to}` : "";
+  if (!P.ev.length) {
+    // nothing to size the sliders by, so they keep what the reader set
+    el.innerHTML = `<p class="pv-intro"><b>No matching ${cfg.year} events${esc(there)}${flying() ? "" : ` that you can drive to from ${esc(cfg.home.label)}`}.</b>
+      Try ${flying() ? "" : "Fly + rental, "}more tiers or another ${cfg.to ? "place" : "season"}.</p>`;
+    el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
+    return;
+  }
   syncSliders(P.span, cfg.weeks, cfg.n, fitMax);
-  const nearby = P.pool.filter((e) => driveMin(b, cfg.home.lat, cfg.home.lon, e.lat, e.lon) <= 180);
-  const nearLk = nearby.filter((e) => e.likely).length;
-  const head = `<p class="pv-lede">${nearby.length.toLocaleString()} of ${P.pool.length.toLocaleString()} matching ${cfg.year}
-    events${nearLk ? ` (${nearLk.toLocaleString()} of them likely repeats)` : ""} are within about 3 hours of ${esc(cfg.home.label)}.</p>`;
-  const trips = cfg.n >= MIN_LEN ? tripsFrom(0, P.ev, P.M, P.nv, cfg.n, cfg.weeks, cfg.style) : [];
+  const nearby = P.close, nearLk = nearby.filter((e) => e.likely).length;
+  let head = cfg.to && !nearby.length
+    ? `<p class="pv-lede">${P.pool.length.toLocaleString()} matching ${cfg.year} events${esc(there)}.</p>` : `<p class="pv-lede">${nearby.length.toLocaleString()} of ${P.pool.length.toLocaleString()} matching ${cfg.year}
+    events${esc(there)}${nearLk ? ` (${nearLk.toLocaleString()} of them likely repeats)` : ""} are within about 3 hours of ${esc(cfg.home.label)}.</p>`;
+  const trips = cfg.n >= MIN_LEN ? tripsFrom(0, P.ev, P.M, P.nv, cfg.n, cfg.weeks, cfg.style,
+    { away: P.away ? P.away.subarray(0, P.nv) : null }) : [];
   const seen = new Set(), alts = [];
   for (const t of trips) {
     const wk = P.ev[t.path[0]].wk;
@@ -311,12 +426,17 @@ function update(b, backToBack = false) {
     seen.add(wk); alts.push(t);
     if (alts.length >= ALT_TRIPS) break;
   }
+  if (flying() && !cfg.to && alts.length && !stops(alts[0], P, P.ev, cfg.style).some((s) => P.flown[s.from * P.nv + s.e.v])) {
+    head += `<p class="pv-lede">With this much near home, flying never saves time. Pick a country or a state under
+      <b>Where to</b> to plan a trip there.</p>`;
+  }
+  const tryThis = cfg.to && !flying() ? "Fly + rental, " : "";
   el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
   el.innerHTML = `<div class="pv-panel" id="am-itin">
-    <div class="pv-head"><h2>From ${esc(cfg.home.label)}</h2>
+    <div class="pv-head"><h2>From ${esc(cfg.home.label)}${esc(there && there.replace(" in ", " to "))}</h2>
       <span class="pv-form">${cfg.n} events in ≤${cfg.weeks} weekends · ${cfg.style === "hub" ? "home between events" : "road trip"}</span></div>
     <div class="pv-body">${head}<div class="pm-host" id="am-map"></div>${alts.length ? itineraryHtml(b, P, alts)
-      : `<p class="pv-lede"><b>No trip fits.</b> Try more weekends, fewer events, more tiers${cfg.style === "hub" ? " or Road trip" : ""}.</p>`}</div></div>`;
+      : `<p class="pv-lede"><b>No trip fits.</b> Try ${tryThis}more weekends, fewer events, more tiers${cfg.style === "hub" ? " or Road trip" : ""}.</p>`}</div></div>`;
   mapTrip(b, P, alts, 0);
   el.querySelectorAll(".tp-trip-block").forEach((d, k) => d.addEventListener("toggle", () => {
     if (d.open) mapTrip(b, P, alts, k);
@@ -332,9 +452,8 @@ function mapTrip(b, P, alts, k) {
   const t = alts[k];
   drawMap(host, {
     home: cfg.home,
-    stops: t ? t.path.map((i) => {
-      const e = P.ev[i];
-      return { lat: e.lat, lon: e.lon, name: e.name, when: dateRange(iso(e.s), iso(e.f)), at: e.place, likely: !!e.likely };
+    stops: t ? stops(t, P, P.ev, cfg.style).map(({ e, stay }) => {
+      return { stay, lat: e.lat, lon: e.lon, name: e.name, when: dateRange(iso(e.s), iso(e.f)), at: e.place, likely: !!e.likely };
     }) : [],
     style: cfg.style,
     dots: P.ev.map((e) => ({ lat: e.lat, lon: e.lon, likely: !!e.likely })),
@@ -352,12 +471,12 @@ function mapTrip(b, P, alts, k) {
 
 async function renderAmPlan() {
   const el = $("#view-am");
-  $("#kicker").textContent = "Amateur Planner · alpha";
+  $("#kicker").textContent = "Am Planner · alpha";
   $("#headline").textContent = "Plan your season of sanctioned events";
   $("#how-link").href = "how-it-works.html";
   $("#live-note").hidden = true;
-  $("#sub-lede").textContent = "Every PDGA-sanctioned amateur event, from your home";
-  const b = await loadAm();
+  $("#sub-lede").textContent = "Every PDGA-sanctioned event, from your home";
+  const [b] = await Promise.all([loadAm(), loadAir()]);
   if (!b) {
     $("#stakes-line").innerHTML = `<b class="al">Not published yet.</b>`;
     $("#meta-line").textContent = "no bundle available";
@@ -371,28 +490,40 @@ async function renderAmPlan() {
   if (cfg.year == null) {
     // next season once it has enough of a calendar to plan around
     const [y0, y1] = b.meta.years;
-    cfg.year = all.filter((e) => e.year === y1).length >= 1000 ? y1 : y0;
+    cfg.year = b.events.filter((r) => iso(r[b.meta.fields.indexOf("start")]).startsWith(`${y1}`)).length >= 1000 ? y1 : y0;
   }
   cfg.home ||= loadHome();
-  $("#stakes-line").innerHTML = `<b class="lk">${all.length.toLocaleString()}</b> sanctioned amateur events in ` +
-    `${b.meta.years.join(" and ")} · US and Canada`;
-  $("#meta-line").innerHTML = `events: PDGA · drive times: estimated`;
-  $("#pdga-attribution").innerHTML = `Event data © PDGA · PDGA Authorized Developer · places © <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>), ZIP codes: US Census, map: <a href="https://www.naturalearthdata.com">Natural Earth</a>`;
+  $("#stakes-line").innerHTML = `<b class="lk">${all.length.toLocaleString()}</b> sanctioned events in ` +
+    `${b.meta.years.join(" and ")} · ${b.more ? "worldwide" : "US and Canada"}`;
+  $("#meta-line").innerHTML = `events: PDGA · travel times: estimated`;
+  $("#pdga-attribution").innerHTML = `Event data © PDGA · PDGA Authorized Developer · places © <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>), ZIP codes: US Census, airports: <a href="https://ourairports.com">OurAirports</a>, map: <a href="https://www.naturalearthdata.com">Natural Earth</a>`;
 
   el.innerHTML = notesHtml(b) + controlsHtml(b, all, likely) + `<div id="am-results"></div>`;
   const go = (b2b = false) => update(b, b2b);
+  // what "Where to" counts and which tiers there are depend on the rest
+  const refill = () => {
+    $("#am-to").innerHTML = whereHtml();
+    el.querySelector(`.am-tier[data-t="ES"]`).hidden = cfg.playing !== "pro";
+  };
+  refill();
 
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const k = seg.dataset.key;
+      if (k === "travel" && btn.dataset.v === "fly" && !(await loadAir())) {
+        $("#am-fit-note").textContent = "The airport list didn't load: try Fly + rental again.";
+        return;
+      }
       cfg[k] = k === "year" ? +btn.dataset.v : k === "likely" ? btn.dataset.v === "1" : btn.dataset.v;
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === btn));
+      refill();
       go();
     })));
   el.querySelectorAll(".am-tier input").forEach((cb) => cb.addEventListener("change", () => {
     if (cb.checked) cfg.tiers.add(cb.value); else cfg.tiers.delete(cb.value);
     go();
   }));
+  $("#am-to").addEventListener("change", (e) => { cfg.to = e.target.value; go(); });
   let frame = 0;
   for (const [id, key] of [["#am-w", "weeks"], ["#am-n", "n"]]) {
     el.querySelector(id).addEventListener("input", (e) => {

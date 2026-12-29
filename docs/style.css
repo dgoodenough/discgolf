@@ -876,7 +876,7 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 .tp-arrow { color: var(--ink-3); }
 .tp-at { display: block; font-size: var(--fs-caption); color: var(--ink-3); }
 .tp-homeleg td { color: var(--ink-3); font-style: italic; }
-.tp-drive { white-space: nowrap; }
+.tp-drive, .tp-tbl .num { white-space: nowrap; }
 .tp-trip-block + .tp-trip-block { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--grid); }
 .tp-trip-head { margin: 0 0 6px; font-size: var(--fs-small); color: var(--ink-2); cursor: pointer; }
 .tp-trip-head b { color: var(--ink); }
@@ -923,6 +923,7 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
    scale with the zoom, so borders stay a hairline at every view. */
 .pm-host { margin: 4px 0 14px; }
 .pm-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pm-frame + .pm-frame { margin-top: 6px; }
 .pm-frame { border: 1px solid var(--grid-strong); border-radius: var(--radius); overflow: hidden; }
 .pm-svg { display: block; width: 100%; }
 .pm-labels text { fill: var(--ink-3); text-anchor: middle; dominant-baseline: middle; font-family: var(--font);
@@ -954,6 +955,9 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 /* ---------- amateur planner ---------- */
 .am-tiers { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .am-tier { font-size: var(--fs-small); color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+.am-tier[hidden] { display: none; }
+.am-to { max-width: 100%; min-width: 0; padding: 4px 8px; font: inherit; font-size: var(--fs-small); color: var(--ink);
+  background: var(--paper); border: 1px solid var(--grid-strong); border-radius: var(--radius); }
 .am-tier input { accent-color: var(--accent); vertical-align: -2px; }
 
 /* ==========================================================================

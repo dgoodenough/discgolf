@@ -31,11 +31,12 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `scorecard.js` | the Scorecard tab: the reliability curve (its own market dropdown and MPO / FPO checkboxes, pooled in the browser) and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
 | `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json`; the "+ Likely repeats" mode plays its `likely` events |
-| `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search`; the "+ Likely repeats" mode adds its `likely` rows |
+| `amplan.js` | the Am planner tab (alpha): every sanctioned event in the world, for an amateur or a pro, one home at a time, estimated travel times; reuses `tourplan-search`; the "+ Likely repeats" mode adds its `likely` rows |
 | `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js`. With A-tiers in play a trip has exact counts of tour events and A-tiers, and `clampQuery` gives the tour events the weekends first |
 | `geo.js` | the projection the planners' map is drawn in and the offline look-up behind the home finder (ZIP codes, towns, addresses read for their ZIP or "Town, ST"), over `geo/*.json`; no imports, no DOM |
+| `tourplan-fly.js` | flying, for both planners: door-to-door estimates from `geo/airports.json`, the travel matrix that takes the quicker of flying and driving, and what an itinerary says about each leg; no DOM |
 | `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location" |
-| `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map" |
+| `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map"; a second map when the trip goes overseas |
 
 **The import graph is layered and must stay acyclic.** `core` imports nothing;
 each layer only reaches downward:
@@ -49,7 +50,8 @@ core <- tooltip <- cells <- sim <- movers <- {forecast, possible, race, projecti
 `core.setSeason` the entry for the season on screen — so `core` still imports
 nothing.
 
-`tourplan` imports only `core`, `tooltip` and `tourplan-search`, and is
+`tourplan` imports `core`, `tooltip`, `tourplan-search` and the planners'
+shared modules below, and is
 imported only by `app`; it reads its own bundle (`dgpt/tourplan.py` writes it,
 not `export.py`) and shares nothing with the forecast. `tourplan-search`
 imports nothing and touches no DOM, because `tourplan-worker.js` (not
@@ -67,14 +69,16 @@ missing file is no panel rather than a broken tab. `scorecard` imports only
 (`dateRange`, `hm`, `hrs`, `esc`, `plural`) live in `core`.
 
 `geo` imports nothing; `homefind` imports `core` and `geo`; `planmap`
-imports `core`, `tooltip` and `geo`. Both planners import `homefind` and
-`planmap`, and nothing else does.
+imports `core`, `tooltip` and `geo`; `tourplan-fly` imports `core`, `geo` and
+`tourplan-search`. Both planners import `homefind`, `planmap` and
+`tourplan-fly`, and nothing else does.
 
 **`docs/geo/` is tracked static data**, not a per-run bundle: built once by
 `python -m dgpt.geodata`, carried onto `site` with the pages. It is fetched
 lazily: `outline.json` (~70 KB gzipped) with the first map, `towns.json`
 (~200 KB) the first time a home box takes focus, and `zips.json` (~100 KB)
-only once digits are typed. The service worker treats it as code
+only once digits are typed, `airports.json` (~30 KB) with the Am planner,
+or once someone picks Fly + rental in the Tour planner, and `world.json` (~55 KB) once a map goes overseas. The service worker treats it as code
 (network-first, last copy kept). The whole point of shipping it is that **a
 home never leaves the reader's device**: the finder searches the table in
 the page, and the map draws its own outlines, with no tiles and no
@@ -91,9 +95,34 @@ plans from a ringed home base; "Set home on map" arms exactly one tap that
 places home wherever it lands. Its height follows its box: 0.62 × width on a
 phone, capped at 440 px.
 
+**Flying is a different matrix, not a different search.** Drive mode uses the
+bundle as it is. "Fly + rental" builds a view of it (`inPlay` in `tourplan`,
+`near` in `amplan`) whose minutes are, leg by leg, the quicker of the road and
+an estimated flight, and hands that to the same search. There are no fares or
+timetables (no open source has them), so flights are always "~" and nothing
+may present one as bookable. Three rules hold it together:
+
+- A *land* (`dgpt/lands.py`) is what a car can get around. Two lands have no
+  road between them (`NO_ROAD`), so the straight-line fit never drives over
+  the sea. Overseas events are apart in both bundles (`europe`, `more`), which
+  is also what keeps a page cached from before them working.
+- On *Home base*, two events more than 5,000 km from home and at most two
+  weekends apart are joined directly (`staysOut`): nobody flies home from
+  Norway for the week. That would let an overseas home win the ranking by
+  never going home from the US, so `rank` skips `sea` venues; one can still
+  be the reader's own home.
+- In the Am planner something near home is nearly always the least travel, so
+  "Where to" (a country, state or province) is what makes flying worth having.
+
+A trip that leaves North America gets a second map of where it lands, from
+`world.json`, projected in the page around its stops (`geo.around`). Stops
+keep their numbers across the two, and a leg is drawn only where both ends are
+on the same map.
+
 **GeoNames needs credit (CC-BY 4.0).** Both planners write it into
 `#pdga-attribution` with the Census and Natural Earth credits; keep it
-wherever the finder or the map is shown.
+wherever the finder or the map is shown. OurAirports is public domain; it is
+credited there anyway.
 
 Both planners mark a likely repeat (`dgpt/repeats.py`: held the last two
 years, not listed yet) the same way: a dashed yellow `.tp-likely` tag, "≈"
@@ -276,7 +305,7 @@ Chrome. That is the tests' only dependency; the site still has none.
 | `site.test.mjs` | every tab, both divisions, desktop and phone, live season and 2026 archive: no errors, no `undefined` / `NaN` on the page, no sideways scroll, no request to another site. Then what readers do: search, sort, Back, old links, the row's what-if, sliders, planner, theme, offline |
 | `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
 | `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
-| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart too; the home finder |
+| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; the home finder |
 | `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
 
 A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:

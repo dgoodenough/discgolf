@@ -276,6 +276,79 @@ visit("the Tour planner counts tour events and A-tiers apart", "preseason", PHON
   assert.equal(await page.isVisible("#tp-a"), false);
 });
 
+/* The open trip's legs add up to what its heading says, give or take the rounding. */
+const addsUp = async (page) => {
+  const [sum, total] = await page.evaluate(() => {
+    const trip = document.querySelector(".tp-trip-block[open]");
+    const min = (t) => 60 * (/(\d+)h/.exec(t)?.[1] || 0) + +(/(\d+)m/.exec(t)?.[1] || 0);
+    return [[...trip.querySelectorAll("tbody .tp-drive")].reduce((s, td) => s + min(td.textContent), 0) / 60,
+      parseFloat(/([\d.]+) h/.exec(trip.querySelector("summary").textContent)[1])];
+  });
+  assert.ok(Math.abs(sum - total) <= 1.5, `the legs take ${sum} hours, the trip ${total}`);
+};
+
+visit("flying opens Europe in the Tour planner, and a map of it", "preseason", NARROW, async (page, url) => {
+  await page.goto(`${url}#mpo/tour`);
+  await shown(page, "tour");
+  const after = async (act) => {
+    // back to 0, since some of these redraw the controls and start a new count
+    await page.evaluate(() => { document.querySelector("#tp-results").dataset.drawn = "0"; });
+    await act();
+    await page.waitForFunction(() => +document.querySelector("#tp-results").dataset.drawn > 0);
+    return page.innerText("#tp-results");
+  };
+  await after(() => page.click("[data-key=set] [data-v=tour]"));
+  await after(() => page.click("#tp-any"));
+  const drive = await after(() => page.click("#tp-fill"));
+  assert.ok(!/fly /.test(drive) && !/Norway/.test(drive));
+  assert.equal(await page.locator("[data-key=europe]").count(), 0);
+  const fly = await after(() => page.click("[data-key=travel] [data-v=fly]"));
+  assert.match(fly, /fly [A-Z]{3}–[A-Z]{3}/);
+  assert.match(fly, /Norway/);
+  await addsUp(page);
+  assert.match(fly, /then straight on/);                      // home base, but not home from Europe between events
+  await page.waitForFunction(() => document.querySelectorAll("#tp-results .pm-frame").length === 2);
+  assert.ok(await page.locator("#tp-results .pm-frame").nth(1).locator(".pm-stop").count() >= 2);
+  await look(page, "flying");
+  assert.ok(!/Norway/.test(await after(() => page.click("[data-key=europe] [data-v='0']"))));
+  const back = await after(() => page.click("[data-key=travel] [data-v=car]"));
+  assert.ok(!/fly |Norway/.test(back));
+});
+
+visit("the Am planner goes anywhere, as an amateur or a pro", "preseason", NARROW, async (page, url) => {
+  await page.addInitScript(() => localStorage.getItem("amplan.home") || localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await page.goto(`${url}#mpo/am`);
+  await shown(page, "am");
+  await page.locator("[data-key=year] button").last().click();      // the season the made-up events are in
+  await page.waitForSelector("#am-itin");
+  const said = () => page.innerText("#am-results");
+  assert.ok(!/Oslo/.test(await said()));
+  await page.selectOption("#am-to", "Norway");
+  assert.match(await said(), /No matching .* in Norway that you can drive to/);
+  await page.click("[data-key=travel] [data-v=fly]");
+  await page.waitForFunction(() => /Oslo, Norway · fly [A-Z]{3}–OSL/.test(document.querySelector("#am-results").innerText));
+  await page.waitForSelector("#am-results .pm-frame .pm-stop");
+  await addsUp(page);
+  await look(page, "a trip to Norway");
+  // no road crosses the Gulf of Finland, short as the way is
+  await page.evaluate(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Helsinki", lat: 60.17, lon: 24.94 })));
+  await page.reload();
+  await page.waitForSelector("#am-itin, #am-results .pv-intro");
+  await page.locator("[data-key=year] button").last().click();
+  await page.selectOption("#am-to", "Estonia");
+  assert.match(await said(), /No matching/);
+  await page.click("[data-key=travel] [data-v=fly]");
+  await page.waitForFunction(() => /Tallinn, Estonia · fly HEL–TLL/.test(document.querySelector("#am-results").innerText));
+  // the pro tour's stop is there for a pro, and not for an amateur
+  const elite = page.locator(".am-tier[data-t=ES]");
+  await page.selectOption("#am-to", "KS");
+  assert.equal(await elite.isVisible(), false);
+  assert.match(await page.innerText("#am-to option[value=KS]"), /\(3\)/);
+  await page.click("[data-key=playing] [data-v=pro]");
+  assert.equal(await elite.isVisible(), true);
+  assert.match(await page.innerText("#am-to option[value=KS]"), /\(4\)/);
+});
+
 visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {
   await page.goto(url);
   const light = () => page.evaluate(() => document.documentElement.classList.contains("ledger-light"));

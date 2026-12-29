@@ -8,7 +8,7 @@ import tarfile
 
 import pytest
 
-from dgpt import geodata
+from dgpt import geodata, lands
 
 GEO = geodata.OUT
 
@@ -174,6 +174,23 @@ def test_place_files():
 def test_files_stay_small():
     """What a phone fetches: the outline with the first map, the towns on the
     first use of a home box, the ZIPs only once digits are typed."""
-    limits = {"outline.json": 260_000, "towns.json": 500_000, "zips.json": 330_000}
+    limits = {"outline.json": 260_000, "towns.json": 500_000, "zips.json": 330_000, "world.json": 200_000,
+              "airports.json": 100_000}
     for name, limit in limits.items():
         assert (GEO / name).stat().st_size < limit, name
+
+
+def test_world_and_airports_files():
+    """Every country the DGPT visits is outlined, and every land with events can be flown to."""
+    world = json.loads((GEO / "world.json").read_text())
+    assert {"Norway", "Sweden", "Finland", "Estonia", "Latvia", "Australia", "Japan"} <= {c.get("n") for c in world["countries"]}
+    for c in world["countries"]:
+        for ring in c["r"]:
+            v = [int(x) for x in ring.split()]
+            lon, lat = sum(v[::2]) - v[-2], sum(v[1::2]) - v[-1]
+            assert len(v) >= 8 and -18100 <= lon <= 18100 and -9000 <= lat <= 9000
+    air = json.loads((GEO / "airports.json").read_text())["airports"]
+    codes = {a[0] for rows in air.values() for a in rows}
+    assert geodata.HUBS <= codes and {"MHK", "TLL", "TKU", "GOT"} <= codes
+    assert {a[0] for a in air["BALTIC"]} >= {"TLL", "RIX", "VNO"} and "HNL" in {a[0] for a in air["HI"]}
+    assert set(lands.ISO.values()) - {iso for iso in lands.ISO.values() if lands.land_iso(iso) in air} <= {"GL"}

@@ -6,8 +6,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { DOCS, bundle, seed } from "./bundles.mjs";
+import { NO_ROAD, landAt, planes, travel } from "../../docs/js/tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, clampQuery, maxFill, maxFit, prepare, rank, tripsFrom } from "../../docs/js/tourplan-search.js";
-import { albers, km, loadTowns, loadZips, search } from "../../docs/js/geo.js";
+import { albers, around, km, loadTowns, loadZips, search } from "../../docs/js/geo.js";
 
 /* A small made-up season: towns on a line of drives, events on nearby weekends. */
 function madeUp() {
@@ -23,10 +24,11 @@ function madeUp() {
 }
 
 /* Every trip of `n` events in `weeks` weekends from home h, the slow way;
-   with `atiers`, only those with exactly that many A-tiers. */
-function tryEverything(ev, M, nv, h, n, weeks, style, atiers = null) {
+   with `atiers`, only those with exactly that many A-tiers; with `away`, the
+   towns it is too far to go home from between events two weekends apart. */
+function tryEverything(ev, M, nv, h, n, weeks, style, atiers = null, away = null) {
   let best = Infinity;
-  const leg = (p, e) => (style === "hub" ? M[p.v * nv + h] + M[h * nv + e.v] : M[p.v * nv + e.v]);
+  const leg = (p, e) => (style === "hub" && !(away?.[p.v] && away[e.v] && e.wk - p.wk <= 2) ? M[p.v * nv + h] + M[h * nv + e.v] : M[p.v * nv + e.v]);
   const go = (path, cost) => {
     const last = path.at(-1);
     if (path.length === n) {
@@ -76,7 +78,7 @@ test("a trip with so many tour events and so many A-tiers is the cheapest such t
         if (tour + atiers === 0) continue;
         for (const style of ["road", "hub"]) for (const h of [0, 3]) {
           const want = tryEverything(ev, b.minutes, nv, h, tour + atiers, weeks, style, atiers);
-          const [got] = tripsFrom(h, ev, b.minutes, nv, tour + atiers, weeks, style, true, null, atiers);
+          const [got] = tripsFrom(h, ev, b.minutes, nv, tour + atiers, weeks, style, { atiers });
           assert.equal(got?.total ?? Infinity, want, `season ${k}: ${tour} + ${atiers} in ${weeks} weekends, ${style}`);
           if (!got) continue;
           assert.equal(got.path.filter((i) => ev[i].cat === "a").length, atiers);
@@ -88,6 +90,46 @@ test("a trip with so many tour events and so many A-tiers is the cheapest such t
     }
   }
   assert.ok(found > 500, "too few trips to mean anything");
+});
+
+test("a Home base trip that flies stays out between events an ocean away, and only those", () => {
+  seed(5);
+  let stayed = 0;
+  for (let k = 0; k < 40; k++) {
+    const b = madeUp(), nv = b.venues.length, ev = prepare(b, "mpo", "all", 52);
+    const away = Uint8Array.from({ length: nv }, (_, v) => (v >= 3 ? 1 : 0));
+    for (const n of [2, 3, 4]) for (const h of [0, 1]) {
+      const want = tryEverything(ev, b.minutes, nv, h, n, 6, "hub", null, away);
+      assert.equal(tripsFrom(h, ev, b.minutes, nv, n, 6, "hub", { away })[0]?.total ?? Infinity, want, `season ${k}: ${n} events`);
+      if (want !== tryEverything(ev, b.minutes, nv, h, n, 6, "hub")) stayed++;
+    }
+  }
+  assert.ok(stayed > 20, "staying out hardly ever mattered");
+});
+
+const AIR = JSON.parse(readFileSync(path.join(DOCS, "geo/airports.json"), "utf8")).airports;
+
+test("a flight takes about what one takes, and is only taken when it saves time", () => {
+  const at = (lat, lon) => ({ lat, lon, land: landAt(lat, lon, AIR) });
+  const P = [at(35.22, -80.84), at(28.0, -82.5), at(45.5, -122.6), at(33.95, -83.4), at(59.44, 24.76), at(59.9, 10.75), at(-37.8, 145)];
+  assert.deepEqual(P.map((p) => p.land), ["NA", "NA", "NA", "NA", "BALTIC", "EU", "AU"]);
+  const nv = P.length, road = new Float64Array(nv * nv);
+  P.forEach((p, i) => P.forEach((q, j) => { road[i * nv + j] = i === j ? 0 : p.land === q.land ? 55 + 0.79 * km(p.lat, p.lon, q.lat, q.lon) : NO_ROAD; }));
+  const T = travel(P, road, planes(AIR));
+  const hours = (i, j) => T.M[i * nv + j] / 60;
+  const between = (i, j, lo, hi) => assert.ok(hours(i, j) > lo && hours(i, j) < hi, `${i} to ${j} took ${hours(i, j)} hours`);
+  between(0, 1, 4, 6);            // Charlotte to Tampa
+  between(0, 2, 7, 11);           // to Portland
+  between(0, 4, 12, 20);          // to Tallinn
+  between(4, 5, 4, 8);            // Tallinn to Oslo
+  between(0, 6, 22, 34);          // Charlotte to Melbourne
+  assert.equal(T.flown[0 * nv + 3], 0, "Charlotte to Athens is a drive");
+  assert.deepEqual([T.leg(0, 2).from, T.leg(0, 2).to], ["CLT", "PDX"]);
+  for (let i = 0; i < nv; i++) for (let j = 0; j < nv; j++) {
+    assert.equal(T.M[i * nv + j], T.M[j * nv + i]);
+    assert.ok(T.M[i * nv + j] <= road[i * nv + j] && T.M[i * nv + j] < NO_ROAD);
+    assert.equal(T.away[i * nv + j], (P[i].land === "NA") !== (P[j].land === "NA") || (i === 6) !== (j === 6) ? 1 : 0);
+  }
 });
 
 test("tour events keep their places when weekends run short, and A-tiers give way", () => {
@@ -129,6 +171,15 @@ test("the map's projection goes there and back", () => {
   for (const [lat, lon] of [[38.4, -96.2], [25.8, -80.2], [47.6, -122.3], [44.6, -72.8]]) {
     const [a, b] = p.inv(...p.fwd(lat, lon));
     assert.ok(km(lat, lon, a, b) < 0.01, `${lat}, ${lon} came back as ${a}, ${b}`);
+  }
+});
+
+test("the overseas map's projection goes there and back, true to scale at its middle", () => {
+  for (const [lat, lon] of [[59.4, 24.8], [-37.8, 145], [35.7, 139.7], [-41, 174.8]]) {
+    const p = around(lat, lon), [x, y] = p.fwd(lat + 3, lon + 4), [a, b] = p.inv(x, y);
+    assert.ok(km(lat + 3, lon + 4, a, b) < 0.01, `${lat}, ${lon} came back as ${a}, ${b}`);
+    assert.ok(y < 0 && x > 0, "north is up and east is right");
+    assert.ok(Math.abs(Math.hypot(x, y) - km(lat, lon, lat + 3, lon + 4)) < 1);
   }
 });
 

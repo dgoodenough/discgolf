@@ -48,6 +48,30 @@ def test_bundle_rows():
     assert b["meta"]["drive"]["b"] > 0
 
 
+def test_the_rest_of_the_world_and_the_pros_ride_apart():
+    """`events` is as it was before `more`, for pages cached from then."""
+    b = amplan.bundle([
+        ev(),
+        ev(tournament_id="2", country="Finland", city="Turku", state_prov="", latitude="60.45", longitude="22.27"),
+        ev(tournament_id="3", **{"class": "Pro"}, tier="ES"),
+        ev(tournament_id="4", country="Estonia", city="Tallinn", latitude="59.4", longitude="24.8", tier="L"),
+        ev(tournament_id="5", country="Estonia", city="Tallinn", latitude="59.4", longitude="24.8", status="cancelled"),
+        ev(tournament_id="6", city="Hilo", state_prov="HI", latitude="19.7", longitude="-155.1"),
+        ev(tournament_id="7", **{"class": "Am"}, country="Norway", city="Oslo", latitude="59.9", longitude="10.7"),
+    ], [2026, 2027])
+    F = {f: i for i, f in enumerate(b["meta"]["fields"])}
+
+    def got(rows):
+        return {r[F["id"]]: (b["places"][r[F["place"]]], b["lands"].get(r[F["place"]], "NA"), r[F["am_only"]]) for r in rows}
+    assert got(b["events"]) == {1: ("Emporia, KS", "NA", 0), 6: ("Hilo, HI", "HI", 0)}
+    assert got(b["more"]) == {2: ("Turku, Finland", "FI", 0), 3: ("Emporia, KS", "NA", -1), 7: ("Oslo, Norway", "EU", 1)}
+
+
+def test_an_unknown_country_is_said(paths):
+    msg = amplan.build([2026, 2027], [ev(), ev(tournament_id="2", country="Atlantis")], [], today=dt.date(2026, 12, 27))
+    assert "1 events + 1 overseas" in msg and "not in lands.ISO: Atlantis" in msg
+
+
 @pytest.fixture
 def paths(monkeypatch, tmp_path):
     monkeypatch.setattr(amplan, "CACHE", tmp_path / "cache.json")
@@ -89,10 +113,11 @@ def test_build_with_likely_repeats(paths):
                ev(tournament_id="7", tournament_name="Pro Shootout", **{"class": "Pro"},
                   start_date="2025-06-07", end_date="2025-06-07")]
     msg = amplan.build([2026, 2027], events, history, today=dt.date(2026, 12, 27))
-    assert "1 likely repeats" in msg
+    assert "1 + 1 likely repeats" in msg
     b = json.loads((paths / "amplan.json").read_text())
     F = {f: i for i, f in enumerate(b["meta"]["likely_fields"])}
     (r,) = b["likely"]          # Tallgrass is sanctioned for 2027; Pro Shootout isn't open to ams
+    assert [x[F["name"]] for x in b["more_likely"]] == ["Pro Shootout"]
     assert r[F["id"]] == 2 and r[F["name"]] == "2027 Prairie Fire Open" and r[F["held"]] == [2025, 2026]
     assert dt.date(1970, 1, 1) + dt.timedelta(days=r[F["start"]]) == dt.date(2027, 4, 10)
     assert b["places"][r[F["place"]]] == "Emporia, KS"

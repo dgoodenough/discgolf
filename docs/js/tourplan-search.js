@@ -52,6 +52,12 @@ function prepare(b, div, set, maxDw, likely = false) {
   return ev;
 }
 
+/* Whether a Home base trip goes straight from event p to event e without going
+   home between: both an ocean away from home (`away`, for this home; only a
+   trip that flies has one), and no more than two weekends apart. */
+const STAY_WEEKENDS = 2;
+const staysOut = (away, p, e) => !!away && away[p.v] === 1 && away[e.v] === 1 && e.wk - p.wk <= STAY_WEEKENDS;
+
 /* Whether a leg from event p to event e fits in the days between them. */
 const fits = (min, p, e) => min <= (e.s - p.f) * DRIVE_HOURS_PER_DAY * 60;
 
@@ -129,6 +135,9 @@ function toursAfter(ev) {
    reason a skipped count too low to matter (the weekends left in the season
    can't use up the budget from there) is rounded up to the highest such one.
 
+   `away` (one entry per venue, for this home) is what lets a Home base trip
+   that flies stay overseas between two events there (`staysOut`).
+
    With `atiers`, exactly that many of the n are A-tiers: the A-tiers so far
    join the state, and a state with too few tour events left ahead of it to
    finish is never opened.
@@ -136,7 +145,7 @@ function toursAfter(ev) {
    With `all`, one trip per end event, cheapest first (the itinerary's
    alternatives); without, only the cheapest (the ranking, which asks every
    home). `scratch` is reused across homes so the ranking allocates once. */
-function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, atiers = null) {
+function tripsFrom(h, ev, M, nv, n, weeks, style, { all = true, scratch = null, atiers = null, away = null } = {}) {
   const E = ev.length, B = weeks - n, S = B + 1, INF = Infinity;
   // C: how many A-tier counts a state can have. A state is (event, A-tiers,
   // skips), at (i * C + a) * S + skips; a row is its (event, A-tiers).
@@ -153,7 +162,7 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, at
     const e = ev[i];
     for (let t = off[i]; t < off[i + 1]; t++) {
       const p = ev[pj[t]];
-      const c = style === "hub" ? d(p.v, h) + d(h, e.v) : d(p.v, e.v);
+      const c = style === "hub" && !staysOut(away, p, e) ? d(p.v, h) + d(h, e.v) : d(p.v, e.v);
       lc[t] = skip[t] <= B && fits(c, p, e) ? c : INF;
     }
   }
@@ -297,8 +306,9 @@ function clampQuery(b, q) {
 
 /* Whether venue `h` is a home base for this query. A venue only likely
    repeats reach (`est`: no real road times) is one only when they are in
-   play, so the sanctioned ranking is exactly what it was without them. */
-const isHome = (b, h, likely) => likely || !b.venues[h].est;
+   play, so the sanctioned ranking is exactly what it was without them. A
+   venue overseas (`sea`) is one only when the trip flies there (`europe`). */
+const isHome = (b, h, likely) => (b.venues[h].sea ? !!b.withEurope : likely || !b.venues[h].est);
 
 /* Every home's cheapest trip, best first; the top TOP_HOMES come back. */
 function rank(b, q) {
@@ -309,8 +319,11 @@ function rank(b, q) {
   if (n >= 1 && ev.length) {
     const sc = newScratch(ev, n, weeks - n + 1, (atiers ?? 0) + 1);
     for (let h = 0; h < nv; h++) {
-      if (!isHome(b, h, q.likely)) continue;
-      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style, false, sc, atiers);
+      // an overseas home would win Home base by never going home between US
+      // events (staysOut), so it is only ever the reader's own pick
+      if (!isHome(b, h, q.likely) || b.venues[h].sea) continue;
+      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style,
+        { all: false, scratch: sc, atiers, away: b.away ? b.away.subarray(h * nv, (h + 1) * nv) : null });
       if (best) homes.push({ h, total: best.total, path: best.path });
     }
   }
@@ -318,4 +331,4 @@ function rank(b, q) {
   return { n, tour: c.tour, atiers, weeks, count: homes.length, homes: homes.slice(0, TOP_HOMES) };
 }
 
-export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFill, maxFit, newScratch, prepare, rank, tripsFrom };
+export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFill, maxFit, newScratch, prepare, rank, staysOut, tripsFrom };
