@@ -25,7 +25,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
 | `theme.js` | the Dark / Light control (standalone; see above) |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
-| `race.js` | the event-odds chart and table |
+| `race.js` | the event-odds chart and table, and the dropdown of the season's events: `data/odds/index.json` says which have recorded odds, `data/odds/<tid>-<div>.json` is each one's race (`dgpt/pastodds.py`), fetched when picked |
 | `swings.js` | the biggest single-hole swings panel on the event-odds tab (this event / season), over its own `data/swings.json` |
 | `projection.js` | the two experimental tables (2027, EuroTour) |
 | `scorecard.js` | the Scorecard tab: the reliability curve (its own market dropdown and MPO / FPO checkboxes, pooled in the browser) and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
@@ -190,7 +190,7 @@ caching rules change, and retire it by shipping a self-unregistering `sw.js`,
 never by deleting the file.
 
 **App state lives in the URL hash** — season, division, view, the table's
-sort and the open row: `#fpo/race`, `#mpo?sort=p_cut.asc`, the original
+sort and the open row: `#fpo/race`, `#fpo/race?event=96417`, `#mpo?sort=p_cut.asc`, the original
 player permalink `#mpo-75412` unchanged, and an archived season as a leading
 year: `#2026`, `#2026/fpo/race`, `#2026/mpo-75412`. No year means live, so
 every pre-archive link still opens the live forecast; a year that is not
@@ -350,6 +350,7 @@ push and stops).
 docs/archive/2026/
   data/mpo.json fpo.json        the final published whole bundles, byte for byte
   data/movers.json liveodds.json
+  data/odds/                    every recorded race (`python -m dgpt.pastodds --season 2026 --out …`)
   data/scorecard.json swings.json  generated from the repo's 2026 history
   how-it-works.html             the rules page as it stood, links pointed ../../
 ```
@@ -372,7 +373,7 @@ escape hatch if one is ever corrected.
 
 **Archiving a season** (next: 2027, after its Cup): copy the final published
 `mpo.json`, `fpo.json`, `movers.json`, `liveodds.json`, `scorecard.json` and
-`swings.json` from `origin/site` into `docs/archive/<year>/data/`, freeze
+`swings.json` and the `odds/` folder from `origin/site` into `docs/archive/<year>/data/`, freeze
 `how-it-works.html` into `docs/archive/<year>/` (prefix its relative links with
 `../../`), add an `ARCHIVE` entry and bump `LIVE` in `js/seasons.js`.
 

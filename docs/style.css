@@ -74,9 +74,12 @@ html, body { margin: 0; }
    segmented controls beside it */
 .season-pick { display: flex; align-items: stretch; border: 1px solid var(--grid-strong); border-radius: var(--radius); overflow: hidden; background: var(--paper); }
 .season-lbl { display: flex; align-items: center; padding: 0 8px; font-size: var(--fs-caption); text-transform: uppercase; letter-spacing: .4px; color: var(--ink-3); border-right: 1px solid var(--grid); }
-#season-sel { font: inherit; padding: 6px 8px; border: none; background: none; color: var(--ink); cursor: pointer; font-weight: 700; }
-#season-sel:focus-visible { outline: 2px solid var(--ink-2); outline-offset: -2px; }
-#season-sel option { color: var(--ink); background: var(--paper); }
+#season-sel, #race-event { font: inherit; padding: 6px 8px; border: none; background: none; color: var(--ink); cursor: pointer; font-weight: 700; }
+/* event names are long: the box stops at the page, the name is cut and the arrow stays */
+.race-pick { max-width: 100%; min-width: 0; }
+#race-event { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+#season-sel:focus-visible, #race-event:focus-visible { outline: 2px solid var(--ink-2); outline-offset: -2px; }
+#season-sel option, #race-event option { color: var(--ink); background: var(--paper); }
 /* reading an archived season (app.js seasonChrome) */
 #archive-note { margin: 6px 0 0; padding: 5px 9px; font-size: var(--fs-small); border-left: 3px solid var(--pend); background: var(--paper); color: var(--ink-2); }
 #archive-note[hidden] { display: none; }

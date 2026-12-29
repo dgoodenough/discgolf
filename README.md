@@ -39,7 +39,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   forward over those five seasons, or on seasons they were not fitted on
   (`notes/MODEL_IDEAS.md` §3, §8); the ratings shown stay official.
   Part of each player's spread lasts the whole season rather than one event,
-  because a wrong rating is wrong every week, and players can be out for months
+  because the forecast knows today's rating and not the ones that will replace it
+  each month, and players can be out for months
   at a time, or not come back the next season (`dgpt/availability.py`); `notes/LAB_SEASON.md` grades both on
   whole seasons. Fields use real registration lists where they
   exist and cohort-based participation rates (tour card, European) where

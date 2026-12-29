@@ -9,6 +9,9 @@
 const state = { season: null, div: "mpo", view: "forecast", data: {}, sort: { key: "p_champ", dir: "desc" },
                 colsMode: "auto", permalink: null, moverWin: "week", moversOpen: false,
                 cloudMode: "chart", lev: {}, raceAxis: "time", raceWin: null,
+                // the event picked on the Event odds tab (a PDGA event id), or
+                // null for the one on now, else the last one played
+                raceEvent: null,
                 // the head-to-head pair, per division: a PDGA number picked in
                 // MPO means nothing in the FPO list, so the panel validates
                 // what it restores against the division it is drawing
@@ -36,6 +39,7 @@ const state = { season: null, div: "mpo", view: "forecast", data: {}, sort: { ke
                                 permalink, unchanged)
      #fpo                       FPO table
      #fpo/race                  FPO, Event odds tab
+     #fpo/race?event=96417      the same, on an event picked there
      #mpo?sort=p_cut.asc        MPO table sorted by Auto Bid, ascending
      #mpo-75412?sort=p_cut.asc  both
      #2026                      the archived 2026 season, MPO table
@@ -61,7 +65,8 @@ function readHash(hash = location.hash) {
   const s = (q.get("sort") || "").match(/^(\w+)\.(asc|desc)$/);
   return { season: m[1] ? +m[1] : null, div: m[2] || "mpo", pdga: m[3] ? +m[3] : null,
            view: m[3] ? "forecast" : m[4] || "forecast",
-           sort: s ? { key: s[1], dir: s[2] } : { ...DEFAULT_SORT } };
+           sort: s ? { key: s[1], dir: s[2] } : { ...DEFAULT_SORT },
+           ...(/^\d+$/.test(q.get("event") || "") ? { event: +q.get("event") } : {}) };
 }
 
 function hashFor(pdga = null) {
@@ -71,7 +76,8 @@ function hashFor(pdga = null) {
   const yr = state.season ? `${state.season}` : "";
   const rest = state.div === "mpo" && view === "forecast" && !pdga ? ""
     : `${state.div}${pdga ? `-${pdga}` : ""}${view !== "forecast" ? `/${view}` : ""}`;
-  const q = sorted ? `?sort=${state.sort.key}.${state.sort.dir}` : "";
+  const q = sorted ? `?sort=${state.sort.key}.${state.sort.dir}`
+    : view === "race" && state.raceEvent ? `?event=${state.raceEvent}` : "";
   if (!yr && !rest && !q) return "";
   // live with a sort only still needs a division, or the hash would not parse
   return `#${yr}${yr && rest ? "/" : ""}${!yr && !rest ? state.div : rest}${q}`;
@@ -90,7 +96,7 @@ function writeHash({ pdga = null, push = false } = {}) {
   const h = readHash();
   if (h) {
     state.season = h.season; state.div = h.div; state.view = h.view;
-    state.sort = h.sort; state.permalink = h.pdga;
+    state.sort = h.sort; state.permalink = h.pdga; state.raceEvent = h.event || null;
   }
 }
 

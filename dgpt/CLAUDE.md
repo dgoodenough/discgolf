@@ -63,6 +63,7 @@ standings.compute()     per division, from banked results
                         2026 table since the rollover: refresh.projection_base)
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
+pastodds.write()        docs/data/odds/: every event so far, from the odds log, never fatal
 swings.write()          data/hole_swings.csv + docs/data/swings.json, never fatal
 scorecard.write_json()  predictions/outcomes.json + data/win_calibration.csv (racecal)
                         + docs/data/scorecard.json, never fatal

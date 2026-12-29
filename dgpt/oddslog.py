@@ -22,7 +22,8 @@ the team's.
 Kept: the first block recorded in each clock quarter-hour, exactly as
 published, and the newest one, so a finished event's file ends where the
 recording did. One file per event, so a finished event's file never changes
-again. A quarter-hour with no block means the projection had not changed, so
+again (dgpt/pastodds.py draws the site's past events from them). `names.json`
+beside them has every logged player's name. A quarter-hour with no block means the projection had not changed, so
 the previous block still stood (or the loop was down, which this cannot tell
 apart).
 
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import json
 from pathlib import Path
 
 from . import config
@@ -95,6 +97,23 @@ def _append(path: Path, block: list[dict]) -> bool:
     return True
 
 
+def names(season: int) -> dict[int, str]:
+    """{pdga number: name} of every player in the season's log."""
+    path = LOG_DIR / str(season) / "names.json"
+    return {int(p): n for p, n in json.loads(path.read_text(encoding="utf-8")).items()} if path.exists() else {}
+
+
+def add_names(season: int, new: dict[int, str]) -> None:
+    """Remember these too. A line each, and no write when nothing is new."""
+    old = names(season)
+    if new.items() <= old.items():
+        return
+    path = LOG_DIR / str(season) / "names.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({str(p): n for p, n in sorted({**old, **new}.items())}, ensure_ascii=False, indent=0)
+    path.write_text(text + "\n", encoding="utf-8")
+
+
 def record(res, division: str) -> str:
     """Log this refresh's projection of every live event in `res`."""
     try:
@@ -105,6 +124,8 @@ def record(res, division: str) -> str:
             if stats:
                 path = LOG_DIR / str(config.SEASON) / f"{tid}-{division.lower()}.csv"
                 n += _append(path, _block(stats, taken))
+        called = dict(zip(getattr(res, "pdga_numbers", ()), getattr(res, "names", ())))
+        add_names(config.SEASON, {int(p): called[p] for stats in res.live_stats.values() for p in stats if p in called})
         return f"{division}: live projection log, {n} event(s) updated"
     except Exception as e:  # noqa: BLE001 - never fails the publish
         # loud on the run: nothing else keeps these numbers

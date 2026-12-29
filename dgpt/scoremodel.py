@@ -30,8 +30,9 @@ Trying another model
    (dgpt/modelchange.py) and the movers panel says so.
 
 A season asks for one thing a single event cannot show: `season_share`, how much of a
-player's spread is the same all year (a rating that is wrong in December is
-still wrong in October). `season_levels` draws it once per simulated season and
+player's spread is the same all year. Ratings update monthly, but a forecast made
+in December has only December's, and a player who has moved on from it by July has
+still moved on from it in August. `season_levels` draws it once per simulated season and
 `scores` shares it between their events, taking as much out of each event's own
 noise, so no event's odds move and every season's do.
 
@@ -105,7 +106,8 @@ class ScoreModel:
                         dgpt/formreplay.py passes it: it missed its bar
                         (notes/MODEL_IDEAS.md §5)
     season_share        {division: share} of a player's one-round spread that is
-                        the same all season instead of new every event
+                        the same all season instead of new every event: how
+                        far they are from the rating held on the forecast date
                         (dgpt/lab/season.py). None: every event starts afresh
     """
     points_per_stroke: dict
@@ -274,8 +276,8 @@ class ScoreModel:
                        "player's PDGA number is, age, and long game against putting; and, at events whose "
                        "course we know, for their record on par 4s and long holes and how hard the course is.")
         if self.season_share is not None:
-            out.append("Ratings can be wrong for a whole season, not just a week: each simulated season "
-                       "makes every player a little better or worse than their rating all year.")
+            out.append("Today's ratings are all a forecast has for events months away: each simulated season "
+                       "makes every player a little better or worse than today's rating throughout.")
         return out
 
 

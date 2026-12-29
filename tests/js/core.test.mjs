@@ -35,6 +35,14 @@ test("a link says the same thing it was made from", () => {
       assert.deepEqual(said, { season, div, pdga, view: table ? "forecast" : view,
         sort: table ? { ...sort } : { ...DEFAULT_SORT } }, location.hash);
     }
+  Object.assign(state, { season: 2026, div: "fpo", view: "race", sort: { ...DEFAULT_SORT }, raceEvent: 96417 });
+  writeHash();
+  assert.equal(location.hash, "#2026/fpo/race?event=96417");
+  assert.equal(readHash().event, 96417);
+  state.view = "possible";                                    // it is the race's, not the season's
+  writeHash();
+  assert.equal(location.hash, "#2026/fpo/possible");
+  state.raceEvent = null;
   assert.equal(readHash("#nonsense"), null);
   assert.equal(readHash("#mpo-75412").pdga, 75412);           // the first permalinks
   state.season = null;

@@ -1,7 +1,8 @@
 /* The "event odds" tab: the win-probability race at the tournament in
-   progress, as a time series and as a table. */
+   progress, or at any past one picked from its dropdown, as a time series and
+   as a table. */
 
-import { $, dateRange, fmtPct, fmtPts, ordinal, state } from "./core.js";
+import { $, dateRange, esc, fmtPct, fmtPts, ordinal, src, state, storeKey, writeHash } from "./core.js";
 import { probe, tipAttrs } from "./tooltip.js";
 import { liveEvents, liveThru, nameCell, probClass, shortName } from "./cells.js";
 import { fillSwings } from "./swings.js";
@@ -539,8 +540,8 @@ function wireForkTips(root, r) {
 const outAt = (v) => (v.out && v.out[0] != null ? v.out[0] : -1);
 
 /* An odds-only event (no points — the USDGC, Throw Pink) is in no season
-   bundle, so its rows come from the race payload's own `table`: the recorded
-   field at the latest update. Shaped like a bundle player so nameCell and the
+   bundle, and a finished event leaves it, so their rows come from the race
+   payload's own `table`: the recorded field at the latest update. Shaped like a bundle player so nameCell and the
    sort below take it unchanged. */
 function sideRows(r) {
   return (r.table || []).map((t) => ({
@@ -571,8 +572,8 @@ function raceRows(d, tid, out, players) {
                : outAt(b) - outAt(a) || (a.l.place || 999) - (b.l.place || 999)));
 }
 
-function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
-  const rows = raceRows(d, tid, series && series.out, side ? sideRows(series) : null);
+/* `bare`: the rows are the recorded ones, which have no projection columns. */
+function raceTableHtml(d, tid, rows, prev, series, bare, cup) {
   const ev = (d.events || []).find((e) => e.tid === tid) || { rounds: 0 };
   // Whether the bundle knows about drop-offs at all. Without this an older
   // one — the site is served from the last published bundle, which can predate
@@ -586,7 +587,7 @@ function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
   };
   // A banked event drops out of the live projection entirely, so there is no
   // live row to list once it is over — the chart above is the record of it.
-  if (!rows.length && side) {
+  if (!rows.length && bare) {
     return `<p class="hint">No players recorded at the latest update.</p>`;
   }
   if (!rows.length) {
@@ -609,22 +610,86 @@ function raceTableHtml(d, tid, prev, onNow, series, side, cup) {
         // 49 rows of "−0.0" is noise dressed up as data.
         dl == null || Math.abs(dl) < 5e-4 ? ""
           : (dl > 0 ? "+" : "−") + (Math.abs(dl) * 100).toFixed(1)}</td>
-      ${side ? "" : `<td class="num dim t2">${l.mean_place}</td>`}
-      ${side || cup ? "" : `<td class="num dim t3">${fmtPts(l.mean_pts)}</td>`}
+      ${bare ? "" : `<td class="num dim t2">${l.mean_place}</td>`}
+      ${bare || cup ? "" : `<td class="num dim t3">${fmtPts(l.mean_pts)}</td>`}
       <td class="num dim t2">${
         alive ? "" : !known ? "—" : out && out[0] != null ? stamp(out[0]) : "never"}</td>
-      ${side || cup ? "" : `<td class="num ${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</td>`}</tr>`;
+      ${bare || cup ? "" : `<td class="num ${probClass(p.p_champ)}">${fmtPct(p.p_champ)}</td>`}</tr>`;
   }).join("");
   return `<div class="pv-scroll pv-tall"><table class="table-ledger detail-tbl pv-tbl"><thead><tr>
     <th class="num">Pos</th><th>Player</th><th class="num">Score</th>
     <th class="num t2">Thru</th><th class="num">Win</th>
     <th class="num" ${tipAttrs(`Change since the previous recorded update`)}>Δ</th>
-    ${side ? "" : `<th class="num t2" ${tipAttrs(`Mean simulated finishing position`)}>Proj</th>`}
-    ${side || cup ? "" : `<th class="num t3" ${tipAttrs(`Mean DGPT points from this event`)}>Pts</th>`}
+    ${bare ? "" : `<th class="num t2" ${tipAttrs(`Mean simulated finishing position`)}>Proj</th>`}
+    ${bare || cup ? "" : `<th class="num t3" ${tipAttrs(`Mean DGPT points from this event`)}>Pts</th>`}
     <th class="num t2" ${tipAttrs(`When this player's odds last hit zero (won none of the `
       + `simulated tournaments). "never" = never above zero: listed for their place on the board, not a `
       + `chance to win.`)}>Out</th>
-    ${side || cup ? "" : `<th class="num" ${tipAttrs(`Powerball Cup odds`)}>Cup</th>`}</tr></thead><tbody>${body}</tbody></table></div>`;
+    ${bare || cup ? "" : `<th class="num" ${tipAttrs(`Powerball Cup odds`)}>Cup</th>`}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* ---------- which event ----------
+
+   `data/odds/index.json` lists the events there are recorded odds for, and
+   `data/odds/<tid>-<div>.json` is each one's race (dgpt/pastodds.py). Both are
+   fetched when first needed and kept, per season. The dropdown itself is the
+   season's schedule, so it is there, complete, before either arrives; a
+   publish from before the index existed only knows the race it is drawing. */
+const odds = {};      // `${storeKey()}/${path}`: undefined = never asked, "wait", "gone", or the file
+
+function oddsFile(path, d) {
+  const key = `${storeKey()}/${path}`;
+  if (odds[key] === undefined) {
+    odds[key] = "wait";
+    fetch(src(`data/odds/${path}`))
+      .then((r) => (r.ok ? r.json() : "gone"), () => "gone")
+      .catch(() => "gone")
+      .then((v) => {
+        odds[key] = v;
+        if (state.view === "race" && state.data[state.div] === d) renderRace(d);
+      });
+  }
+  return odds[key];
+}
+
+/* The season's events in one list, each with what is known of its odds:
+   `has` is true, false, or null while the index is on its way. */
+function raceEvents(d, index, r) {
+  const listed = Array.isArray(index?.events) ? index.events : [];
+  const seen = new Map(listed.filter((e) => e.divs.includes(state.div)).map((e) => [e.tid, e]));
+  const on = new Set(liveEvents(d).map((e) => e.tid));
+  const has = (tid) => seen.has(tid) || (r && r.tid === tid) || (index === "wait" ? null : false);
+  const out = (d.schedule || []).map((e) => ({ tid: e.tid, name: shortName(e.name), start: e.start, end: e.end,
+    live: on.has(e.tid), done: !!e.completed, has: has(e.tid) }));
+  const add = (e) => { if (!out.some((x) => x.tid === e.tid)) out.push({ done: !e.live, has: true, side: true, ...e }); };
+  for (const e of seen.values()) {
+    if (e.side) add({ tid: e.tid, name: shortName(e.name), start: e.start, end: e.end, live: !!e.live });
+  }
+  if (r && r.side) add({ tid: r.tid, name: shortName(r.event || `event ${r.tid}`), live: !!r.live });
+  return out.sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1));
+}
+
+function pickerHtml(events, tid) {
+  const option = (e) => `<option value="${e.tid}"${e.tid === tid ? " selected" : ""}>${esc(e.name)}${
+    e.start ? ` · ${dateRange(e.start, e.end)}` : ""}${e.side ? " · no points" : ""}${
+    e.done && e.has === false ? " · not recorded" : ""}</option>`;
+  const group = (label, list) => (list.length
+    ? `<optgroup label="${label}">${list.map(option).join("")}</optgroup>` : "");
+  const over = events.filter((e) => e.done && !e.live).reverse();
+  return `<div class="pv-tools"><label class="season-pick race-pick"><span class="season-lbl">Event</span>
+    <select id="race-event">${tid == null ? `<option value="" selected>Pick an event</option>` : ""}
+      ${group("On now", events.filter((e) => e.live))}${group("Finished", over)}${
+      group("Coming up", events.filter((e) => !e.done && !e.live))}</select></label></div>`;
+}
+
+function wirePicker(el, d) {
+  el.querySelector("#race-event").addEventListener("change", (ev) => {
+    state.raceEvent = +ev.target.value || null;
+    state.raceWin = null;      // a day of one event is not a day of another
+    writeHash({ push: true });
+    renderRace(d);
+    $("#race-event").focus({ preventScroll: true });
+  });
 }
 
 function renderRace(d) {
@@ -636,45 +701,77 @@ function renderRace(d) {
       <div class="pv-body"><p class="pv-lede">${lede}</p>${chart}
       ${note ? `<p class="pv-note">${note}</p>` : ""}</div></section>`;
 
-  // Nothing live and nothing recorded: say so rather than showing an empty axis.
   // Until a season's first event tees off, the latest recorded race is last
   // season's: this schedule has no name for it, and none of these players'
   // numbers go with it. It is on show in that season's archive instead.
   const lastSeason = !!r && !r.side && !(d.schedule || []).some((s) => s.tid === r.tid);
   if (lastSeason) r = null;
-  if (!r && !live.length) {
-    const next = (d.schedule || []).filter((e) => !e.completed).sort((a, b) => (a.start < b.start ? -1 : 1))[0];
+  const events = raceEvents(d, oddsFile("index.json", d), r);
+
+  // The reader's pick; else the event on now, which always wins over a finished
+  // one still in the history (for the first refresh of a new tournament those
+  // differ); else the last one recorded. An odds-only event (no points: the
+  // USDGC, Throw Pink) is on no season schedule, so the race payload is all the
+  // page knows of it; a points event that is on wins over it.
+  const auto = live.length ? live[0].tid : r ? r.tid : null;
+  const chosen = events.find((e) => e.tid === state.raceEvent) || events.find((e) => e.tid === auto) || null;
+  const tid = chosen ? chosen.tid : null;
+  const picker = pickerHtml(events, tid);
+  const say = (html) => { el.innerHTML = `${picker}<p class="pv-intro">${html}</p>`; wirePicker(el, d); };
+
+  // Nothing live and nothing recorded: say so rather than showing an empty axis.
+  if (!chosen) {
+    const next = events.find((e) => !e.done);
     const past = lastSeason ? " Past seasons' races are under Season, at the top of the page." : "";
-    el.innerHTML = `<p class="pv-intro"><b>No event in progress.</b>${
-      next ? ` Next is <b>${shortName(next.name)}</b>, ${dateRange(next.start, next.end)}.` : ""}${past} During an event this tab
+    say(`<b>No event in progress.</b>${
+      next ? ` Next is <b>${next.name}</b>, ${dateRange(next.start, next.end)}.` : ""}${past} During an event this tab
       charts every contender's win odds, updated within minutes of each scoring change, so
-      you can see who was in it and where it turned.</p>`;
+      you can see who was in it and where it turned.`);
     return;
   }
-  // An event that is live now always wins over a finished one still in the
-  // history: for the first refresh of a new tournament those differ, and the
-  // tab must not show last week's race under this week's live banner.
-  //
-  // An odds-only event (no points: the USDGC, Throw Pink) is not on the season
-  // schedule at all, so it never shows up in `live` — the race payload is the
-  // whole of what the page knows about it, its own live flag included. A
-  // points event that is on still wins; the pipeline already prefers one.
-  const side = !!(r && r.side) && !live.length;
-  const liveTid = side ? (r.live ? r.tid : null) : live.length ? live[0].tid : null;
-  const series = r && (side || liveTid == null || r.tid === liveTid) ? r : null;
-  const tid = series ? series.tid : liveTid;
+  const { name, live: onNow, side = false } = chosen;
+  if (!onNow && !chosen.done) {
+    say(`<b>${name}</b> is ${dateRange(chosen.start, chosen.end)}. Its chart starts with the first scores.`);
+    return;
+  }
+  // The players who won it: from the standings (a pair, at the doubles), or, where
+  // it pays no points, whoever was certain to when the recording ended.
+  const wonBy = (race) => {
+    if (onNow) return "";
+    let won = d.players.filter((p) => p.banked.some((b) => b.tid === tid && b.place === 1));
+    if (!won.length) won = ((race && race.table) || []).filter((t) => t.win >= 0.9999);
+    return won.length ? ` <b>${won.map((p) => p.name).join(" and ")}</b> won.` : "";
+  };
+  // A finished event is drawn from its own file, which has the final board; the
+  // race that came with the page is the same one, and stands in if there is none.
+  const own = r && r.tid === tid ? r : null;
+  let series = own;
+  if (!onNow) {
+    const file = chosen.has ? oddsFile(`${tid}-${state.div}.json`, d) : "gone";
+    if (typeof file === "object") series = file;
+    else if (!own) {
+      say(file === "wait" || chosen.has == null ? `<b>${name}.</b> Loading the odds…`
+        : chosen.has ? `<b>${name}.</b>${wonBy()} Its odds didn't load. Try again when you're online.`
+        : `<b>${name}.</b>${wonBy()} Its odds weren't recorded, so there is no chart.`);
+      return;
+    }
+  }
   const ev = (d.schedule || []).find((s) => s.tid === tid);
-  const name = side ? shortName(r.event || `event ${tid}`)
-    : ev ? shortName(ev.name) : `event ${tid}`;
-  const onNow = tid === liveTid;
   // The Powerball Cup pays no points and decides the Cup itself, so its table
   // has no Pts or Cup-odds column, and its score includes the seed head start.
   const cup = !side && !!ev && ev.cls === "championship";
   // The table lists the whole field now, so the lede has to take the living
   // back out of it — "31 players still have a chance" is the claim it makes.
-  const rows = raceRows(d, tid, series && series.out, side ? sideRows(series) : null);
+  const key = String(tid);
+  const bare = side || (!!(series && series.table) && !d.players.some((p) => p.live && p.live[key]));
+  const rows = raceRows(d, tid, series && series.out, bare ? sideRows(series) : null);
+  // who is still in it is the question while it is on; afterwards, who came where
+  if (!onNow) rows.sort((a, b) => (a.l.place || 999) - (b.l.place || 999) || a.l.cur - b.l.cur);
   const living = rows.filter((v) => v.alive);
   const lead = living[0];
+  // what the record is missing: the loop was not always up at both ends
+  const cutShort = !onNow && living.some((v) => v.l.rem > 0);
+  const lateStart = !onNow && series && series.tracked_from > 18;
 
   // deltas for the table come from the previous recorded observation, which the
   // bundle carries for every recorded player rather than only the charted ones
@@ -730,9 +827,11 @@ function renderRace(d) {
   const season = (d.schedule || []).length;
   const forkSw = (cls, text) => `<span class="sw fk-sw ${cls}"></span>${text}`;
 
-  el.innerHTML = `
-    <p class="pv-intro"><b>${name}${onNow ? " is on now" : " — final"}.</b>
-      ${living.length ? `<b>${living.length}</b> player${living.length === 1 ? " still has" : "s still have"}
+  el.innerHTML = `${picker}
+    <p class="pv-intro"><b>${name}${onNow ? " is on now" : " — final"}.</b>${wonBy(series)}${
+      lateStart ? ` Recording started at hole ${series.tracked_from} of ${series.holes}.` : ""}${
+      cutShort ? ` Recording stopped before the last putt, so this is where things stood then.` : ""}
+      ${onNow && living.length ? `<b>${living.length}</b> player${living.length === 1 ? " still has" : "s still have"}
         better than a 0.1% chance to win it${
         lead ? `, led by <b>${lead.p.name}</b> at ${fmtPct(lead.l.win)}` : ""}${
         rows.length > living.length ? `, and <b>${rows.length - living.length}</b> no longer do`
@@ -776,7 +875,7 @@ ${(series.marks || []).length ? `
     ${fork ? panel("Where is the fork line?", "worst score still alive",
       `<b>“At what line can you stick a fork in them, cause they're done?”</b> Each line is a
        score rather than a probability, and which score depends on how wrong you are willing
-       to be.${forkHead ? ` Right now the <b>${riskLabel(forkHead.cover)}</b> line is at
+       to be.${forkHead ? ` ${onNow ? "Right now" : "At the last update"} the <b>${riskLabel(forkHead.cover)}</b> line is at
        <b>${toPar(forkHead.v)}</b>${forkHead.alive ? `, with <b>${forkHead.alive}</b> player${
          forkHead.alive === 1 ? "" : "s"} still in it` : ""} — call everyone worse than that
        done and you would be wrong ${season ? riskEvery(forkHead.cover, season) : "about once a season"}.${
@@ -796,21 +895,23 @@ ${(series.marks || []).length ? `
        chart runs off the screen.`)
       : ""}
 
-    ${panel(onNow ? "Who is left, and who is out" : "How it finished",
+    ${panel(onNow ? "Who is left, and who is out" : cutShort ? "Where it stood" : "How it finished",
       `${rows.length} player${rows.length === 1 ? "" : "s"}`,
-      side || cup
-        ? `The ${side ? "top of the board and everyone else with a chance, at the latest update" : "whole field"}:
+      !onNow ? `The ${cutShort ? "board when the recording stopped" : "final board, as last recorded"}, by place.`
+        : bare || cup
+        ? `The ${bare ? "top of the board and everyone else with a chance, at the latest update" : "whole field"}:
            everyone above 0.1% first, then those who have fallen below it, most recently out
            on top.`
         : `The whole field, with their Cup odds: everyone above 0.1% first, then those who have
        fallen below it, most recently out on top.`,
-      raceTableHtml(d, tid, prev, onNow, series, side, cup),
-      `Score is to par${cup ? ", starting strokes included; <b>Proj</b> is the mean simulated finish"
-        : side ? "" : `; <b>Proj</b> is the mean simulated finish and <b>Pts</b> the mean DGPT
+      raceTableHtml(d, tid, rows, prev, series, bare, cup),
+      `Score is to par${cup ? `, starting strokes included${bare ? "" : "; <b>Proj</b> is the mean simulated finish"}`
+        : bare ? "" : `; <b>Proj</b> is the mean simulated finish and <b>Pts</b> the mean DGPT
        points this event pays them`}. <b>Δ</b> is the change since the previous update; <b>Out</b>
        is when their odds last hit zero (their final skull above). A player who climbed back and
        stayed above isn't listed as out.`)}`;
 
+  wirePicker(el, d);
   wireRaceTips(el, view);
   wireForkTips(el, fork ? view : null);
   // its own file, fetched after the chart is up; no file, no panel

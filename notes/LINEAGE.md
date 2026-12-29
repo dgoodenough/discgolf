@@ -66,6 +66,7 @@ RECORDED      docs/data/<div>{,.core,.detail}.json, dgpt_/et_<div>.json,
 RE-READ       movers -> feed   liveodds.write_json   swings   scorecard
                  |
 PANEL FILES   movers.json  movers.xml  liveodds.json  swings.json  scorecard.json
+              odds/<tid>-<div>.json (pastodds, from live_odds_log/)
               hole_swings.csv  outcomes.json
                  |
 SHIPPED       site branch (whole docs/ tree, force-pushed) - -> carried back into
