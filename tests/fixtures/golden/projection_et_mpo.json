@@ -17,7 +17,7 @@
 },
 "3": {
 "keep": 3,
-"label": "RPM Open, Turku Open & National Championships",
+"label": "RPM, Turku & Latvian Opens & National Championships",
 "mult": 1.0,
 "win": 150.0
 }
@@ -31,9 +31,11 @@
 "max_points": 1100.0,
 "n_sims": 400,
 "notes": [
-"The points structure here is the published one: three categories paying 250, 200 and 150 for a win, counted best 1 of 2, best 2 of 3 and all 3 \u2014 six results in total, and 1,100 points for a perfect season. So are the 2028 card bands.",
+"The points structure here is the published one: three categories paying 250, 200 and 150 for a win, counted best 1 of 2, best 2 of 3 and best 3 of 4 \u2014 six results in total, and 1,100 points for a perfect season. So are the 2028 card bands. The Latvian Open joined category 3 after the announcement, and we assume the category still counts three.",
 "What is assumed is the shape of each curve BELOW first place. Only the win value is published, so the DGPT's own per-place curve is scaled to it. That scaling lands category 3 on exactly the Elite Series curve and categories 2 and 1 on the DGPT+ and Playoff multipliers, which is a good sign but is still an inference.",
-"The national championship weekend is modelled as a set of parallel single-country fields, which is what the eligibility rules describe: entry restricted by citizenship or residence, one championship per player. Countries with almost nobody in this table are pooled into one regional championship \u2014 itself an eligible category \u2014 so a lone entrant cannot win a national title unopposed every season. Which federations will apply for sanctioning by the December 2026 deadline is not yet known, so every group here is assumed to run one.",
+"The national championship weekend is modelled as a set of parallel single-country fields, which is what the eligibility rules describe: entry restricted by citizenship or residence, one championship per player. Countries with almost nobody in this table are pooled into one regional championship \u2014 itself an eligible category \u2014 so a lone entrant cannot win a national title unopposed every season. Which federations will apply for sanctioning by the December 2026 deadline is not yet known, so every group here is assumed to run one. A player who is not away for a long spell has at least a 50% chance of entering theirs.",
+"The three stops shared with the DGPT are played against everyone who might enter, not only the players listed here. The others are simulated the same way as DGPT players, with good and bad seasons and months away, but score no points.",
+"We have course records for four of the events: the Turku Open and the three shared stops, each from the last tour event in that place. The rest are played as if on an average course.",
 "The table is built from players who appear in the 2026 DGPT World Standings, and only European ones. A European who plays purely domestic events has no row here and in a real EuroTour standings would; a non-European who plays the European Open and both Elite Series stops could bank category 1 and 2 points and is left out too. This is the tab's biggest blind spot.",
 "Displacement is not modelled. A European who earns a Full Tour Card through the DGPT World Standings passes their EuroTour Card down, and a Full Tour Card winner may take a EuroTour Card instead. Both push cards further down the standings, so these odds are a floor for players just outside a band, never a ceiling."
 ],
@@ -62,7 +64,7 @@
 ],
 "classes": [],
 "keep": 3,
-"label": "Category 3 \u2014 RPM Open, Turku Open & National Championships (150 for a win)",
+"label": "Category 3 \u2014 RPM, Turku & Latvian Opens & National Championships (150 for a win)",
 "name": "et3"
 }
 ],
