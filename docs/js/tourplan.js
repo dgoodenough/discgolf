@@ -5,12 +5,15 @@
    data/tourplan.json by dgpt/tourplan.py. Nothing is simulated: every number
    on the tab is a sum of drive legs a reader could check on a map.
 
-   The question has six knobs and one answer per home town:
+   The question has seven knobs and one answer per home town:
 
      events     which slice of the calendar a player can enter — Elite Series
                 plus Majors (a tour card), that plus every A-tier, or A-tiers
                 only (no tour card)
-     style      "home base": drive home after every event and out again to the
+     travel     drive everything, or fly and rent a car wherever that is
+                quicker (tourplan-fly.js), which also puts the DGPT's and the
+                EuroTour's European events in reach (`inPlay`)
+     style      "home base": home after every event and out again to the
                 next; "road trip": event to event, home only at the end
      played     how many events the trip plays: Elite Series and Majors, or
                 A-tiers in the A-tiers-only slice
@@ -25,6 +28,9 @@
                 routed town gets estimated legs to the nearest few routed
                 towns plus their real road times on (`homeGeom`)
 
+     going to   events starred as certain (planstars.js): every trip plays
+                them, and the rest is planned around them
+
    and one alternate mode: "+ Likely repeats" adds the bundle's `likely`
    events — A-tiers held the two previous years that aren't on the 2027
    schedule yet (dgpt/repeats.py) — marked as such wherever they appear.
@@ -38,10 +44,12 @@
 
 import { $, bust, dateRange, esc, hm, hrs, plural } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
-import { km } from "./geo.js";
+import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
-import { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, isHome, rank, tripsFrom } from "./tourplan-search.js";
+import { Stars, clashHtml, rowHtml, starBtn, wireStarTaps, wireStars } from "./planstars.js";
+import { ACCESS, FLY, NO_ROAD, awayFrom, landAt, legHow, planes, rowHow, stops, travel } from "./tourplan-fly.js";
+import { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, fits, isHome, rank, tripsFrom } from "./tourplan-search.js";
 
 const SETS = [
   ["tour", "Elite + Majors", "Tour-card schedule: DGPT Elite Series stops and the PDGA Majors"],
@@ -49,8 +57,16 @@ const SETS = [
   ["atier", "A-tiers only", "No tour card: A-tier events only (JomezPro stops are A-tiers)"],
 ];
 const STYLES = [
-  ["hub", "Home base", "Drive home after every event, and out again to the next"],
-  ["road", "Road trip", "Drive event to event; home only at the start and the end"],
+  ["hub", "Home base", "Home after every event, and out again to the next"],
+  ["road", "Road trip", "Event to event; home only at the start and the end"],
+];
+const TRAVEL = [
+  ["car", "Drive", "Drive every leg"],
+  ["fly", "Fly + rental", "Fly and rent a car wherever that is quicker than driving"],
+];
+const WHERE = [
+  ["0", "North America", "Only events in the US and Canada"],
+  ["1", "+ Europe", "Also the European Elite stops, the European Open and the EuroTour"],
 ];
 const CALS = [
   ["0", "Sanctioned", "Only events on the 2027 schedule"],
@@ -64,8 +80,9 @@ const BUSY_MS = 150;
 /* n: the events played, less the A-tiers added to them (`atiers`, in play
    only when the set is "all"). home: a venue index, or null for the best home base; custom: a home that
    is not a routed town ({ label, lat, lon }), which wins over `home`. */
-const cfg = { set: "all", style: "hub", n: 4, atiers: 1, weeks: 6, home: null, custom: null, likely: false };
+const cfg = { set: "all", style: "hub", n: 4, atiers: 1, weeks: 6, home: null, custom: null, likely: false, travel: "car", europe: true };
 const HOME_KEY = "tourplan.home";
+const stars = new Stars("tourplan.stars");
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadTour() {
@@ -78,13 +95,52 @@ async function loadTour() {
   return bundle;
 }
 
+/* ---------- flying ---------- */
+
+let air = null;   // the world's airports by land, once someone flies
+
+const flying = () => cfg.travel === "fly" && !!air;
+const fleet = (b) => planes(air, b.meta.near);
+
+/* The bundle as this trip travels: itself when driving; when flying, its
+   matrix becomes door-to-door times by whichever way is quicker, and its
+   events gain Europe's if they are wanted. Everything downstream, the search
+   included, reads the result like any other bundle. */
+let playMemo = null;
+function inPlay(b) {
+  if (!flying()) return b;
+  if (playMemo && playMemo.b === b && playMemo.europe === cfg.europe) return playMemo.view;
+  const T = travel(b.venues.map((v) => ({ lat: v.lat, lon: v.lon, land: v.land || "NA" })), b.minutes, fleet(b));
+  const view = { ...b, minutes: T.M, flown: T.flown, away: T.away, leg: T.leg, withEurope: cfg.europe,
+    events: cfg.europe ? b.events.concat(b.europe || []) : b.events };
+  playMemo = { b, europe: cfg.europe, view };
+  return view;
+}
+const toll = () => (flying() ? "travel" : "driving");
+
+/* ---------- stars ---------- */
+
+/* Every event of the season as a star, wherever it is and whoever may play. */
+const asStar = (b, e) => ({ key: e.name, name: e.name, when: dateRange(e.start, e.end), s: dayNum(e.start), year: 2027,
+  place: b.venues[e.v].name });
+const everyEvent = (b) => [...b.events, ...(b.likely || []), ...(b.europe || [])];
+
+/* What keeps a starred event out of these trips. */
+function whyOut(b, div, s) {
+  const e = everyEvent(b).find((x) => x.name === s.key);
+  if (!e) return "no longer on the calendar";
+  if (!e[div]) return `not open to ${div.toUpperCase()}`;
+  if ((b.europe || []).includes(e) && !(flying() && cfg.europe)) return flying() ? "needs + Europe" : "needs Fly + rental";
+  return "";
+}
+
 const mixed = () => cfg.set === "all";
 
 /* The settings as the search wants them. */
 const query = (div, over = {}) => {
   const c = { ...cfg, ...over };
   return { div, set: c.set, style: c.style, weeks: c.weeks, likely: c.likely,
-    ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
+    stars: stars.list.map((s) => s.key), ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
 };
 
 /* "4 Elite + Majors and 1 A-tier", or "5 events" when only one kind is in play. */
@@ -120,19 +176,23 @@ const legText = (V, min, ...vs) => (min ? (vs.some((v) => V[v].est) ? "~" : "") 
    time on. Cached per home, since every redraw asks. */
 let geomMemo = null;
 function homeGeom(b, res) {
-  const nv = b.venues.length;
-  if (!cfg.custom) return { M: b.minutes, nv, venues: b.venues, h: cfg.home ?? res.homes[0].h };
-  const c = cfg.custom, key = `${c.lat},${c.lon}`;
+  const nv = b.venues.length, view = inPlay(b);
+  if (!cfg.custom) return { M: view.minutes, nv, venues: b.venues, h: cfg.home ?? res.homes[0].h, flown: view.flown, away: view.away, leg: view.leg };
+  const c = cfg.custom, key = `${c.lat},${c.lon},${flying()}`;
   if (geomMemo && geomMemo.b === b && geomMemo.key === key) return geomMemo.g;
-  const far = b.meta.drive || { a: 54.7, b: 0.789 }, near = b.meta.near || { a: 10, b: 0.89 };
+  // where a car can get to from here; without the airport table, only a home
+  // in the Americas is on the drivable events' side
+  const land = air ? landAt(c.lat, c.lon, air) : c.lon < -30 ? "NA" : "";
+  const near1 = (i) => (b.venues[i].land || "NA") === land;
+  const far = b.meta.drive || { a: 54.7, b: 0.789 }, near = b.meta.near || ACCESS;
   const est = (f, d) => (d < 1 ? 0 : Math.round(f.a + f.b * d));
   const d = b.venues.map((v) => km(c.lat, c.lon, v.lat, v.lon));
-  const hops = b.venues.map((v, i) => i).filter((i) => !b.venues[i].est)
+  const hops = b.venues.map((v, i) => i).filter((i) => !b.venues[i].est && near1(i))
     .sort((x, y) => d[x] - d[y]).slice(0, 3);
   const N = nv + 1, M = new Float64Array(N * N);
   for (let i = 0; i < nv; i++) for (let j = 0; j < nv; j++) M[i * N + j] = b.minutes[i * nv + j];
   for (let v = 0; v < nv; v++) {
-    let out = est(far, d[v]), back = out;
+    let out = near1(v) ? est(far, d[v]) : NO_ROAD, back = out;
     for (const t of hops) {
       out = Math.min(out, est(near, d[t]) + b.minutes[t * nv + v]);
       back = Math.min(back, b.minutes[v * nv + t] + est(near, d[t]));
@@ -140,7 +200,9 @@ function homeGeom(b, res) {
     M[nv * N + v] = out;
     M[v * N + nv] = back;
   }
-  const g = { M, nv: N, venues: [...b.venues, { name: c.label, lat: c.lat, lon: c.lon, est: 1, custom: 1 }], h: nv };
+  const venues = [...b.venues, { name: c.label, lat: c.lat, lon: c.lon, est: 1, custom: 1, land }];
+  const T = flying() ? travel(venues.map((v) => ({ lat: v.lat, lon: v.lon, land: v.land || "NA" })), M, fleet(b)) : { M };
+  const g = { M: T.M, nv: N, venues, h: nv, flown: T.flown, away: T.away, leg: T.leg };
   geomMemo = { b, key, g };
   return g;
 }
@@ -159,9 +221,10 @@ function setHome(b, h) {
   geomMemo = null;
   if (!h) { cfg.home = null; cfg.custom = null; return; }
   let best = -1, bd = 1;
+  const view = inPlay(b);
   b.venues.forEach((v, i) => {
     const dd = km(h.lat, h.lon, v.lat, v.lon);
-    if (isHome(b, i, cfg.likely) && dd < bd) { bd = dd; best = i; }
+    if (isHome(view, i, cfg.likely) && dd < bd) { bd = dd; best = i; }
   });
   if (best >= 0) { cfg.home = best; cfg.custom = null; } else { cfg.home = null; cfg.custom = { label: h.label, lat: h.lat, lon: h.lon }; }
 }
@@ -169,13 +232,13 @@ let lastBundle = null;
 
 /* ---------- the ranking, off the main thread ---------- */
 
-/* One worker, fed the bundle once. A query that arrives while another is
+/* One worker, fed the bundle once (again when the trip starts or stops flying). A query that arrives while another is
    still running terminates the worker rather than queueing behind it: a
    stale answer is worthless, and a slider drag would otherwise stack up
    seconds of them. Where workers are unavailable the ranking runs inline. */
-let worker = null, busy = false, gen = 0, onRanked = null;
+let worker = null, fed = null, busy = false, gen = 0, onRanked = null;
 
-function startWorker() {
+function startWorker(view) {
   try {
     worker = new Worker(new URL("./tourplan-worker.js", import.meta.url), { type: "module" });
   } catch { worker = null; return; }
@@ -184,15 +247,17 @@ function startWorker() {
     if (data.gen === gen && onRanked) onRanked(data.res);
   };
   worker.onerror = () => { worker?.terminate(); worker = null; busy = false; };
-  worker.postMessage({ bundle });
+  const { leg, ...plain } = view;               // a function can't be posted
+  worker.postMessage({ bundle: plain });
+  fed = view;
 }
 
-function requestRank(q) {
+function requestRank(q, view) {
   const my = ++gen;
-  if (busy && worker) { worker.terminate(); worker = null; }
-  if (!worker) startWorker();
+  if (worker && (busy || fed !== view)) { worker.terminate(); worker = null; }
+  if (!worker) startWorker(view);
   if (!worker) {
-    setTimeout(() => { if (my === gen && onRanked) onRanked(rank(bundle, q)); }, 0);
+    setTimeout(() => { if (my === gen && onRanked) onRanked(rank(view, q)); }, 0);
     return;
   }
   busy = true;
@@ -200,20 +265,6 @@ function requestRank(q) {
 }
 
 /* ---------- itinerary helpers ---------- */
-
-/* One row per event: the drive to it and, in Home base style, the drive back
-   (a round trip from home); in Road trip style the drive back is the final
-   leg home, which gets its own row. */
-function stops(trip, h, ev, M, nv, style) {
-  const d = (a, b) => M[a * nv + b];
-  let at = h;
-  return trip.path.map((i) => {
-    const e = ev[i];
-    const row = { e, there: d(style === "hub" ? h : at, e.v), back: style === "hub" ? d(e.v, h) : null };
-    at = e.v;
-    return row;
-  });
-}
 
 /* Distinct alternatives for one home: no two share a starting weekend. */
 function alternatives(trips, ev) {
@@ -245,16 +296,19 @@ function rangeHtml(id, label, unit, tip) {
 }
 
 function controlsHtml(b, div) {
-  const homes = b.venues.map((v, i) => i).filter((i) => isHome(b, i, cfg.likely));
+  const view = inPlay(b);
+  const homes = b.venues.map((v, i) => i).filter((i) => isHome(view, i, cfg.likely));
   const homeValue = cfg.custom ? cfg.custom.label : cfg.home != null ? b.venues[cfg.home].name : "";
   const nLikely = (b.likely || []).filter((e) => e[div]).length;
-  const count = `${b.events.filter((e) => e[div]).length} drivable events` +
-    (cfg.likely && nLikely ? ` + ${nLikely} likely` : "") + ` · ${homes.length} towns`;
+  const count = `${view.events.filter((e) => e[div]).length} ${flying() ? "" : "drivable "}events` +
+    (cfg.likely && nLikely ? ` + ${nLikely} likely` : "") + ` · ${homes.filter((i) => !view.venues[i].sea).length} towns`;
   return `<div class="pv-panel">
     <div class="pv-head"><h2>Plan a trip</h2><span class="pv-form">${count}</span></div>
     <div class="pv-body tp-controls">
       ${nLikely ? `<div class="tp-row"><span class="tp-label">Calendar</span>${segHtml("likely", CALS, cfg.likely ? "1" : "0")}</div>` : ""}
       <div class="tp-row"><span class="tp-label">Schedule</span>${segHtml("set", SETS, cfg.set)}</div>
+      <div class="tp-row"><span class="tp-label">Travel</span>${segHtml("travel", TRAVEL, cfg.travel)}</div>
+      ${flying() && (b.europe || []).length ? `<div class="tp-row"><span class="tp-label">Where</span>${segHtml("europe", WHERE, cfg.europe ? "1" : "0")}</div>` : ""}
       <div class="tp-row"><span class="tp-label">Style</span>${segHtml("style", STYLES, cfg.style)}</div>
       ${rangeHtml("tp-w", "On the road", "weekends",
         "How many weekends the trip spans, from the first event to the last. Any weekend in that span without an event is a weekend off.")}
@@ -271,6 +325,7 @@ function controlsHtml(b, div) {
         ${finderHtml("tp-home", homeValue, "ZIP, town or address; empty = the best home base")}
         <button type="button" class="tp-max" id="tp-best" ${homeValue ? "" : "hidden"}
           ${tipAttrs("Clear your home and show the best home base's trip")}>Best home base</button></div>
+      ${rowHtml("tp-star")}
     </div></div>`;
 }
 
@@ -291,7 +346,7 @@ function homesHtml(b, ev, res) {
     return `<tr class="tp-home-row${cfg.home === h ? " tp-sel" : ""}" data-h="${h}" tabindex="0">
       <td class="num">${r + 1}</td>
       <td class="tp-town">${esc(b.venues[h].name)}${b.venues[h].est ? ` <span class="tp-unit" ${tipAttrs("No real road times to this town: its legs are estimated")}>est.</span>` : ""}</td>
-      <td class="num"><b>${hrs(total)}</b></td>
+      <td class="num"><b>${flying() ? "~" : ""}${hrs(total)}</b></td>
       <td class="num t2">${hrs(total / res.n)}</td>
       <td class="tp-when">${dateRange(first.start, last.end)}<span class="tp-at">${plural(span, "weekend")}</span></td>
       <td class="tp-trip t1">${tripCell(path, ev)}</td></tr>`;
@@ -299,11 +354,11 @@ function homesHtml(b, ev, res) {
   return `<div class="pv-panel">
     <div class="pv-head"><h2>Best home bases</h2><span class="pv-form">${played(res)} in ≤${res.weeks} weekends</span></div>
     <div class="pv-body">
-      <p class="pv-lede">All ${res.count} towns that can make this trip, ranked by the total driving of each one's best
+      <p class="pv-lede">All ${res.count} towns that can make this trip, ranked by the total ${toll()} of each one's best
         trip; the top ${res.homes.length} are listed. Tap a town for its itinerary and runner-up trips${cfg.home == null ? "; the top town's is below" : ""}.${cfg.likely
         ? ` Likely repeats are in <span class="tp-lk-name">italics</span>.` : ""}</p>
       <div class="pv-scroll"><table class="table-ledger pv-tbl tp-tbl">
-        <thead><tr><th class="num">#</th><th>Home base</th><th class="num">Driving</th>
+        <thead><tr><th class="num">#</th><th>Home base</th><th class="num">${flying() ? "Travel" : "Driving"}</th>
           <th class="num t2">Per event</th><th>When</th><th class="t1">Trip</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
     </div></div>`;
@@ -312,9 +367,11 @@ function homesHtml(b, ev, res) {
 /* Where a custom home's best trip would sit in the ranking above. */
 function customRank(res, alts) {
   if (!cfg.custom || !alts.length) return "";
-  const total = alts[0].total, r = res.homes.filter((x) => x.total < total).length + 1;
-  return `<p class="pv-lede">Legs from your home are estimated (~): a short hop to the nearest routed town, then real road
-    times. Its best trip, <b>~${hrs(total)}</b> of driving, ${r <= res.homes.length
+  const total = alts[0].total;
+  // a home overseas isn't ranked (tourplan-search.js rank): just say what it takes
+  if (G.venues[G.h].land && G.venues[G.h].land !== "NA") return `<p class="pv-lede">Your best trip takes <b>~${hrs(total)}</b> of ${toll()}.</p>`;
+  const r = res.homes.filter((x) => x.total < total).length + 1;
+  return `<p class="pv-lede">${flying() ? "Your home's" : "Legs from your home are estimated (~): a short hop to the nearest routed town, then real road\n    times. Its"} best trip, <b>~${hrs(total)}</b> of ${toll()}, ${r <= res.homes.length
       ? `would rank <b>#${r}</b> among the home bases above.` : `is outside the top ${res.homes.length} home bases above.`}</p>`;
 }
 
@@ -328,7 +385,7 @@ function itineraryHtml(b, G, ev, res, alts) {
         <p class="pv-lede">No trip with ${played(res)} within ${res.weeks} weekends fits from here.</p></div></div>`;
   }
   const blocks = alts.map((t, k) => {
-    const S = stops(t, h, ev, M, nv, cfg.style);
+    const S = stops(t, G, ev, cfg.style);
     const lastE = S[S.length - 1].e;
     const homeLeg = hub ? null : M[lastE.v * nv + h];
     const legsMin = S.flatMap((r) => (hub ? [r.there, r.back] : [r.there])).concat(hub ? [] : [homeLeg]);
@@ -339,21 +396,21 @@ function itineraryHtml(b, G, ev, res, alts) {
       const gap = x > 0 ? r.e.wk - S[x - 1].e.wk - 1 : 0;
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
         `<tr${r.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${r.e.likely ? "≈ " : ""}${dateRange(r.e.start, r.e.end)}</td>
-        <td><span class="tp-cat tp-${r.e.cat}">${CAT[r.e.cat]}</span> ${eventName(r.e)}${likelyTag(r.e)}
-          <span class="tp-at">${esc(V[r.e.v].name)}</span></td>
-        <td class="num tp-drive">${hub ? legText(V, r.there + r.back, h, r.e.v)
-          : legText(V, r.there, x > 0 ? S[x - 1].e.v : h, r.e.v)}</td></tr>`;
-    }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}</td>
-        <td class="num tp-drive">${legText(V, homeLeg, lastE.v, h)}</td></tr>`);
-    const est = V[h].est || S.some((r) => V[r.e.v].est) ? "~" : "";
+        <td><span class="tp-cat tp-${r.e.cat}">${CAT[r.e.cat]}</span> ${starBtn(r.e.name, r.e.name, r.e.star)}${eventName(r.e)}${likelyTag(r.e)}
+          <span class="tp-at">${esc(V[r.e.v].name)}${rowHow(G, r)}</span></td>
+        <td class="num tp-drive">${G.flown?.[r.from * nv + r.e.v] || (r.back && G.flown?.[r.e.v * nv + h]) ? "~" + hm(r.there + (r.back || 0))
+          : legText(V, r.there + (r.back || 0), r.from, r.e.v)}</td></tr>`;
+    }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}${G.flown ? `<span class="tp-at">${legHow(G, lastE.v, h)}</span>` : ""}</td>
+        <td class="num tp-drive">${G.flown?.[lastE.v * nv + h] ? "~" + hm(homeLeg) : legText(V, homeLeg, lastE.v, h)}</td></tr>`);
+    const est = flying() || V[h].est || S.some((r) => V[r.e.v].est) ? "~" : "";
     const nLk = S.filter((r) => r.e.likely).length;
     const head = `<b>${k === 0 ? "Best trip" : `Option ${k + 1}`}</b> ·
         ${dateRange(first.start, lastE.end)} · ${plural(S.length, "event")} over ${plural(weeks, "weekend")}${off ? ` (${off} off)` : ""} ·
-        <b>${est}${hrs(t.total)}</b> driving · longest leg ${est}${hm(longest)}${nLk ? ` · <span class="tp-likely">${nLk} likely</span>` : ""}`;
+        <b>${est}${hrs(t.total)}</b> ${toll()} · longest leg ${est}${hm(longest)}${nLk ? ` · <span class="tp-likely">${nLk} likely</span>` : ""}`;
     return `<details class="tp-trip-block"${k === 0 ? " open" : ""}>
       <summary class="tp-trip-head">${head}</summary>
       <div class="pv-scroll"><table class="table-ledger pv-tbl tp-legs">
-        <thead><tr><th>Dates</th><th>Event</th><th class="num">${hub ? "Round trip" : "Drive there"}</th></tr></thead>
+        <thead><tr><th>Dates</th><th>Event</th><th class="num">${hub ? "Round trip" : flying() ? "Getting there" : "Drive there"}</th></tr></thead>
         <tbody>${rows}</tbody></table></div></details>`;
   }).join("");
   return `<div class="pv-panel" id="tp-itin">
@@ -368,9 +425,9 @@ function mapTrip(b, div, G, ev, res, alts, k) {
   const host = $("#tp-map");
   if (!host) return;
   const t = alts[k];
-  const stopsAt = t ? t.path.map((i) => {
-    const e = ev[i], v = G.venues[e.v];
-    return { lat: v.lat, lon: v.lon, name: e.name, when: dateRange(e.start, e.end), at: v.name, likely: !!e.likely };
+  const stopsAt = t ? stops(t, G, ev, cfg.style).map(({ e, stay }) => {
+    const v = G.venues[e.v];
+    return { stay, lat: v.lat, lon: v.lon, name: e.name, when: dateRange(e.start, e.end), at: v.name, likely: !!e.likely };
   }) : [];
   const home = G.venues[G.h];
   drawMap(host, {
@@ -404,26 +461,33 @@ function notesHtml(b) {
   const lk = m.likely && m.likely.n ? m.likely : null;
   return `<p class="pv-intro">The DGPT's 2027 calendar and the PDGA's 2027 A-tiers, with <b>real road times</b> between venue towns. Pick
     the events you can enter, how you travel, how many weekends you'll be on the road and how many events you'll
-    play of each kind, and the planner finds the trip with the least driving from every town on the calendar.</p>
+    play of each kind, and the planner finds the trip with the least time on the way from every town on the calendar.</p>
     <details class="tp-notes"><summary>What this assumes</summary><ul>
       <li>Drive times are OpenStreetMap road routing (OSRM), routed ${m.routed || "recently"}. They run
         long: interstate legs come out about 20% longer than Google Maps quotes, so use the totals for ranking,
         not for planning fuel stops.</li>
       <li>A leg must fit between one event's last day and the next event's first at ${DRIVE_HOURS_PER_DAY} hours of
         driving a day. In <i>Home base</i> style that includes the detour home.</li>
+      <li><i>Fly + rental</i> takes each leg by plane when that saves at least an hour over driving, door to door.
+        There is no free source of fares or timetables, so a flight is an <b>estimate</b>, marked "~": the drive to an
+        airport near you, ${FLY.before} minutes before departure, the flying time, ${FLY.after} minutes to get the rental car,
+        and ${FLY.connect} minutes for a connection unless a nonstop is likely. It ranks trips by time, not cost, and assumes
+        you can drop a rental in another city.</li>
+      <li>European events are in play only when you fly. On <i>Home base</i>, events an ocean from home and no more than two
+        weekends apart are one trip: you stay over there between them. The European Championships aren't listed, since they're for
+        European players.</li>
       <li>With A-tiers in play you choose how many of each kind to play. When weekends run short, Elite Series and
         Majors keep their places and A-tiers give way.</li>
       <li>Weekends off fall wherever they make the driving cheapest. In <i>Road trip</i> style you stay out
         through them; the planner doesn't send you home for an empty weekend.</li>
-      <li>Home bases are the ${b.venues.filter((v) => !v.est).length} towns that host a drivable event, dense enough that the nearest
+      <li>Home bases are the ${b.venues.filter((v) => !v.est && !v.sea).length} towns that host a drivable event, dense enough that the nearest
         stands in for wherever you live.</li>
       <li>Only events MPO / FPO pros can enter: amateur, junior, collegiate and masters (40+) events are left
         out, and US Women's and Throw Pink count for FPO only. The PDGA list doesn't always say when an event
         is restricted; corrections live in <code>data/tourplan/eligibility_overrides.csv</code>.</li>
       <li>Elite Series stops, majors, JomezPro stops, the playoffs and the Cup are the DGPT's own 2027 calendar
         (names, dates, who may play); the other A-tiers are the PDGA's 2027 A-tier list.</li>
-      <li>Events in Europe, and ones with no announced venue, aren't drivable and aren't listed. Events not yet
-        sanctioned can still move.</li>${lk ? `
+      <li>Events with no announced venue aren't listed. Events not yet sanctioned can still move.</li>${lk ? `
       <li><i>+ Likely repeats</i> adds ${lk.n} A-tiers held in ${(lk.held || []).join(" and ")} that aren't on the 2027
         list yet, matched year to year by name, place and weekend. They're a guess: dates are last year's moved to the
         same weekend, and each links to its last edition. Towns marked <i>est.</i> have no real road times; legs to them
@@ -437,6 +501,7 @@ function notesHtml(b) {
 function syncSliders(c) {
   const w = $("#tp-w"), n = $("#tp-n");
   if (!w || !n) return;
+  w.min = String(Math.min(c.weeks, Math.max(MIN_LEN, c.pinned.weeks)));
   w.max = String(Math.max(MIN_LEN, c.span));
   w.value = String(c.weeks);
   $("#tp-w-out").textContent = String(c.weeks);
@@ -451,26 +516,48 @@ function syncSliders(c) {
   $("#tp-n-name").textContent = { all: "Elite + Majors", tour: "Elite + Majors", atier: "A-tiers" }[cfg.set];
   $("#tp-a-row").hidden = !mix;
   if (mix) {
-    set(n, 0, c.tourMax, c.tour);
-    set($("#tp-a"), Math.max(0, MIN_LEN - c.tour), c.atierMax, c.atiers);
-  } else set(n, MIN_LEN, c.fitMax, c.n);
+    set(n, Math.min(c.tour, c.pinned.n - c.pinned.a), c.tourMax, c.tour);
+    set($("#tp-a"), Math.min(c.atiers, Math.max(c.pinned.a, MIN_LEN - c.tour)), c.atierMax, c.atiers);
+  } else set(n, Math.min(c.n, Math.max(MIN_LEN, c.pinned.n)), c.fitMax, c.n);
   const off = c.weeks - c.n;
   $("#tp-fit-note").textContent = `${off > 0 ? `up to ${plural(off, "weekend")} off` : "back-to-back"} · ` + (mix
     ? `at most ${c.tourMax} Elite + Majors fit in ${c.weeks} weekends, and ${plural(c.atierMax, "A-tier")} beside your ${c.tour}`
     : `at most ${c.fitMax} events fit in ${c.weeks} weekends`);
 }
 
+/* The first two starred events there is no getting between in time. */
+function tooFar(view, c) {
+  const L = c.pinned.list, nv = view.venues.length;
+  const i = L.findIndex((e, k) => k > 0 && !fits(view.minutes[L[k - 1].v * nv + e.v], L[k - 1], e));
+  return i > 0 ? [L[i - 1], L[i]] : null;
+}
+
 /* A settings change: clamp on the page (cheap) so the sliders answer at
    once, then rank in the worker and draw when the answer comes back. */
 function update(b, div, backToBack = false) {
-  let c = clampQuery(b, query(div));
+  const view = inPlay(b);
+  let c = clampQuery(view, query(div));
   // Back-to-back pins weekends to events; when the calendar can't fit that
   // many in a row, the event count clamps down and the weekends follow it.
   // Tour events that don't fit are replaced by A-tiers, where those are in play.
   while (backToBack && c.n < c.weeks && c.n >= MIN_LEN) {
-    const filled = mixed() ? clampQuery(b, query(div, { n: c.tour, atiers: c.weeks - c.tour, weeks: c.weeks })) : c;
+    const filled = mixed() ? clampQuery(view, query(div, { n: c.tour, atiers: c.weeks - c.tour, weeks: c.weeks })) : c;
     if (filled.n > c.n) { c = filled; continue; }
-    c = clampQuery(b, query(div, { n: mixed() ? c.tour : c.n, atiers: c.atiers, weeks: c.n }));
+    if (c.weeks <= c.pinned.weeks) break;          // the stars are that far apart
+    c = clampQuery(view, query(div, { n: mixed() ? c.tour : c.n, atiers: c.atiers, weeks: c.n }));
+  }
+  const { clash } = c.pinned;
+  if (clash || (c.pinned.n && c.n < MIN_LEN)) {
+    // what is wrong is the stars, not the sliders, which stay as they are
+    gen++;                                         // and an answer on its way is to an old question
+    const [p, e] = clash || tooFar(view, c) || [];
+    $("#tp-results").classList.remove("tp-busy");
+    $("#tp-results").innerHTML = `<div class="pv-panel"><div class="pv-body"><p class="pv-lede"><b>No trip fits.</b> ${clash
+      ? clashHtml([p, e], (x) => dateRange(x.start, x.end))
+      : e ? `There isn't time to get from <b>${esc(p.name)}</b> to <b>${esc(e.name)}</b>${flying() ? "" : " by car: try Fly + rental"}.`
+        : "The events you're going to don't connect within the season."}</p></div></div>`;
+    $("#tp-results").dataset.drawn = String(+($("#tp-results").dataset.drawn || 0) + 1);
+    return;
   }
   cfg.weeks = c.weeks;
   cfg.n = mixed() ? c.tour : c.n;
@@ -488,7 +575,7 @@ function update(b, div, backToBack = false) {
     el.classList.remove("tp-busy");
     draw(b, div, c.ev, res);
   };
-  requestRank(query(div));
+  requestRank(query(div), view);
 }
 
 let last = null;  // the last ranking drawn, so picking a home doesn't re-rank
@@ -500,12 +587,12 @@ function draw(b, div, ev, res) {
   if (!res.homes.length) {
     el.innerHTML = `<div class="pv-panel"><div class="pv-body"><p class="pv-lede"><b>No trip fits.</b>
       ${cfg.style === "hub"
-        ? `No home base can fit these events in these weekends with a drive home between each — try Road trip, more weekends or fewer ${cfg.atiers && mixed() ? "A-tiers" : "events"}.`
+        ? `No home base can fit these events in these weekends with a ${flying() ? "trip" : "drive"} home between each — try Road trip, ${flying() ? "" : "Fly + rental, "}more weekends or fewer ${cfg.atiers && mixed() ? "A-tiers" : "events"}.`
         : "Try more weekends or fewer events."}</p></div></div>`;
     return;
   }
   const G = homeGeom(b, res);
-  const alts = alternatives(tripsFrom(G.h, ev, G.M, G.nv, res.n, res.weeks, cfg.style, true, null, res.atiers), ev);
+  const alts = alternatives(tripsFrom(G.h, ev, G.M, G.nv, res.n, res.weeks, cfg.style, { atiers: res.atiers, away: awayFrom(G) }), ev);
   el.innerHTML = homesHtml(b, ev, res) + itineraryHtml(b, G, ev, res, alts);
   mapTrip(b, div, G, ev, res, alts, 0);
   el.querySelectorAll(".tp-trip-block").forEach((d, k) => d.addEventListener("toggle", () => {
@@ -528,24 +615,40 @@ function draw(b, div, ev, res) {
 function mount(b, div) {
   const el = $("#view-tour");
   lastBundle = b;
-  if (cfg.home != null && (cfg.home >= b.venues.length || !isHome(b, cfg.home, cfg.likely))) cfg.home = null;
+  stars.follow(everyEvent(b).map((e) => asStar(b, e)));
+  const view = inPlay(b);
+  if (cfg.home != null && (cfg.home >= b.venues.length || !isHome(view, cfg.home, cfg.likely))) cfg.home = null;
   el.innerHTML = notesHtml(b) + controlsHtml(b, div) + `<div id="tp-results"></div>`;
   wireFinder(el, "tp-home", {
-    places: () => b.venues.map((v, i) => ({ v, i })).filter(({ i }) => isHome(b, i, cfg.likely))
+    places: () => b.venues.map((v, i) => ({ v, i })).filter(({ i }) => isHome(view, i, cfg.likely))
       .map(({ v }) => ({ label: v.name, lat: v.lat, lon: v.lon, kind: "venue",
         sub: v.est ? "venue town · estimated road times" : "venue town · real road times" })),
     onPick: (h) => { setHome(b, h); afterHome(b, div); },
   });
+  const drawStars = wireStars(el, "tp-star", stars, {
+    all: () => everyEvent(b).filter((e) => e[div]).map((e) => asStar(b, e)),
+    why: (s) => whyOut(b, div, s), changed: () => starred(),
+  });
+  const starred = () => { drawStars(); update(b, div); };
+  wireStarTaps($("#tp-results"), stars, (key) => asStar(b, everyEvent(b).find((e) => e.name === key)), starred);
   el.querySelector("#tp-best").addEventListener("click", () => { setHome(b, null); afterHome(b, div); });
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      if (seg.dataset.key === "likely") {
-        cfg.likely = btn.dataset.v === "1";
+    btn.addEventListener("click", async () => {
+      const key = seg.dataset.key;
+      // these change which towns can be a home, so the controls are redrawn
+      if (key === "likely" || key === "europe" || key === "travel") {
+        if (key === "travel") {
+          if (btn.dataset.v === "fly" && !(air ||= await loadAirports())) {
+            $("#tp-fit-note").textContent = "The airport list didn't load: try Fly + rental again.";
+            return;
+          }
+          cfg.travel = btn.dataset.v;
+        } else cfg[key] = btn.dataset.v === "1";
         last = null;
         mount(b, div);
         return;
       }
-      cfg[seg.dataset.key] = btn.dataset.v;
+      cfg[key] = btn.dataset.v;
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === btn));
       update(b, div);
     })));
@@ -592,7 +695,7 @@ async function renderTourPlan(div) {
     ? `schedule: <a href="${b.meta.calendar}">DGPT 2027 calendar</a> + <a href="${b.meta.source}">PDGA 2027 A-tiers</a> · `
     : `schedule: <a href="${b.meta.source}">PDGA 2027 announcement</a> · `) +
     `drive times: OSRM, © OpenStreetMap contributors`;
-  $("#pdga-attribution").innerHTML = `2027 schedule © PDGA · road data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · places © <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>), ZIP codes: US Census, map: <a href="https://www.naturalearthdata.com">Natural Earth</a>`;
+  $("#pdga-attribution").innerHTML = `2027 schedule © PDGA · road data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · places © <a href="https://www.geonames.org">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>), ZIP codes: US Census, airports: <a href="https://ourairports.com">OurAirports</a>, map: <a href="https://www.naturalearthdata.com">Natural Earth</a>`;
   if (!(b.likely || []).length) cfg.likely = false;
   if (cfg.home == null && !cfg.custom) {
     try {

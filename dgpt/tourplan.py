@@ -15,6 +15,8 @@ data/tourplan/:
   venues.csv          one row per town, with coordinates (OpenStreetMap
                       Nominatim). A row is only ever added, never re-fetched,
                       so a hand-corrected coordinate stays corrected.
+  drive_minutes_eu.json  the same matrix (below) for the European venues, which
+                      only the page's Fly + rental mode reaches
   drive_minutes.json  the town-to-town road-time matrix (OSRM, OpenStreetMap
                       data), in whole minutes
 
@@ -50,7 +52,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from . import config
+from . import config, lands
 
 SEASON = 2027
 SOURCE_URL = "https://www.pdga.com/news/2027schedule"
@@ -58,6 +60,7 @@ TOURPLAN_DIR = config.DATA_DIR / "tourplan"
 EVENTS_CSV = TOURPLAN_DIR / "events_2027.csv"
 VENUES_CSV = TOURPLAN_DIR / "venues.csv"
 DRIVE_JSON = TOURPLAN_DIR / "drive_minutes.json"
+DRIVE_EU_JSON = TOURPLAN_DIR / "drive_minutes_eu.json"
 BUNDLE = config.REPO_ROOT / "docs" / "data" / "tourplan.json"
 
 # A generic client name. Nominatim's policy asks for an identifying
@@ -72,6 +75,12 @@ OSRM_BLOCK = 50
 # Everything a pro can drive to from the US. The 2027 table has nothing in
 # Mexico or further south; listed so an event there is picked up if one appears.
 DRIVABLE = {"USA", "Canada", "Mexico"}
+# Where a pro can fly to instead: the countries of the DGPT's and EuroTour's
+# European events, with the codes the geocoder wants.
+EUROPE = {"Norway": "no", "Sweden": "se", "Finland": "fi", "Estonia": "ee", "Latvia": "lv",
+          "Lithuania": "lt", "Denmark": "dk"}
+# No road between two venues: what the bundle's matrix says across the Atlantic.
+NO_ROAD = 99999
 EVENT_FIELDS = ["start", "end", "tier", "cls", "name", "location", "city",
                 "region", "country", "cat", "mpo", "fpo", "wk"]
 
@@ -96,11 +105,12 @@ CALENDAR_CSV = config.DATA_DIR / f"schedule_{SEASON}.csv"
 CALENDAR_LIVE_CSV = config.DATA_DIR / f"schedule_live_{SEASON}.csv"
 CALENDAR_SOURCE = "https://www.dgpt.com/schedule/"
 # Calendar class -> planner set. JomezPro stops are PDGA A-tiers, open
-# without a tour card, so they sit with the A-tiers; the EuroTour classes
-# (et_*) are not drivable and have no set.
+# without a tour card, so they sit with the A-tiers, and so do the EuroTour's.
+# Not the European Championships or the national championships weekend: those
+# are for European players.
 CALENDAR_CAT = {"elite": "elite", "elite_plus": "elite", "doubles": "elite",
                 "playoff": "elite", "championship": "elite",
-                "major": "major", "jomez": "a"}
+                "major": "major", "jomez": "a", "et_a": "a"}
 CALENDAR_TIER = {"elite": "ES", "major": "M", "a": "A"}
 CA_PROVINCES = {"AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"}
 # A scraped A-tier is the calendar's JomezPro stop when it is on the same
@@ -341,7 +351,8 @@ def merge(scraped: list[dict], calendar: list[dict], venues: dict[str, dict]) ->
     a second event. A scraped A-tier is dropped when a calendar JomezPro stop
     is on the same weekend within SAME_EVENT_KM: the PDGA lists those as
     plain A-tiers, sometimes under an older name (the scrape's "Greater
-    Atlanta Open" is PDGA event 109873, now the Cherry Blossom Open).
+    Atlanta Open" is PDGA event 109873, now the Cherry Blossom Open). The
+    calendar has every European event too, so the scrape's are all dropped.
     """
     def at(r):
         v = venues.get(venue_key(r))
@@ -349,7 +360,7 @@ def merge(scraped: list[dict], calendar: list[dict], venues: dict[str, dict]) ->
     jomez = [(c, at(c)) for c in plannable(calendar) if c["cls"] == "jomez"]
     out = list(calendar)
     for r in scraped:
-        if r["cat"] in ("elite", "major"):
+        if r["cat"] in ("elite", "major") or r["country"] in EUROPE:
             continue
         if r["cat"]:
             here = at(r)
@@ -369,6 +380,11 @@ def plannable(rows: list[dict]) -> list[dict]:
     """Events the planner offers: in a planner set, and drivable."""
     return [r for r in rows
             if r["cat"] and r["country"] in DRIVABLE and r["city"] not in UNPLACED]
+
+
+def flyable(rows: list[dict]) -> list[dict]:
+    """The European events: in play only when the page's trip flies."""
+    return [r for r in rows if r["cat"] and r["country"] in EUROPE and r["city"] not in UNPLACED]
 
 
 def venue_key(row: dict) -> str:
@@ -407,9 +423,21 @@ def _get_json(url: str, tries: int = 4):
             time.sleep(2 ** (attempt + 1))
 
 
+def norm_city(s: str) -> str:
+    """Without accents: Nominatim's front end has refused 'Pärnu' outright."""
+    import unicodedata
+    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
+
+
 def geocode(row: dict) -> dict:
     """One town via Nominatim, checked against the state / province we asked for."""
     city = CITY_ALIASES.get(row["city"], row["city"]).split("/")[0].strip()
+    if row["country"] in EUROPE:            # no region listed to check against
+        q = urllib.parse.urlencode({"city": norm_city(city), "countrycodes": EUROPE[row["country"]],
+                                    "format": "jsonv2", "limit": 1})
+        for hit in _get_json(f"{NOMINATIM}?{q}"):
+            return {"lat": float(hit["lat"]), "lon": float(hit["lon"]), "matched": hit.get("display_name", "")[:120]}
+        raise LookupError(f"no geocode in {row['country']} for {row['city']!r}")
     cc = {"USA": "us", "Canada": "ca", "Mexico": "mx"}[row["country"]]
     q = urllib.parse.urlencode({"city": city, "state": row["region"], "countrycodes": cc,
                                 "format": "jsonv2", "addressdetails": 1, "limit": 5})
@@ -425,7 +453,7 @@ def ensure_venues(rows: list[dict]) -> dict[str, dict]:
     """Geocode every town not already in venues.csv; fail listing the misses."""
     venues = load_venues()
     missing, failed = {}, []
-    for r in plannable(rows):
+    for r in plannable(rows) + flyable(rows):
         k = venue_key(r)
         if k not in venues:
             missing.setdefault(k, r)
@@ -471,10 +499,13 @@ def build_matrix(keys: list[str], venues: dict[str, dict]) -> list[list[int]]:
     return m
 
 
-def ensure_matrix(rows: list[dict], venues: dict[str, dict], force: bool = False) -> dict:
-    keys = sorted({venue_key(r) for r in plannable(rows)})
-    if DRIVE_JSON.exists() and not force:
-        cur = json.loads(DRIVE_JSON.read_text())
+def ensure_matrix(rows: list[dict], venues: dict[str, dict], force: bool = False, path=None) -> dict:
+    """The road times between every venue of `rows`, routed again only when the
+    set of venues has changed."""
+    path = path or DRIVE_JSON
+    keys = sorted({venue_key(r) for r in rows})
+    if path.exists() and not force:
+        cur = json.loads(path.read_text())
         if cur.get("keys") == keys:
             return cur
     print(f"  routing {len(keys)} towns ({len(keys) ** 2} pairs) ...")
@@ -484,7 +515,7 @@ def ensure_matrix(rows: list[dict], venues: dict[str, dict], force: bool = False
     unrouted = sum(v < 0 for row in out["minutes"] for v in row)
     if unrouted:
         print(f"  warning: {unrouted} pairs have no road route")
-    DRIVE_JSON.write_text(json.dumps(out, separators=(",", ":")) + "\n")
+    path.write_text(json.dumps(out, separators=(",", ":")) + "\n")
     return out
 
 
@@ -587,12 +618,40 @@ def extend_minutes(flat: list[int], points: list[tuple[float, float]], n_routed:
     return out
 
 
-def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list | None = None) -> dict:
+def add_europe(out_venues: list[dict], flat: list[int], drive_eu: dict, venues: dict[str, dict]) -> list[int]:
+    """The European venues appended (marked `sea`) and the matrix grown to
+    them: their own routed block, and NO_ROAD to and from everywhere else."""
+    keys, old = drive_eu["keys"], len(out_venues)
+    out_venues += [{"name": f"{k.split(', ')[0]}, {k.split(', ')[2]}", "lat": venues[k]["lat"],
+                    "lon": venues[k]["lon"], "sea": 1, "land": lands.land(k.split(", ")[2])} for k in keys]
+    n = len(out_venues)
+    out = [NO_ROAD] * (n * n)
+    for i in range(old):
+        out[i * n:i * n + old] = flat[i * old:(i + 1) * old]
+    for i, row in enumerate(drive_eu["minutes"]):
+        for j, v in enumerate(row):
+            out[(old + i) * n + old + j] = v if v >= 0 else NO_ROAD
+    return out
+
+
+def _event(r: dict, v: int) -> dict:
+    e = {"name": r["name"], "start": r["start"], "end": r["end"],
+         "tier": r["tier"], "cat": r["cat"], "mpo": r["mpo"], "fpo": r["fpo"], "wk": r["wk"], "v": v}
+    if r.get("pdga_id"):
+        e["id"] = int(r["pdga_id"])
+    return e
+
+
+def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list | None = None,
+           drive_eu: dict | None = None) -> dict:
     """The site's view: venues, the matrix (flat, row-major), and events.
 
     `likely` (repeats.Likely) become the `likely` events, which the page plays
     only in its "+ Likely repeats" mode; venues only they reach come after the
-    routed ones, marked `est`, and the page offers them as homes only then."""
+    routed ones, marked `est`, and the page offers them as homes only then.
+
+    With `drive_eu`, the European events become the `europe` events, at venues
+    after all of those: the page plays them only when the trip flies."""
     keys = drive["keys"]
     pos = {k: i for i, k in enumerate(keys)}
     events = []
@@ -600,12 +659,7 @@ def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list 
         k = venue_key(r)
         if k not in pos:
             raise ValueError(f"{r['name']}: venue {k!r} is not in the drive-time matrix; rerun dgpt.tourplan")
-        e = {"name": r["name"], "start": r["start"], "end": r["end"],
-             "tier": r["tier"], "cat": r["cat"], "mpo": r["mpo"], "fpo": r["fpo"],
-             "wk": r["wk"], "v": pos[k]}
-        if r.get("pdga_id"):
-            e["id"] = int(r["pdga_id"])
-        events.append(e)
+        events.append(_event(r, pos[k]))
     events.sort(key=lambda e: (e["start"], e["name"]))
     n = len(keys)
     flat = [v for row in drive["minutes"] for v in row]
@@ -616,6 +670,15 @@ def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list 
     likely_ev, new = place_likely(likely or [], keys, venues)
     out_venues += new
     flat = extend_minutes(flat, [(v["lat"], v["lon"]) for v in out_venues], n)
+    europe = []
+    if drive_eu:
+        at = {k: len(out_venues) + i for i, k in enumerate(drive_eu["keys"])}
+        flat = add_europe(out_venues, flat, drive_eu, venues)
+        for r in flyable(rows):
+            if venue_key(r) not in at:
+                raise ValueError(f"{r['name']}: venue {venue_key(r)!r} has no road times; rerun dgpt.tourplan")
+            europe.append(_event(r, at[venue_key(r)]))
+        europe.sort(key=lambda e: (e["start"], e["name"]))
     # The straight-line fits the page estimates with, for a home that is not
     # a routed town: `drive` for a whole leg, `near` (legs under 150 km) for
     # its hop to the nearest routed towns. Optional: the page has defaults.
@@ -646,6 +709,7 @@ def bundle(rows: list[dict], venues: dict[str, dict], drive: dict, likely: list 
         "minutes": flat,
         "events": events,
         "likely": likely_ev,
+        "europe": europe,
     }
 
 
@@ -662,12 +726,12 @@ def export(today: dt.date | None = None) -> str:
         likely = likely_events(rows, venues, today)
     except Exception as e:  # noqa: BLE001 - the alternate mode is optional
         likely, note = [], f" (likely repeats skipped: {type(e).__name__}: {e})"
-    b = bundle(rows, venues, drive, likely)
+    b = bundle(rows, venues, drive, likely, json.loads(DRIVE_EU_JSON.read_text()))
     BUNDLE.parent.mkdir(parents=True, exist_ok=True)
     BUNDLE.write_text(json.dumps(b, separators=(",", ":")))
     m = b["meta"]
     return (f"tourplan: {len(b['events'])} events, {len(b['likely'])} likely repeats, "
-            f"{m['n_routed']} towns (+{m['n_venues'] - m['n_routed']} estimated){note}")
+            f"{len(b['europe'])} in Europe, {m['n_routed']} towns (+{m['n_venues'] - m['n_routed']} others){note}")
 
 
 def main() -> None:
@@ -684,7 +748,8 @@ def main() -> None:
         # in the matrix before the export can place it.
         rows += load_calendar()
         venues = ensure_venues(rows)
-        ensure_matrix(rows, venues, force=args.reroute)
+        ensure_matrix(plannable(rows), venues, force=args.reroute)
+        ensure_matrix(flyable(rows), venues, force=args.reroute, path=DRIVE_EU_JSON)
     print(export())
 
 

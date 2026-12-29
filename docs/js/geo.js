@@ -54,6 +54,29 @@ function albers(p) {
 }
 
 const loadOutline = () => load("outline.json");
+const loadWorld = () => load("world.json");
+const loadAirports = () => load("airports.json").then((j) => (j ? j.airports : null));
+
+/* Azimuthal equidistant around a point: any one region of the world, true to
+   scale near the middle. Used for the map of a trip outside North America. */
+function around(lat0, lon0) {
+  const r = Math.PI / 180, R = 6371, s0 = Math.sin(lat0 * r), c0 = Math.cos(lat0 * r);
+  return {
+    fwd(lat, lon) {
+      const s = Math.sin(lat * r), c = Math.cos(lat * r), dl = (lon - lon0) * r;
+      const a = Math.acos(Math.max(-1, Math.min(1, s0 * s + c0 * c * Math.cos(dl))));
+      const k = a < 1e-9 ? 1 : a / Math.sin(a);
+      return [R * k * c * Math.sin(dl), -R * k * (c0 * s - s0 * c * Math.cos(dl))];
+    },
+    inv(x, y) {
+      const d = Math.hypot(x, y), a = d / R;
+      if (d < 1e-9) return [lat0, lon0];
+      const lat = Math.asin(Math.cos(a) * s0 + (-y * Math.sin(a) * c0) / d) / r;
+      const lon = lon0 + Math.atan2(x * Math.sin(a), d * c0 * Math.cos(a) + y * s0 * Math.sin(a)) / r;
+      return [lat, ((lon + 540) % 360) - 180];
+    },
+  };
+}
 
 /* ---------- the look-up ---------- */
 
@@ -113,7 +136,7 @@ function nearestTown(lat, lon) {
     const score = d - (t.pop >= 1000 ? Math.min(8, Math.log10(t.pop) * 1.5) : 0);
     if (score < bd) { bd = score; best = { ...t, km: d }; }
   }
-  return best;
+  return best && best.km < 200 ? best : null;     // a pin in Norway isn't near Labrador
 }
 
 const townLabel = (t) => `${t.name}, ${t.region}`;
@@ -230,4 +253,4 @@ function search(q, places = [], limit = 8) {
   return out.map(({ score, pop, key, ...h }) => h);
 }
 
-export { albers, km, loadOutline, loadTowns, loadZips, nearestTown, parse, search, townLabel };
+export { albers, around, km, loadAirports, loadOutline, loadTowns, loadWorld, loadZips, nearestTown, parse, search, townLabel };

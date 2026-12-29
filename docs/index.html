@@ -46,6 +46,8 @@ try { var t = localStorage.getItem("theme");
 <link rel="modulepreload" href="js/homefind.js">
 <link rel="modulepreload" href="js/planmap.js">
 <link rel="modulepreload" href="js/tourplan-search.js">
+<link rel="modulepreload" href="js/tourplan-fly.js">
+<link rel="modulepreload" href="js/planstars.js">
 <link rel="modulepreload" href="js/tourplan.js">
 <link rel="modulepreload" href="js/amplan.js">
 <link rel="modulepreload" href="js/scorecard.js">
@@ -54,6 +56,16 @@ try { var t = localStorage.getItem("theme");
 </head>
 <body class="ledger">
 <div id="app">
+  <div id="top-bar">
+    <nav id="side-nav" aria-label="Part of the site">
+      <button data-side="pro" class="active" aria-current="true">Pro tour forecast</button>
+      <button data-side="plan">Trip planners</button>
+    </nav>
+    <div class="seg" id="theme-seg" role="group" aria-label="Colour theme">
+      <button data-theme="dark">Dark</button>
+      <button data-theme="light">Light</button>
+    </div>
+  </div>
   <header id="top">
     <div class="title">
       <p class="kicker" id="kicker">DGPT Season Forecast</p>
@@ -63,7 +75,7 @@ try { var t = localStorage.getItem("theme");
         <span id="meta-line"></span> ·
         <a id="how-link" href="how-it-works.html">how the points system works</a></p>
       <p id="archive-note" role="status" hidden></p>
-      <p class="names-line">The <b>Disc Golf Pro Tour</b> (DGPT) runs two divisions,
+      <p class="names-line" id="names-line">The <b>Disc Golf Pro Tour</b> (DGPT) runs two divisions,
         <b>MPO</b> (Mixed Pro Open) and <b>FPO</b> (Female Pro Open), on results and ratings
         from the <b>PDGA</b>, the Professional Disc Golf Association.</p>
       <p id="live-note" hidden></p>
@@ -82,16 +94,12 @@ try { var t = localStorage.getItem("theme");
         <button data-view="scorecard" class="more">Scorecard</button>
         <button data-view="whatif" class="more">What if</button>
         <button data-view="euro" class="more">EuroTour</button>
-        <button data-view="tour" class="more">Tour planner</button>
-        <button data-view="am" class="more">Am planner</button>
+        <button data-view="tour" hidden>Tour planner</button>
+        <button data-view="am" hidden>Am planner</button>
       </div>
       <div class="seg" id="division-seg">
         <button data-div="mpo" class="active">MPO</button>
         <button data-div="fpo">FPO</button>
-      </div>
-      <div class="seg" id="theme-seg" role="group" aria-label="Colour theme">
-        <button data-theme="dark">Dark</button>
-        <button data-theme="light">Light</button>
       </div>
     </div>
   </header>
@@ -111,9 +119,9 @@ try { var t = localStorage.getItem("theme");
     <p id="pdga-attribution">Event and player data © <a href="https://www.pdga.com">PDGA</a> ·
       PDGA Authorized Developer · flags by <a href="https://github.com/twitter/twemoji">Twemoji</a>
       (<a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>)</p>
-    <p>Standings match StatMando exactly ·
+    <p><span class="pro-only">Standings match StatMando exactly ·</span>
       <a id="how-link-foot" href="how-it-works.html">how it works & changelog</a> ·
-      <a href="data/movers.xml">movers feed (RSS)</a> ·
+      <span class="pro-only"><a href="data/movers.xml">movers feed (RSS)</a> ·</span>
       <a href="https://github.com/dgoodenough/discgolf">source & methodology</a></p>
   </footer>
 </div>

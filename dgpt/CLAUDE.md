@@ -69,8 +69,8 @@ scorecard.write_json()  predictions/outcomes.json + data/win_calibration.csv (ra
 capture()               data/ratings_archive.csv, data/round_quality.csv,
                         data/archive/<season>/: append-only research records,
                         never fatal
-amplan.build()          docs/data/amplan.json: every sanctioned amateur event
-                        from the PDGA API (~1 min), plus likely repeats
+amplan.build()          docs/data/amplan.json: every sanctioned event in the
+                        world from the PDGA API (~1 min), plus likely repeats
                         (repeats.py), never fatal, daily only
 tourplan.export()       docs/data/tourplan.json, offline but for data/cache's
                         history, never fatal
@@ -98,20 +98,33 @@ planner without a re-scrape. A new calendar town still needs one run of
 `python -m dgpt.tourplan` to be routed: the export refuses an unrouted venue,
 and `tests/test_tourplan.py` checks every calendar town is routed, so the
 calendar edit that adds one goes red in CI before it can leave the tab on
-its last published bundle. Eligibility the PDGA table under-labels (women-only, juniors-only
+its last published bundle. The calendar's European stops (the DGPT's and the
+EuroTour's) go out as `europe`, at venues after the drivable ones marked
+`sea`, with their own little road matrix (`drive_minutes_eu.json`); the page
+plays them only when flying. Eligibility the PDGA table under-labels (women-only, juniors-only
 events listed plain "Pro/Am") is corrected in
 `data/tourplan/eligibility_overrides.csv`. Known gap: masters (40+) events are
 excluded outright; planning a masters tour needs a masters division here and
 on the page.
 
-`amplan.py` is the Am planner's bundle: every sanctioned event open to
-amateurs in the US and Canada for this season and next, pulled month by month
+`amplan.py` is the Am planner's bundle: every sanctioned event but
+leagues, for this season and next, pulled month by month
 from the PDGA REST API (which carries coordinates, so no geocoding). The last
 good pull is cached in `data/cache/amplan_events.json` — the daily workflow
 restores that directory — so a failed pull re-exports yesterday's events. Drive
 times there are a straight-line fit to the Tour planner's OSRM matrix.
+`events` is only what a North American amateur can drive to; the pro-only
+events and every other country's are in `more` (same columns), so an older
+cached page reads the bundle unchanged. `lands.py` says which countries share
+roads; a country it doesn't know is reported in the refresh log and is an
+island until added.
 `tourscan.py` is the prototype scan that measured all of this (run by
 `.github/workflows/tourscan.yml`, read-only).
+
+`womens.py` says which of those are for women only, by name, because the feed
+has no divisions. The bundle lists their ids as `women` and the page hides
+them unless asked. Unsure means no: a name that also mentions a men's
+division, or adds the event on ("+ WGE"), stays in.
 
 `repeats.py` is both planners' "+ Likely repeats" mode: events held each of
 the two previous years (matched year to year by name, place and weekend; its
@@ -125,11 +138,12 @@ can't be had means no likely rows, never a failed run.
 
 `geodata.py` is the planners' map and home finder, built by hand like
 `tourplan.py`'s network half and never by the refresh: `python -m
-dgpt.geodata` fetches four npm packages at pinned versions (refusing any
+dgpt.geodata` fetches five npm packages at pinned versions (refusing any
 whose sha512 differs from the pin), and writes `docs/geo/outline.json`
 (Natural Earth states, provinces, Mexico and lakes, projected and
 simplified), `towns.json` (GeoNames, with population) and `zips.json` (the
-Census ZCTA gazetteer). Those are tracked static source, like
+Census ZCTA gazetteer), `world.json` (every other country, unprojected) and
+`airports.json` (OurAirports, those with scheduled service, by land). Those are tracked static source, like
 `docs/archive/`. The projection's parameters travel inside `outline.json`
 so the page projects its pins with exactly the builder's numbers;
 `tests/test_geodata.py` holds the files to that and to size limits.

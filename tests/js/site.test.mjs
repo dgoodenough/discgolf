@@ -29,6 +29,8 @@ const shown = (page, view) => page.waitForFunction((v) => {
 }, view);
 
 async function go(page, view) {
+  const side = page.locator(`#side-nav [data-side=${view === "tour" || view === "am" ? "plan" : "pro"}]`);
+  if (!(await side.getAttribute("aria-current"))) await side.click();
   const button = page.locator(`#view-seg [data-view=${view}]`);
   if (!(await button.isVisible())) await page.locator("#view-more").click();
   await button.click();
@@ -274,6 +276,181 @@ visit("the Tour planner counts tour events and A-tiers apart", "preseason", PHON
   assert.ok(full.tour > 4 && full.tour === full.sliders[0] && full.atiers === full.sliders[1]);
   await after(() => page.click("[data-key=set] [data-v=tour]"));
   assert.equal(await page.isVisible("#tp-a"), false);
+});
+
+/* The open trip's legs add up to what its heading says, give or take the rounding. */
+const addsUp = async (page) => {
+  const [sum, total] = await page.evaluate(() => {
+    const trip = document.querySelector(".tp-trip-block[open]");
+    const min = (t) => 60 * (/(\d+)h/.exec(t)?.[1] || 0) + +(/(\d+)m/.exec(t)?.[1] || 0);
+    return [[...trip.querySelectorAll("tbody .tp-drive")].reduce((s, td) => s + min(td.textContent), 0) / 60,
+      parseFloat(/([\d.]+) h/.exec(trip.querySelector("summary").textContent)[1])];
+  });
+  assert.ok(Math.abs(sum - total) <= 1.5, `the legs take ${sum} hours, the trip ${total}`);
+};
+
+visit("flying opens Europe in the Tour planner, and a map of it", "preseason", NARROW, async (page, url) => {
+  await page.goto(`${url}#mpo/tour`);
+  await shown(page, "tour");
+  const after = async (act) => {
+    // back to 0, since some of these redraw the controls and start a new count
+    await page.evaluate(() => { document.querySelector("#tp-results").dataset.drawn = "0"; });
+    await act();
+    await page.waitForFunction(() => +document.querySelector("#tp-results").dataset.drawn > 0);
+    return page.innerText("#tp-results");
+  };
+  await after(() => page.click("[data-key=set] [data-v=tour]"));
+  await after(() => page.click("#tp-any"));
+  const drive = await after(() => page.click("#tp-fill"));
+  assert.ok(!/fly /.test(drive) && !/Norway/.test(drive));
+  assert.equal(await page.locator("[data-key=europe]").count(), 0);
+  const fly = await after(() => page.click("[data-key=travel] [data-v=fly]"));
+  assert.match(fly, /fly [A-Z]{3}–[A-Z]{3}/);
+  assert.match(fly, /Norway/);
+  await addsUp(page);
+  assert.match(fly, /then straight on/);                      // home base, but not home from Europe between events
+  await page.waitForFunction(() => document.querySelectorAll("#tp-results .pm-frame").length === 2);
+  assert.ok(await page.locator("#tp-results .pm-frame").nth(1).locator(".pm-stop").count() >= 2);
+  await look(page, "flying");
+  assert.ok(!/Norway/.test(await after(() => page.click("[data-key=europe] [data-v='0']"))));
+  const back = await after(() => page.click("[data-key=travel] [data-v=car]"));
+  assert.ok(!/fly |Norway/.test(back));
+});
+
+visit("the Am planner goes anywhere, as an amateur or a pro", "preseason", NARROW, async (page, url) => {
+  await page.addInitScript(() => localStorage.getItem("amplan.home") || localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await page.goto(`${url}#mpo/am`);
+  await shown(page, "am");
+  await page.locator("[data-key=year] button").last().click();      // the season the made-up events are in
+  await page.waitForSelector("#am-itin");
+  const said = () => page.innerText("#am-results");
+  assert.ok(!/Oslo/.test(await said()));
+  await page.selectOption("#am-to", "Norway");
+  assert.match(await said(), /No matching .* in Norway that you can drive to/);
+  await page.click("[data-key=travel] [data-v=fly]");
+  await page.waitForFunction(() => /Oslo, Norway · fly [A-Z]{3}–OSL/.test(document.querySelector("#am-results").innerText));
+  await page.waitForSelector("#am-results .pm-frame .pm-stop");
+  await addsUp(page);
+  await look(page, "a trip to Norway");
+  // no road crosses the Gulf of Finland, short as the way is
+  await page.evaluate(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Helsinki", lat: 60.17, lon: 24.94 })));
+  await page.reload();
+  await page.waitForSelector("#am-itin, #am-results .pv-intro");
+  await page.locator("[data-key=year] button").last().click();
+  await page.selectOption("#am-to", "Estonia");
+  assert.match(await said(), /No matching/);
+  await page.click("[data-key=travel] [data-v=fly]");
+  await page.waitForFunction(() => /Tallinn, Estonia · fly HEL–TLL/.test(document.querySelector("#am-results").innerText));
+  // the pro tour's stop is there for a pro, and not for an amateur
+  const elite = page.locator(".am-tier[data-t=ES]");
+  await page.selectOption("#am-to", "KS");
+  assert.equal(await elite.isVisible(), false);
+  assert.match(await page.innerText("#am-to option[value=KS]"), /\(3\)/);
+  await page.click("[data-key=playing] [data-v=pro]");
+  assert.equal(await elite.isVisible(), true);
+  assert.match(await page.innerText("#am-to option[value=KS]"), /\(4\)/);
+});
+
+visit("a starred event is in every trip, in both planners, and stays starred", "preseason", NARROW, async (page, url) => {
+  const trip = (root) => page.evaluate((r) => {
+    const open = document.querySelector(`${r} .tp-trip-block[open]`);
+    return open ? [...open.querySelectorAll("[data-star]")].map((x) => ({ key: x.dataset.star, on: x.getAttribute("aria-pressed") === "true" })) : [];
+  }, root);
+  const until = (root, test) => page.waitForFunction(([r, names]) => {
+    const all = [...document.querySelectorAll(`${r} .tp-trip-block`)];
+    return all.length && all.every((t) => names.every((n) => t.querySelector(`[data-star="${n}"][aria-pressed=true]`)));
+  }, [root, test]);
+  const find = async (id, name) => {
+    await page.fill(id, name);
+    await page.locator(`${id}-list [role=option]`).first().click();
+  };
+  await page.goto(`${url}#mpo/tour`);
+  await page.waitForSelector("#tp-results .tp-trip-block");
+  await find("#tp-star", "Big Easy");
+  await until("#tp-results", ["Big Easy Open"]);
+  await find("#tp-star", "ledgestone");
+  await until("#tp-results", ["Big Easy Open", "Ledgestone Open"]);        // twenty weekends apart
+  assert.ok(+await page.inputValue("#tp-w") >= 20);
+  await find("#tp-star", "European Open");
+  assert.match(await page.innerText("#tp-star-stars"), /European Open.*needs Fly \+ rental/s);
+  await look(page, "three stars");
+  await page.click("[data-key=travel] [data-v=fly]");
+  await until("#tp-results", ["Big Easy Open", "European Open", "Ledgestone Open"]);
+  assert.ok(!/needs/.test(await page.innerText("#tp-star-stars")));
+  // two on one weekend: it says so, and one tap mends it
+  const rival = bundle("preseason/tourplan.json");
+  const at = rival.events.find((e) => e.name === "Ledgestone Open");
+  const other = rival.events.find((e) => e.wk === at.wk && e.mpo && e !== at);
+  await find("#tp-star", other.name);
+  await page.waitForFunction(() => /same weekend/.test(document.querySelector("#tp-results").innerText));
+  await page.click(`[data-unstar="${other.name}"]`);
+  await until("#tp-results", ["Ledgestone Open"]);
+  await page.reload();
+  await until("#tp-results", ["Big Easy Open", "Ledgestone Open"]);
+
+  // in the other planner, from the trip itself
+  await page.evaluate(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await go(page, "am");
+  await page.locator("[data-key=year] button").last().click();
+  await page.waitForSelector("#am-itin [data-star]");
+  assert.ok((await trip("#am-results")).every((e) => !e.on), "one planner's stars showed up in the other");
+  await find("#am-star", "Test Open 17");
+  await until("#am-results", ["17"]);
+  const extra = (await trip("#am-results")).find((e) => !e.on).key;
+  await page.click(`#am-results .tp-trip-block[open] [data-star="${extra}"]`);
+  await until("#am-results", ["17", extra]);
+  await page.click(`#am-results .tp-trip-block[open] [data-star="${extra}"]`);
+  await page.waitForFunction(() => document.querySelectorAll("#am-star-stars .ps-chip").length === 1);
+  await look(page, "a star in the Am planner");
+});
+
+visit("the forecast and the planners are two sides, each with its own tabs", "preseason", NARROW, async (page, url) => {
+  const tabs = () => page.evaluate(() => [...document.querySelectorAll("#view-seg [data-view]:not([hidden])")].map((b) => b.dataset.view));
+  await page.goto(url);
+  await shown(page, "forecast");
+  const pro = ["forecast", "possible", "race", "scorecard", "whatif", "euro"];
+  assert.deepEqual(await tabs(), pro);
+  await go(page, "race");
+  await page.click("[data-side=plan]");
+  await shown(page, "tour");
+  assert.deepEqual(await tabs(), ["tour", "am"]);
+  assert.equal(await page.isVisible("#view-more"), false);
+  assert.equal(await page.isVisible("#season-sel"), false);
+  assert.ok(await page.isVisible("#division-seg"));
+  await go(page, "am");
+  assert.equal(await page.isVisible("#division-seg"), false);     // amateurs have no MPO and FPO
+  await go(page, "tour");
+  await page.click("[data-side=pro]");                 // back to the tab that was open
+  await shown(page, "race");
+  assert.deepEqual(await tabs(), pro);
+  await page.goBack();
+  await shown(page, "tour");
+  assert.deepEqual(await tabs(), ["tour", "am"]);
+  // from an archived season, the planners are the live site's
+  await page.goto(`${url}#2026/mpo/forecast`);
+  await page.reload();
+  await shown(page, "forecast");
+  await page.click("[data-side=plan]");
+  await shown(page, "tour");
+  assert.ok(!/2026/.test(new URL(page.url()).hash));
+  assert.equal(await page.isVisible("#archive-note"), false);
+});
+
+visit("women's-only events wait to be asked for", "preseason", NARROW, async (page, url) => {
+  await page.addInitScript(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await page.goto(`${url}#mpo/am`);
+  await page.locator("[data-key=year] button").last().click();
+  const kansas = () => page.innerText("#am-to option[value=KS]");
+  const before = await kansas();
+  await page.fill("#am-star", "Ladies");
+  await page.waitForSelector("#am-star-list .hf-hint");
+  await page.click("[data-key=women] [data-v='1']");
+  assert.notEqual(await kansas(), before);
+  await page.fill("#am-star", "Ladies ");
+  await page.waitForSelector("#am-star-list [role=option]");
+  await page.reload();
+  await page.waitForSelector("[data-key=women] .active");
+  assert.equal(await page.innerText("[data-key=women] .active"), "Show");
 });
 
 visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {

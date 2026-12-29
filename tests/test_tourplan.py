@@ -1,5 +1,6 @@
 """The tour planner's offline half: schedule parsing, eligibility, the bundle."""
 import datetime as dt
+import json
 
 import pytest
 
@@ -205,3 +206,24 @@ def test_likely_venues_and_estimated_minutes(monkeypatch, tmp_path):
     assert (m[0 * n + 1], m[1 * n + 0]) == (200, 210)                 # routed, untouched
     assert m[2 * n + 2] == 0 and m[0 * n + 2] == m[2 * n + 0] > 10    # estimated, symmetric
     assert b["meta"]["n_routed"] == 2 and b["meta"]["n_venues"] == 3 and b["meta"]["likely"]["n"] == 3
+
+
+def test_europe_rides_apart():
+    """The DGPT's and the EuroTour's stops over there are in their own list, at
+    venues after all the drivable ones, with no road to the rest."""
+    venues = tourplan.load_venues()
+    b = tourplan.bundle(tourplan.load_events(venues), venues, json.loads(tourplan.DRIVE_JSON.read_text()), [],
+                        json.loads(tourplan.DRIVE_EU_JSON.read_text()))
+    names = {e["name"]: e for e in b["europe"]}
+    assert {"European Open", "Krokhol Open", "European Disc Golf Festival", "Turku Open"} <= set(names)
+    assert not any("Championships" in n for n in names)          # for European players
+    assert not {e["name"] for e in b["events"]} & set(names)
+    nv, sea = len(b["venues"]), [i for i, v in enumerate(b["venues"]) if v.get("sea")]
+    assert sea == list(range(nv - len(sea), nv)) and {e["v"] for e in b["europe"]} == set(sea)
+    assert all(e["v"] not in sea for e in b["events"])
+    assert {b["venues"][i]["land"] for i in sea} == {"EU", "FI", "BALTIC"}
+    for i in sea:
+        assert b["minutes"][i * nv] == tourplan.NO_ROAD == b["minutes"][i]
+    at = {b["venues"][i]["name"]: i for i in sea}
+    oslo_goteborg = b["minutes"][at["Siggerud, Norway"] * nv + at["Nol, Sweden"]]
+    assert 120 < oslo_goteborg < 300

@@ -1,4 +1,4 @@
-"""The Amateur planner's bundle: every sanctioned amateur event, for the browser.
+"""The Am planner's bundle: every sanctioned event, for the browser.
 
 Usage:
     python -m dgpt.amplan                       # pull from the PDGA API and export
@@ -27,6 +27,12 @@ not on the planned year's calendar yet (dgpt/repeats.py), for the tab's
 "+ Likely repeats" mode. That needs the finished years too, which are pulled
 once each and kept in data/cache/events_<year>.json; if one can't be pulled,
 the bundle just has no `likely` rows and the page offers no such mode.
+
+`events` is what a North American amateur can drive to, as the page first had
+it. `more` (and `more_likely`) is the rest of the PDGA's calendar in the same
+columns: every event in every other country, and the pro-only ones here. They
+are apart so that a page cached from before them still reads the bundle right.
+Leagues are the one thing left out: nobody travels to a ten-week weeknight.
 """
 from __future__ import annotations
 
@@ -35,7 +41,7 @@ import datetime as dt
 import json
 import pathlib
 
-from . import config
+from . import config, lands, womens
 
 BUNDLE = config.REPO_ROOT / "docs" / "data" / "amplan.json"
 CACHE = config.CACHE_DIR / "amplan_events.json"
@@ -43,6 +49,7 @@ COUNTRIES = {"United States": "US", "Canada": "CA", "Mexico": "MX"}
 # Tier codes as the API spells them, folded into the boxes the page offers.
 # Split tiers ("C/B") count under every tier they name.
 TIER_GROUPS = ["A", "B", "C", "X", "M"]
+PRO_TIERS = {"ES": "ES", "NT": "ES"}       # the tour's own stops, only ever in `more`
 
 
 def seasons(today: dt.date | None = None) -> list[int]:
@@ -85,14 +92,30 @@ def keep(e: dict) -> bool:
             and _num(e.get("latitude")) is not None and _num(e.get("longitude")) is not None)
 
 
+def keep_more(e: dict) -> bool:
+    """On, located, not a league, and not already in `events`."""
+    tiers = {t.strip() for t in str(e.get("tier", "")).upper().split("/")}
+    return (str(e.get("status", "")).lower() == "sanctioned"
+            and bool(tier_groups(e.get("tier", "")) or tiers & set(PRO_TIERS))
+            and _num(e.get("latitude")) is not None and _num(e.get("longitude")) is not None
+            and not keep(e))
+
+
 def _place(e: dict) -> str:
+    country = str(e.get("country") or "").strip()
+    if country and country not in COUNTRIES:
+        return f"{str(e.get('city') or '').strip()}, {country}".strip(", ")
     return f"{str(e.get('city') or '').strip()}, {str(e.get('state_prov') or '').strip()}".strip(", ")
+
+
+def _cls(c) -> int:
+    return {"am": 1, "pro": -1}.get(str(c or "").strip().lower(), 0)
 
 
 def bundle(events: list[dict], years: list[int], likely: list | None = None) -> dict:
     """Column-packed rows, a few hundred KB for ~7,000 events.
 
-    Each row: [tournament_id, name, tier, am_only (1 Am, 0 Pro-Am), start day,
+    Each row: [tournament_id, name, tier, am_only (1 Am, 0 Pro-Am, -1 Pro), start day,
     end day, weekend index, lat, lon, place index, registration URL].
     Days are days since 1970-01-01 (what JS gets from Date.UTC / 864e5);
     the weekend index counts Sundays from the same epoch.
@@ -100,12 +123,28 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
     `likely` (repeats.Likely) rows are packed the same way under
     meta.likely_fields: the id is the last edition's (the page links it), the
     dates are projected, and `held` lists the years it was held.
+
+    `women` lists the ids of events for women only, as far as their names say
+    (dgpt/womens.py): the page leaves those out unless asked.
+
+    `lands` gives the land (dgpt/lands.py) of every place that isn't on the
+    North American mainland, by place index.
     """
     epoch = dt.date(1970, 1, 1).toordinal()
     places: dict[str, int] = {}
-    rows = []
+    off: dict[int, str] = {}
+
+    def place(e: dict) -> int:
+        pi = places.setdefault(_place(e), len(places))
+        land = lands.land(str(e.get("country") or ""), str(e.get("state_prov") or ""))
+        if land != "NA":
+            off[pi] = land
+        return pi
+
+    rows, more = [], []
     for e in events:
-        if not keep(e):
+        ours = keep(e)
+        if not ours and not keep_more(e):
             continue
         try:
             sd = dt.date.fromisoformat(str(e["start_date"])[:10])
@@ -114,24 +153,23 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
             continue
         if sd.year not in years:
             continue
-        pi = places.setdefault(_place(e), len(places))
-        rows.append([
+        (rows if ours else more).append([
             int(e["tournament_id"]), str(e.get("tournament_name", "")).strip(), str(e.get("tier", "")),
-            1 if str(e.get("class", "")).lower() == "am" else 0,
+            _cls(e.get("class")),
             sd.toordinal() - epoch, ed.toordinal() - epoch, (weekend_ord(ed) - epoch) // 7,
-            round(_num(e["latitude"]), 4), round(_num(e["longitude"]), 4), pi,
+            round(_num(e["latitude"]), 4), round(_num(e["longitude"]), 4), place(e),
             str(e.get("registration_url") or ""),
         ])
     rows.sort(key=lambda r: (r[4], r[1]))
-    likely_rows = []
+    more.sort(key=lambda r: (r[4], r[1]))
+    likely_rows, more_likely = [], []
     for x in likely or ():
         e = x.last.raw
-        pi = places.setdefault(_place(e), len(places))
-        likely_rows.append([
-            x.last.id, x.name, x.last.tier, 1 if x.last.cls.lower() == "am" else 0,
+        (likely_rows if keep(e) else more_likely).append([
+            x.last.id, x.name, x.last.tier, _cls(x.last.cls),
             x.start.toordinal() - epoch, x.end.toordinal() - epoch,
             (weekend_ord(x.end) - epoch) // 7,
-            round(x.last.lat, 4), round(x.last.lon, 4), pi, x.held,
+            round(x.last.lat, 4), round(x.last.lon, 4), place(e), x.held,
         ])
     from .tourscan import calibrate
     a, b, bands = calibrate()
@@ -153,6 +191,10 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
         "places": list(places),
         "events": rows,
         "likely": likely_rows,
+        "more": more,
+        "more_likely": more_likely,
+        "lands": off,
+        "women": sorted({r[0] for r in [*rows, *more, *likely_rows, *more_likely] if womens.only(r[1])}),
     }
 
 
@@ -163,12 +205,12 @@ def pull(years: list[int]) -> list[dict]:
 
 def likely_events(events: list[dict], years: list[int], history: list[dict],
                   today: dt.date | None = None) -> list:
-    """Every planned year's likely repeats (dgpt/repeats.py), amateur-open only."""
+    """Every planned year's likely repeats (dgpt/repeats.py)."""
     from . import repeats
     by_year = repeats.by_year([*history, *events])
     out = []
     for y in repeats.targets(years, today):
-        out += repeats.predict(by_year, y, today=today, eligible=lambda e: keep(e.raw))
+        out += repeats.predict(by_year, y, today=today, eligible=lambda e: keep(e.raw) or keep_more(e.raw))
     return out
 
 
@@ -210,7 +252,12 @@ def build(years: list[int] | None = None, events: list[dict] | None = None,
     b = bundle(events, years, likely)
     BUNDLE.parent.mkdir(parents=True, exist_ok=True)
     BUNDLE.write_text(json.dumps(b, separators=(",", ":"), ensure_ascii=False))
-    return f"amplan: {len(b['events'])} events, {len(b['likely'])} likely repeats, {len(b['places'])} places{note}"
+    # a country dgpt/lands.py doesn't know is an island to the page until it is added
+    unknown = sorted({str(e.get("country") or "").strip() for e in events if keep_more(e)} - set(lands.ISO) - {""})
+    if unknown:
+        note += f" (countries not in lands.ISO: {', '.join(unknown)})"
+    return (f"amplan: {len(b['events'])} events + {len(b['more'])} overseas or pro-only, "
+            f"{len(b['likely'])} + {len(b['more_likely'])} likely repeats, {len(b['places'])} places{note}")
 
 
 def main() -> None:

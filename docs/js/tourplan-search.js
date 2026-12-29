@@ -10,6 +10,9 @@
    difference weeks - n is the trip's budget of weekends off, spent wherever
    the calendar makes it cheapest; weeks = n is back-to-back.
 
+   Events the reader has starred are fixed stops: every trip goes to all of
+   them, and the rest are chosen around them (`pin`).
+
    With A-tiers and tour events (Elite Series, Majors) both in play, a trip
    has a count of each. One count for the two would fill a trip with A-tiers,
    which are ten times as many and so always closer together. */
@@ -34,49 +37,86 @@ const dayNum = (iso) => Date.UTC(...iso.split("-").map((x, i) => (i === 1 ? x - 
    order, each with its predecessors: earlier events up to `maxDw` weekends
    before it that end before it starts, with the weekend gap `dw` alongside.
    With `likely`, the bundle's likely repeats (events held the two previous
-   years and not on the calendar yet) are in the pool too. */
-function prepare(b, div, set, maxDw, likely = false) {
-  const keep = SET_FILTER[set];
-  const ev = (likely && b.likely ? b.events.concat(b.likely) : b.events)
-    .filter((e) => e[div] && keep(e.cat))
-    .map((e) => ({ ...e, s: dayNum(e.start), f: dayNum(e.end) }))
+   years and not on the calendar yet) are in the pool too. `stars` are the
+   names of the starred events, in play whatever the set. */
+function prepare(b, div, set, maxDw, likely = false, stars = []) {
+  const keep = SET_FILTER[set], starred = new Set(stars);
+  const ev = b.events.concat(b.likely || [])
+    .filter((e) => e[div] && (starred.has(e.name) || (keep(e.cat) && (likely || !e.likely))))
+    .map((e) => ({ ...e, s: dayNum(e.start), f: dayNum(e.end), star: starred.has(e.name) }))
     .sort((x, y) => x.wk - y.wk || x.s - y.s);
+  return link(pin(ev), maxDw);
+}
+
+/* Make the starred events unavoidable. A trip is a chain of events in weekend
+   order, so it plays every star exactly when it starts no later than the
+   first (`head`), ends no earlier than the last (`tail`), and never steps
+   over one (`after`: the last starred weekend before an event, which its
+   predecessor can't be before). Nothing else can be played on a star's
+   weekend. Without stars every event can start and end a trip. */
+function pin(ev) {
+  const wks = [...new Set(ev.filter((e) => e.star).map((e) => e.wk))].sort((x, y) => x - y);
+  const out = wks.length ? ev.filter((e) => e.star || !wks.includes(e.wk)) : ev;
+  for (const e of out) {
+    e.head = !wks.length || e.wk <= wks[0];
+    e.tail = !wks.length || e.wk >= wks[wks.length - 1];
+    e.after = wks.filter((wk) => wk < e.wk).pop() ?? -Infinity;
+  }
+  return out;
+}
+
+/* Each event's predecessors: see prepare. */
+function link(ev, maxDw) {
   for (const e of ev) {
     e.pred = [];
     e.dw = [];
     for (let j = 0; j < ev.length; j++) {
       const p = ev[j], dw = e.wk - p.wk;
-      if (dw >= 1 && dw <= maxDw && e.s > p.f) { e.pred.push(j); e.dw.push(dw); }
+      if (dw >= 1 && dw <= maxDw && e.s > p.f && p.wk >= e.after) { e.pred.push(j); e.dw.push(dw); }
     }
   }
   return ev;
 }
 
+/* What the stars ask of a trip: how many there are, the weekends from the
+   first to the last, and the first two that can't both be played, being on
+   the same weekend or running into each other. */
+function starsOf(ev) {
+  const s = ev.filter((e) => e.star);
+  const i = s.findIndex((e, k) => k > 0 && (e.wk === s[k - 1].wk || e.s <= s[k - 1].f));
+  return { list: s, n: s.length, weeks: s.length ? s[s.length - 1].wk - s[0].wk + 1 : 0,
+    clash: i > 0 ? [s[i - 1], s[i]] : null };
+}
+
+/* Whether a Home base trip goes straight from event p to event e without going
+   home between: both an ocean away from home (`away`, for this home; only a
+   trip that flies has one), and no more than two weekends apart. */
+const STAY_WEEKENDS = 2;
+const staysOut = (away, p, e) => !!away && away[p.v] === 1 && away[e.v] === 1 && e.wk - p.wk <= STAY_WEEKENDS;
+
 /* Whether a leg from event p to event e fits in the days between them. */
 const fits = (min, p, e) => min <= (e.s - p.f) * DRIVE_HOURS_PER_DAY * 60;
 
 /* The most events that fit in `weeks` weekends on the road: a longest path
-   through the events where the weekends skipped along the way (a gap of dw
-   weekends skips dw - 1) may not exceed weeks - events. Feasibility is a road
+   through the events, no longer from first to last than that. Feasibility is a road
    trip's, which a home-base trip can only match or miss — so for Home base
    style this is a ceiling, and the search says so when it can't reach it. */
 function maxFit(ev, M, nv, weeks) {
   let best = 0;
-  // L[i * S + o]: most events in a chain ending at i having skipped o weekends
-  const S = weeks, L = new Int32Array(ev.length * S);
+  // L[i * W + w]: most events in a chain ending at i, w weekends from first to last
+  const W = weeks + 1, L = new Int32Array(ev.length * W);
   for (let i = 0; i < ev.length; i++) {
-    const e = ev[i];
-    for (let o = 0; o < S; o++) {
-      let l = o === 0 ? 1 : 0;
-      for (let t = 0; t < e.pred.length; t++) {
-        const j = e.pred[t], o2 = o - (e.dw[t] - 1);
-        if (o2 < 0) continue;
-        const lj = L[j * S + o2];
-        if (lj && lj + 1 > l && fits(M[ev[j].v * nv + e.v], ev[j], e)) l = lj + 1;
+    const e = ev[i], at = i * W;
+    if (e.head) L[at + 1] = 1;
+    for (let t = 0; t < e.pred.length; t++) {
+      const j = e.pred[t], dw = e.dw[t];
+      if (dw >= weeks || !fits(M[ev[j].v * nv + e.v], ev[j], e)) continue;
+      for (let w = 1; w + dw <= weeks; w++) {
+        const l = L[j * W + w];
+        if (l && l + 1 > L[at + w + dw]) L[at + w + dw] = l + 1;
       }
-      L[i * S + o] = l;
-      if (l && l + o <= weeks && l > best) best = l;
     }
+    for (let w = 1; e.tail && w <= weeks; w++) best = Math.max(best, L[at + w]);
   }
   return best;
 }
@@ -92,7 +132,7 @@ function maxFill(ev, M, nv, weeks, tour) {
   let best = -1;
   for (let i = 0; i < ev.length; i++) {
     const e = ev[i], a = isA(e), at = i * T * W;
-    if (1 - a <= tour) L[at + (1 - a) * W + 1] = a;
+    if (e.head && 1 - a <= tour) L[at + (1 - a) * W + 1] = a;
     for (let k = 0; k < e.pred.length; k++) {
       const j = e.pred[k], dw = e.dw[k];
       if (dw >= weeks || !fits(M[ev[j].v * nv + e.v], ev[j], e)) continue;
@@ -104,7 +144,7 @@ function maxFill(ev, M, nv, weeks, tour) {
         }
       }
     }
-    for (let w = 1; w <= weeks; w++) best = Math.max(best, L[at + tour * W + w]);
+    for (let w = 1; e.tail && w <= weeks; w++) best = Math.max(best, L[at + tour * W + w]);
   }
   return best;
 }
@@ -129,6 +169,9 @@ function toursAfter(ev) {
    reason a skipped count too low to matter (the weekends left in the season
    can't use up the budget from there) is rounded up to the highest such one.
 
+   `away` (one entry per venue, for this home) is what lets a Home base trip
+   that flies stay overseas between two events there (`staysOut`).
+
    With `atiers`, exactly that many of the n are A-tiers: the A-tiers so far
    join the state, and a state with too few tour events left ahead of it to
    finish is never opened.
@@ -136,7 +179,7 @@ function toursAfter(ev) {
    With `all`, one trip per end event, cheapest first (the itinerary's
    alternatives); without, only the cheapest (the ranking, which asks every
    home). `scratch` is reused across homes so the ranking allocates once. */
-function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, atiers = null) {
+function tripsFrom(h, ev, M, nv, n, weeks, style, { all = true, scratch = null, atiers = null, away = null } = {}) {
   const E = ev.length, B = weeks - n, S = B + 1, INF = Infinity;
   // C: how many A-tier counts a state can have. A state is (event, A-tiers,
   // skips), at (i * C + a) * S + skips; a row is its (event, A-tiers).
@@ -153,7 +196,7 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, at
     const e = ev[i];
     for (let t = off[i]; t < off[i + 1]; t++) {
       const p = ev[pj[t]];
-      const c = style === "hub" ? d(p.v, h) + d(h, e.v) : d(p.v, e.v);
+      const c = style === "hub" && !staysOut(away, p, e) ? d(p.v, h) + d(h, e.v) : d(p.v, e.v);
       lc[t] = skip[t] <= B && fits(c, p, e) ? c : INF;
     }
   }
@@ -179,7 +222,7 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, at
   const slack = (i, k) => Math.min(B, Math.max(0, B - Math.max(0, lastWk - ev[i].wk - k)));
   cost.fill(INF);
   for (let i = 0; i < E; i++) {
-    if (atiers == null || (isa[i] <= atiers && 1 - isa[i] + left[i] >= tour)) {
+    if (ev[i].head && (atiers == null || (isa[i] <= atiers && 1 - isa[i] + left[i] >= tour))) {
       cost[(i * C + (atiers == null ? 0 : isa[i])) * S + slack(i, n - 1)] = d(h, ev[i].v);
     }
   }
@@ -230,6 +273,7 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, at
   const out = [];
   let bAt = -1, bt = INF;
   for (let i = 0; i < E; i++) {
+    if (!ev[i].tail) continue;
     let iAt = -1, it = INF;
     for (let o = 0; o <= B; o++) {
       const at = i * RS + (C - 1) * S + o, c = cost[at];
@@ -277,28 +321,34 @@ function seasonWeeks(ev) {
 
    With both kinds of event in play (set "all") the request is `tour` and
    `atiers`, and the tour events come first: as many as asked for and fit,
-   then A-tiers in the weekends they leave. */
+   then A-tiers in the weekends they leave.
+
+   Stars (`q.stars`) come before all of it: the trip spans at least from the
+   first to the last, and the counts never go below them. */
 function clampQuery(b, q) {
-  const ev = prepare(b, q.div, q.set, 52, q.likely);
+  const ev = prepare(b, q.div, q.set, 52, q.likely, q.stars), stars = starsOf(ev);
   const M = b.minutes, nv = b.venues.length;
   const span = seasonWeeks(ev);
-  const weeks = Math.max(MIN_LEN, Math.min(q.weeks, span));
+  const weeks = Math.max(MIN_LEN, stars.weeks, Math.min(q.weeks, span));
   if (q.set === "all") {
-    const tourMax = maxFit(prepare(b, q.div, "tour", 52), M, nv, weeks);
-    const tour = Math.max(0, Math.min(q.tour, tourMax));
+    // starred A-tiers are in every trip, so they come off the longest one
+    const starA = stars.list.filter(isA).length;
+    const tourMax = Math.max(0, maxFit(prepare(b, q.div, "tour", 52, false, q.stars), M, nv, weeks) - starA);
+    const tour = Math.max(Math.min(stars.n - starA, tourMax), Math.min(q.tour, tourMax));
     const atierMax = Math.max(0, maxFill(ev, M, nv, weeks, tour));
-    const atiers = Math.min(atierMax, Math.max(q.atiers, MIN_LEN - tour, 0));
-    return { ...q, weeks, tour, atiers, n: tour + atiers, span, tourMax, atierMax, ev };
+    const atiers = Math.min(atierMax, Math.max(q.atiers, MIN_LEN - tour, starA));
+    return { ...q, weeks, tour, atiers, n: tour + atiers, span, tourMax, atierMax, ev, pinned: { ...stars, a: starA } };
   }
   const fitMax = maxFit(ev, M, nv, weeks);
-  const n = Math.max(Math.min(q.n, fitMax, weeks), Math.min(MIN_LEN, fitMax));
-  return { ...q, weeks, n, atiers: null, span, fitMax, ev };
+  const n = Math.max(Math.min(q.n, fitMax, weeks), Math.min(Math.max(MIN_LEN, stars.n), fitMax));
+  return { ...q, weeks, n, atiers: null, span, fitMax, ev, pinned: { ...stars, a: 0 } };
 }
 
 /* Whether venue `h` is a home base for this query. A venue only likely
    repeats reach (`est`: no real road times) is one only when they are in
-   play, so the sanctioned ranking is exactly what it was without them. */
-const isHome = (b, h, likely) => likely || !b.venues[h].est;
+   play, so the sanctioned ranking is exactly what it was without them. A
+   venue overseas (`sea`) is one only when the trip flies there (`europe`). */
+const isHome = (b, h, likely) => (b.venues[h].sea ? !!b.withEurope : likely || !b.venues[h].est);
 
 /* Every home's cheapest trip, best first; the top TOP_HOMES come back. */
 function rank(b, q) {
@@ -306,11 +356,14 @@ function rank(b, q) {
   const { ev, n, weeks, atiers } = c;
   const M = b.minutes, nv = b.venues.length;
   const homes = [];
-  if (n >= 1 && ev.length) {
+  if (n >= 1 && ev.length && !c.pinned.clash) {
     const sc = newScratch(ev, n, weeks - n + 1, (atiers ?? 0) + 1);
     for (let h = 0; h < nv; h++) {
-      if (!isHome(b, h, q.likely)) continue;
-      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style, false, sc, atiers);
+      // an overseas home would win Home base by never going home between US
+      // events (staysOut), so it is only ever the reader's own pick
+      if (!isHome(b, h, q.likely) || b.venues[h].sea) continue;
+      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style,
+        { all: false, scratch: sc, atiers, away: b.away ? b.away.subarray(h * nv, (h + 1) * nv) : null });
       if (best) homes.push({ h, total: best.total, path: best.path });
     }
   }
@@ -318,4 +371,4 @@ function rank(b, q) {
   return { n, tour: c.tour, atiers, weeks, count: homes.length, homes: homes.slice(0, TOP_HOMES) };
 }
 
-export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFill, maxFit, newScratch, prepare, rank, tripsFrom };
+export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, fits, isHome, maxFill, maxFit, newScratch, link, pin, prepare, rank, starsOf, staysOut, tripsFrom };

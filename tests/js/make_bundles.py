@@ -84,6 +84,18 @@ def _keep(moment: str) -> None:
                "latitude": str(lat), "longitude": str(lon), "tier": "CBA"[i % 3],
                "start_date": w27._day(20 + 7 * i), "end_date": w27._day(21 + 7 * i)}
               for i in range(18) for c, s, lat, lon in [towns[i % len(towns)]]]
+    # and what only flying, or playing as a pro, puts in reach
+    events += [{**ev, "tournament_id": str(100 + i), "tournament_name": f"Oslo Open {i + 1}", "country": "Norway", "city": "Oslo",
+                "state_prov": "", "latitude": "59.91", "longitude": "10.75", "start_date": w27._day(20 + 7 * i),
+                "end_date": w27._day(21 + 7 * i)} for i in range(6)]
+    events += [{**ev, "tournament_id": str(120 + i), "tournament_name": f"Tallinn Open {i + 1}", "country": "Estonia",
+                "city": "Tallinn", "state_prov": "", "latitude": "59.44", "longitude": "24.75",
+                "start_date": w27._day(20 + 7 * i), "end_date": w27._day(21 + 7 * i)} for i in range(3)]
+    events += [{**ev, "tournament_id": "200", "tournament_name": "Pro Stop", "class": "Pro", "tier": "ES", "city": "Emporia",
+                "state_prov": "KS", "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 18),
+                "end_date": w27._day(22 + 7 * 18)}]
+    events += [{**ev, "tournament_id": "201", "tournament_name": "Emporia Ladies Open", "city": "Emporia", "state_prov": "KS",
+                "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 19), "end_date": w27._day(20 + 7 * 19)}]
     (export.DOCS_DATA / "amplan.json").write_text(json.dumps(amplan.bundle(events, [year, year + 1])))
     to = Path(OUT) / moment
     shutil.rmtree(to, ignore_errors=True)

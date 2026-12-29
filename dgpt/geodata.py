@@ -1,17 +1,21 @@
-"""The planners' map and home finder: outlines, towns and ZIP codes, vendored.
+"""The planners' maps, home finder and airports, vendored.
 
 Usage:
     python -m dgpt.geodata        # fetch the pinned packages, rebuild docs/geo/*.json
 
 A one-shot builder, like dgpt/tourplan.py's network half: run by hand, its
 output tracked. Nothing in the refresh calls it, because none of this changes
-between seasons. It writes three static files the site fetches on demand:
+between seasons. It writes five static files the site fetches on demand:
 
   docs/geo/outline.json  US states, Canadian provinces, Mexico and the large
                          lakes as SVG paths, already projected (Albers equal-
                          area conic, kilometres) and simplified; the
                          projection's parameters travel with them, so the
                          page projects its pins with exactly the same numbers
+  docs/geo/world.json    every other country's outline, unprojected: the page
+                         centres a projection on wherever a trip flies to
+  docs/geo/airports.json the world's airports with scheduled flights, for the
+                         planners' Fly + rental estimates
   docs/geo/towns.json    every GeoNames town in the US, Canada and Mexico
                          (~29,000), with population to rank look-ups
   docs/geo/zips.json     every US ZIP code's centroid (~33,000), each with the
@@ -28,6 +32,8 @@ Sources, each fetched from the npm registry at a pinned version and checked
 against the registry's own sha512 before anything is read:
 
   sane-topojson 4.0.0     Natural Earth 1:50m (public domain), as TopoJSON
+  airports-json 1.0.0     OurAirports' medium and large airports, April 2023
+                          (public domain)
   us-zip-centroids 1.2.0  the 2025 US Census ZCTA Gazetteer's internal points
                           (public domain)
   cities.json 1.1.67      GeoNames towns (CC-BY 4.0: credited on the page)
@@ -51,7 +57,7 @@ import tarfile
 import unicodedata
 import urllib.request
 
-from . import config
+from . import config, lands
 
 OUT = config.REPO_ROOT / "docs" / "geo"
 REGISTRY = "https://registry.npmjs.org"
@@ -59,6 +65,7 @@ UA = {"User-Agent": "dgpt-forecast-geodata/1.0 (+https://github.com/dgoodenough/
 
 PACKAGES = {
     "sane-topojson": ("4.0.0", "sha512-bJILrpBboQfabG3BNnHI2hZl52pbt80BE09u4WhnrmzuF2JbMKZdl62G5glXskJ46p+gxE2IzOwGj/awR4g8AA=="),
+    "airports-json": ("1.0.0", "sha512-6RDODz+U6ehr+flO52OcIRaxSkjzcd7W7KTAMTgdvWTGP5TgY1ESzZ6RBPBsE29UR+vqlQejzbVR1dslAYdo+Q=="),
     "us-zip-centroids": ("1.2.0", "sha512-FBhjPmYqpMfBDP3EuRJZFSSDyKjKby/+JcRkWh2vj2F6XCVQjPJiXdfXqWAs9FISH03oK5Kzd0XkHrBLDp0Mtg=="),
     "cities.json": ("1.1.67", "sha512-OuaA9qvTo80d9uTvNAKNQKnXQSIxMHvzoBoxNC3uL+Lu49s5/y/rupm7bcNTEdw/KFCDvNL0eFeny+JJTudIqw=="),
     "all-the-cities": ("3.1.0", "sha512-Jx+mZR7lUVSX+qk785T3MRkAJYMvUpOmeNQSCbUl1WcCNpBUKJsQJ6uZzOl3/bWXVIUx1UhDFs8ASDHSI3rvzg=="),
@@ -77,6 +84,30 @@ MIN_LAKE_KM2 = 400
 OTHER_LAND = {"MEX", "GTM", "BLZ", "HND", "SLV", "NIC", "CUB", "BHS", "JAM", "HTI", "DOM", "PRI"}
 # The default view: the lower 48 and the Canadian south, where the events are.
 DEFAULT_VIEW = {"lat": (24.5, 50.5), "lon": (-125.0, -66.5)}
+
+# The rest of the world, in hundredths of a degree: for a map a few hundred km
+# across, with the coastline smoothed to ~5 km. Names go on the countries with
+# enough events for a reader to be looking at one.
+WORLD_TOLERANCE_DEG = 0.05
+WORLD_MIN_RING_DEG2 = 0.02
+WORLD_SKIP = {"USA", "CAN", "ATA"}         # outline.json has the first two
+WORLD_NAMES = {
+    "NOR": "Norway", "SWE": "Sweden", "FIN": "Finland", "DNK": "Denmark", "ISL": "Iceland", "EST": "Estonia",
+    "LVA": "Latvia", "LTU": "Lithuania", "DEU": "Germany", "POL": "Poland", "CZE": "Czechia", "AUT": "Austria",
+    "CHE": "Switzerland", "FRA": "France", "BEL": "Belgium", "NLD": "Netherlands", "ESP": "Spain",
+    "PRT": "Portugal", "ITA": "Italy", "SVN": "Slovenia", "HRV": "Croatia", "HUN": "Hungary", "SVK": "Slovakia",
+    "GBR": "United Kingdom", "IRL": "Ireland", "AUS": "Australia", "NZL": "New Zealand", "JPN": "Japan",
+    "KOR": "South Korea", "TWN": "Taiwan", "THA": "Thailand", "MYS": "Malaysia", "PHL": "Philippines",
+    "ZAF": "South Africa", "COL": "Colombia", "BRA": "Brazil", "ARG": "Argentina", "CRI": "Costa Rica"}
+
+# The airports with nonstops to most of their part of the world: the FAA's large
+# hubs, Canada's big four and the big ones abroad. Everywhere else, the page
+# counts a connection (docs/js/tourplan-fly.js).
+HUBS = set("""
+    ATL AUS BNA BOS BWI CLT DCA DEN DFW DTW EWR FLL HNL IAD IAH JFK LAS LAX LGA MCO MDW MIA MSP ORD PDX PHL PHX SAN SEA
+    SFO SLC TPA YUL YVR YYC YYZ MEX PTY BOG GRU EZE SCL
+    ARN CPH HEL OSL KEF LHR LGW MAN DUB AMS BRU FRA MUC CDG ZRH VIE MAD BCN LIS FCO MXP WAW PRG BUD ATH IST
+    DXB DOH SIN KUL BKK HKG TPE NRT HND ICN MNL DEL SYD MEL BNE PER AKL JNB CPT NBO ADD CAI""".split())
 
 CA_PROVINCE = {"01": "AB", "02": "BC", "03": "MB", "04": "NB", "05": "NL", "07": "NS", "08": "ON",
                "09": "PE", "10": "QC", "11": "SK", "12": "YT", "13": "NT", "14": "NU"}
@@ -198,6 +229,51 @@ def _ring(idx: list[int], arcs: list[list[tuple[float, float]]]) -> list[tuple[f
     return pts
 
 
+def _view(p: dict, lats, lons) -> list[int]:
+    """The projected box [x, y, w, h] around a lat/lon one."""
+    corners = [project(lat, lons[0] + i * (lons[1] - lons[0]) / 8, p) for lat in lats for i in range(9)]
+    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+    return [round(min(xs)), round(min(ys)), round(max(xs) - min(xs)), round(max(ys) - min(ys))]
+
+
+def world(topo: dict) -> list[dict]:
+    """Each country's rings as "dlon dlat dlon dlat ..." in 0.01 degrees, every
+    pair a step from the last point (the first from 0,0)."""
+    arcs = [simplify(a, WORLD_TOLERANCE_DEG) for a in decode_arcs(topo)]
+    out = []
+    for g in topo["objects"]["countries"]["geometries"]:
+        if g.get("id") in WORLD_SKIP:
+            continue
+        rings = []
+        for poly in _polygons(g):
+            for idx in poly:
+                ring = _ring(idx, arcs)
+                if len(ring) < 4 or _area(ring) * math.cos(math.radians(ring[0][1])) < WORLD_MIN_RING_DEG2:
+                    continue
+                pts = [(round(x * 100), round(y * 100)) for x, y in ring]
+                rings.append(" ".join(f"{b[0] - a[0]} {b[1] - a[1]}" for a, b in zip([(0, 0)] + pts, pts)))
+        if rings:
+            f = {"r": rings}
+            if g.get("id") in WORLD_NAMES:
+                f["n"] = WORLD_NAMES[g["id"]]
+            out.append(f)
+    return out
+
+
+def airports(rows: list[dict]) -> dict[str, list[list]]:
+    """land -> [code, lat, lon, size: 2 a hub, 1 large, 0 not], for every airport with scheduled
+    service. By land (dgpt/lands.py), since nobody drives to one over water."""
+    out = collections.defaultdict(list)
+    for r in rows:
+        code = r["iata_code"].strip()
+        if r["scheduled_service"] != "yes" or len(code) != 3:
+            continue
+        land = lands.land_iso(r["iso_country"], r["iso_region"].split("-")[-1])
+        out[land].append([code, round(float(r["latitude_deg"]), 2), round(float(r["longitude_deg"]), 2),
+                          2 if code in HUBS else int(r["type"] == "large_airport")])
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
 def _polygons(geom: dict) -> list[list[list[int]]]:
     if geom.get("type") == "Polygon":
         return [geom["arcs"]]
@@ -265,14 +341,11 @@ def outline(topo: dict, tol: float = TOLERANCE_KM) -> dict:
         rings = [r for r in feature(g, MIN_LAKE_KM2) if _area(r) >= MIN_LAKE_KM2]
         if rings:
             lakes.append(path(rings))
-    corners = [project(lat, lon) for lat in DEFAULT_VIEW["lat"] for lon in
-               [DEFAULT_VIEW["lon"][0] + i * (DEFAULT_VIEW["lon"][1] - DEFAULT_VIEW["lon"][0]) / 8 for i in range(9)]]
-    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
     return {
         "meta": {"source": "Natural Earth 1:50m (public domain), via sane-topojson "
                            f"{PACKAGES['sane-topojson'][0]}",
                  "projection": PROJ, "tolerance_km": tol, "units": "km"},
-        "view": [round(min(xs)), round(min(ys)), round(max(xs) - min(xs)), round(max(ys) - min(ys))],
+        "view": _view(PROJ, DEFAULT_VIEW["lat"], DEFAULT_VIEW["lon"]),
         "land": land, "other": other, "lakes": lakes,
     }
 
@@ -440,13 +513,25 @@ def _dump(name: str, obj) -> int:
 
 
 def build() -> str:
-    topo = json.loads(member(fetch("sane-topojson"), "dist/north-america_50m.json"))
+    maps = fetch("sane-topojson")
+    topo = json.loads(member(maps, "dist/north-america_50m.json"))
     cj = fetch("cities.json")
     town_rows = towns(json.loads(member(cj, "cities.json")), json.loads(member(cj, "admin1.json")),
                       read_all_the_cities(member(fetch("all-the-cities"), "cities.pbf")))
     zip_rows = zips(member(fetch("us-zip-centroids"), "data/zip_centroids.csv").decode())
     o = outline(topo)
     n1 = _dump("outline.json", o)
+    n4 = _dump("world.json", {
+        "meta": {"source": "Natural Earth 1:50m (public domain), via sane-topojson "
+                           f"{PACKAGES['sane-topojson'][0]}",
+                 "format": "rings as 'dlon dlat ...' steps in 0.01 degrees (dgpt/geodata.py world)"},
+        "countries": world(json.loads(member(maps, "dist/world_50m.json")))})
+    air = airports(json.loads(member(fetch("airports-json"), "data/airports.json")))
+    n5 = _dump("airports.json", {
+        "meta": {"source": "OurAirports (public domain), via airports-json "
+                           f"{PACKAGES['airports-json'][0]}: scheduled service, April 2023",
+                 "format": "land (dgpt/lands.py) -> [code, lat, lon, 2 for a hub (dgpt/geodata.py HUBS), 1 for a large airport]"},
+        "airports": air})
     n2 = _dump("towns.json", {
         "meta": {"source": f"GeoNames (CC-BY 4.0), via cities.json {PACKAGES['cities.json'][0]}; "
                            f"population from all-the-cities {PACKAGES['all-the-cities'][0]}",
@@ -460,7 +545,8 @@ def build() -> str:
         "rows": pack_zips(zip_rows)})
     return (f"geodata: outline {len(o['land'])} states/provinces + {len(o['other'])} countries + "
             f"{len(o['lakes'])} lakes ({n1 // 1024} KB), {len(town_rows)} towns ({n2 // 1024} KB), "
-            f"{len(zip_rows)} ZIPs ({n3 // 1024} KB)")
+            f"{len(zip_rows)} ZIPs ({n3 // 1024} KB), world ({n4 // 1024} KB), "
+            f"{sum(map(len, air.values()))} airports ({n5 // 1024} KB)")
 
 
 if __name__ == "__main__":
