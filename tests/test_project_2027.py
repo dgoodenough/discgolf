@@ -614,3 +614,12 @@ def test_category_labels_name_every_event_in_them():
         if e.et_cat == 3:
             word = e.short_name.split()[0]
             assert word in season2027.ET_CATEGORY[3]["label"]
+
+
+def test_every_european_on_file_counts_as_one():
+    """The country list is kept by hand; Serbia was missing, and with it a
+    player from the EuroTour table."""
+    from dgpt import lands
+    europe = lands.GROUPS["EU"] | lands.GROUPS["BALTIC"] | {"FI", "GB", "IE", "IS"}
+    on_file = set(fields.load_countries().values())
+    assert "RS" in on_file and on_file & europe <= fields.EU_COUNTRIES
