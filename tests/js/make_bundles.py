@@ -34,7 +34,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import (amplan, availability, config, export, invariants, live_api, liveodds, project, refresh, scoremodel,
+from dgpt import (amplan, availability, config, export, invariants, live_api, liveodds, prizes, project, refresh, scoremodel,
                   season2027)
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
@@ -54,7 +54,7 @@ def _somewhere_to_write():
 
 def _world(tmp_path, monkeypatch, fake_api, days) -> None:
     """The 2027 test world, plus the two files the projections and planners read."""
-    drive = config.DATA_DIR / "tourplan"
+    drive, paid = config.DATA_DIR / "tourplan", prizes.path()
     # more players than a playoff takes, and not the same ones every week, so
     # that every column of the table has something to say
     mpo = [w27.HEIMBURG] + [(6000 + i, f"Mpo {i:02d}", 1048 - i) for i in range(2, 131)]
@@ -65,6 +65,7 @@ def _world(tmp_path, monkeypatch, fake_api, days) -> None:
                      for div, players in (("MPO", mpo), ("FPO", fpo))} for eid in days}
     w27.setup(tmp_path, monkeypatch, fake_api, days, results=results)
     shutil.copytree(drive, config.DATA_DIR / "tourplan")
+    shutil.copy(paid, config.DATA_DIR)
     with open(config.DATA_DIR / "player_countries.csv", "w", encoding="utf-8") as f:
         f.write("pdga_number,country,checked\n")
         for i, (p, _, _) in enumerate(w27.MPO_PLAYERS + w27.FPO_PLAYERS):

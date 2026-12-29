@@ -409,6 +409,8 @@ function dropPlace(ev, rating, z) {
   return 1 + Math.min(beat, ev.n);
 }
 
+// last season's prize money for a place; nothing past the last one paid
+const prize = (w, cls, place) => w.prizes?.[cls]?.[place - 1] || 0;
 const dropPoints = (ev, place) => ev.curve[Math.min(place, ev.curve.length) - 1];
 const byPlace = (arr, place) => arr[Math.min(place, arr.length) - 1];
 // Cup starting score for a finishing position. Past the table's end every
@@ -446,29 +448,33 @@ function dropRank(total, u, w) {
   return Math.max(ra + 1, Math.min(rb, Math.round(ra * Math.exp(f * Math.log(rb / ra)))));
 }
 
-/* P(wins the Cup) for one drawn season, taken in closed form rather than by
+/* { win, place } at the Cup for one drawn season. `win` is P(wins it), taken in
+   closed form rather than by
    playing the field out: given my own score, every opponent has to beat it
    independently, so the product of their survival odds IS the probability.
    Costs one normal CDF per seat and carries no Monte Carlo noise of its own.
+   `place`, for the prize money, is one draw per seat from the same odds.
 
    The opponents are the seats: the rating whoever holds each one is playing to
    that season, how much that varies, and how often they tee off (Kit.cup in
    dgpt/whatif.py). I am one more player, so whoever held my seat and everyone
    behind them moves down one, and the last of them misses out. */
-function dropCupWin(prep, base, rank, z) {
+function dropCup(prep, base, rank, z) {
   const { meta: m, w } = prep;
   const rating = prep.cupAt(base);
   const mySeat = Math.min(rank, prep.cupMu.length);
   const me = seasonPart(m, roundSd(m, rating), m.cup_rounds, z);
   const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + me.shift + me.sd * randn();
-  let p = 1;
+  let win = 1, place = 1;
   for (let i = 0; i < prep.cupMu.length; i++) {
     const behind = i + 1 >= mySeat;
     if (behind && i === prep.cupMu.length - 1) break;
     const theirs = prep.cupMu[i] + seedStrokes(w, i + 1 + behind);
-    p *= 1 - prep.cupTee[i] * PHI((mine - theirs) / prep.cupSd[i]);
+    const beaten = prep.cupTee[i] * PHI((mine - theirs) / prep.cupSd[i]);
+    win *= 1 - beaten;
+    if (Math.random() < beaten) place++;
   }
-  return p;
+  return { win, place };
 }
 
 /* Everything about a bundle that does not change when a slider moves.
@@ -554,7 +560,7 @@ function dropIn(prep, cfg, draws = 6000) {
   for (const p of m.pools) pools[p.name] = [];
   for (const s of prep.plan) s.n = Math.max(0, Math.min(cfg[s.cls] | 0, s.list.length));
 
-  let sumPts = 0, sumRank = 0, sumStarts = 0, sumCup = 0;
+  let sumPts = 0, sumRank = 0, sumStarts = 0, sumCup = 0, sumPrize = 0, sumCupPrize = 0;
   let nFirst = 0, nCut = 0, nPerf = 0, nChamp = 0, nP1 = 0, nP2 = 0;
 
   for (let i = 0; i < draws; i++) {
@@ -571,6 +577,7 @@ function dropIn(prep, cfg, draws = 6000) {
         const place = dropPlace(ev, cfg.rating, z);
         if (place === 1 && ev.invite) won = true;
         pools[ev.pool].push(dropPoints(ev, place));
+        sumPrize += prize(w, ev.cls, place);
         starts++;
       }
     }
@@ -587,6 +594,7 @@ function dropIn(prep, cfg, draws = 6000) {
       nP1++; starts++;
       const place1 = dropPlace(prep.play1, cfg.rating, z);
       pts1 = dropPoints(prep.play1, place1);
+      sumPrize += prize(w, "playoff", place1);
       if (place1 === 1 && prep.play1.invite) won = true;
       inP2 = Math.random() < byPlace(w.play2_perf, place1);
     }
@@ -596,6 +604,7 @@ function dropIn(prep, cfg, draws = 6000) {
       nP2++; starts++;
       place2 = dropPlace(prep.play2, cfg.rating, z);
       pts2 = dropPoints(prep.play2, place2);
+      sumPrize += prize(w, "playoff", place2);
       if (place2 === 1 && prep.play2.invite) won = true;
     }
     // pools cap independently, so the season is the non-playoff half plus
@@ -617,7 +626,9 @@ function dropIn(prep, cfg, draws = 6000) {
     if (champ) {
       nChamp++;
       strokes[prep.strokeIx.get(seedStrokes(w, rank)) ?? nb - 2] += 1;
-      sumCup += dropCupWin(prep, cfg.rating, rank, z);
+      const cup = dropCup(prep, cfg.rating, rank, z);
+      sumCup += cup.win;
+      sumCupPrize += prize(w, "championship", cup.place);
     } else {
       strokes[nb - 1] += 1;
     }
@@ -630,6 +641,8 @@ function dropIn(prep, cfg, draws = 6000) {
     p_first: per(nFirst), p_cut: per(nCut), p_perf: per(nPerf),
     p_champ: per(nChamp), p_play1: per(nP1), p_play2: per(nP2),
     p_cup_win: per(sumCup),
+    // null when the bundle has no prize money
+    winnings: w.prizes ? per(sumPrize + sumCupPrize) : null, cup_winnings: per(sumCupPrize),
     hist: Array.from(hist, per), strokes: Array.from(strokes, per),
   };
 }

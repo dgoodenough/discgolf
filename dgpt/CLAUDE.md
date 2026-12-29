@@ -155,7 +155,10 @@ playoff gates and the Cup seed profile to a ~25 KB block in `meta.whatif`, so
 the browser can rank an invented player against the field without re-simulating
 it. Its docstring is the argument for why quantiles are enough.
 A change to the score model or the Cup has to reach it too: `make_bundles.py`
-simulates an invented player outright and `sim.test.mjs` compares the tab. It is emitted
+simulates an invented player outright and `sim.test.mjs` compares the tab.
+Its Winnings are `prizes.py`: `data/prizes_2026.csv` is what each place paid
+at every 2026 event, off the PDGA event pages, read once by hand
+(`python -m dgpt.prizes --season <year>`) and never by the refresh. It is emitted
 only for a tour with a postseason — the EuroTour bundle carries none.
 
 `asis.py` rides along with `simulate.run` the same way: while an event is live

@@ -48,11 +48,10 @@ const BANNER = `Nobody here is real. The 2027 calendar is, but the player is one
    cut, and the schedule the model projects for them. Anywhere higher and the
    odds are all 100%; anywhere lower and they are all zero. */
 function bubbleCfg(d) {
-  const cut = d.meta.cut;
-  let who = d.players[0];
-  for (const p of d.players) {
-    if (Math.abs(p.mean_rank - cut) < Math.abs(who.mean_rank - cut)) who = p;
-  }
+  // by their odds, not their average rank: the seasons a top player misses
+  // altogether put that average on the cut too
+  const off = (p) => Math.abs(p.p_cut - 0.5);
+  const who = d.players.reduce((a, p) => (off(p) < off(a) ? p : a));
   const clsOf = new Map(d.schedule.filter((e) => e.ei != null).map((e) => [e.ei, e.cls]));
   // the template is drawn where the forecast drew them: the model rating,
   // while the pipeline's record switch is on (sim.js drawRating)
@@ -67,6 +66,12 @@ function bubbleCfg(d) {
 }
 
 const cfgFor = (d) => (state.whatif[state.div] ||= bubbleCfg(d));
+
+/* Dollars, to the hundred: a season's prize money is no better known than that. */
+const fmtMoney = (x) => {
+  const to = x < 1000 ? 10 : 100;
+  return `$${(Math.round(x / to) * to).toLocaleString("en-US")}`;
+};
 
 /* Projected points to a tenth. The bundle rounds every published mean_pts the
    same way, and 8,000 seasons cannot resolve a hundredth of a point anyway —
@@ -138,7 +143,7 @@ function controlsHtml(d, prep, cfg) {
 
 /* The projection's odds, under the names the forecast table uses: a reader who
    has learned that table should not have to learn a second set here. Odds first, because they are the question. */
-function tiles(m) {
+function tiles(m, r) {
   const pct = (v) => `<b class="${probClass(v)}">${fmtPct(v)}</b>`;
   return [
     ["p_champ", "Cup", `P(in the ${m.championship} field) by any route: automatic bid, a ${m.playoff2} finish, or a winner's invite`, pct, true],
@@ -151,11 +156,12 @@ function tiles(m) {
     ["mean_pts", "Proj. pts", "Average season-end points across all simulated seasons", (v) => `<b>${fmtPts(pts1(v))}</b>`, false],
     ["mean_rank", "Proj. rank", "Average final position in the projected standings", (v) => `<b>${v.toFixed(1)}</b>`, false],
     ["exp_starts", "Proj. starts", "Events you play, including playoff events you qualify for", (v) => `<b>${v.toFixed(1)}</b>`, false],
+    ...(r.winnings == null ? [] : [["winnings", "Winnings", `Average prize money for the season, at what each place paid in ${m.whatif.prize_season}; ${fmtMoney(r.cup_winnings)} of it is from the ${m.championship}. No sponsor, appearance or bonus money, and no expenses taken off`, (v) => `<b>${fmtMoney(v)}</b>`, false]]),
   ];
 }
 
 function tilesHtml(m, r) {
-  return `<div class="wi-tiles">${tiles(m).map(([key, label, note, fmt, big]) =>
+  return `<div class="wi-tiles">${tiles(m, r).map(([key, label, note, fmt, big]) =>
     `<div class="wi-tile${big ? " wi-big" : ""}" data-key="${key}">
       <span class="wi-tile-v">${fmt(r[key])}</span>
       <span class="wi-tile-k" ${tipAttrs(note)}>${label}</span>
@@ -227,6 +233,9 @@ const NOTES = [
    the toughest would do worse.`,
   `<b>No doubles.</b> 2027 partners are unknown, so the doubles championship is left
    out rather than guessed at.`,
+  `<b>Winnings use last season's payouts.</b> 2027 purses aren't announced, so each place
+   pays the average for that kind of event in 2026, as the PDGA lists it. It is an average
+   over good and bad seasons: a few big paydays pull it above a typical one.`,
   `<b>No record.</b> A real player's odds also use their recent results, age and other
    small signals. You are your rating, plus how hard each course is where we know it.`,
   `<b>Nobody new, nobody better.</b> The field is last season's standings at today's

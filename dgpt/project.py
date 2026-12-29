@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import availability, config, fields, postseason, scoremodel, season2027, simulate, whatif
+from . import availability, config, fields, postseason, prizes, scoremodel, season2027, simulate, whatif
 
 DEFAULT_SIMS = 20_000
 MAX_HIST_RANK = simulate.MAX_HIST_RANK
@@ -727,6 +727,11 @@ def _drop_in_kit(kit, spec, division, drawer, att_probs, events_meta) -> dict:
     out = kit.build(curves, config.cup_start_strokes(division), spec.invite_classes)
     out["course_ratings"] = [float(r) for r in knots]
     out["cup_course"] = course(drawer.cup_id)
+    # last season's prize money by place; left out when none is on file
+    paid = {cls: prizes.curve(division, cls, whatif.CURVE_DEPTH) for cls in (*seen, "championship")}
+    if any(paid.values()):
+        out["prizes"] = {cls: pay for cls, pay in paid.items() if pay}
+        out["prize_season"] = prizes.SEASON
     return out
 
 

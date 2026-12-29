@@ -172,6 +172,9 @@ everything the 2027 projection already assumes, and the page lists them:
   a given player would choose.
 - **The doubles championship is left out.** It needs a partner, and 2027
   pairings cannot be known.
+- **Winnings are last season's.** Each place pays what it averaged at that class
+  of event in 2026 (`data/prizes_2026.csv`, from the PDGA's event pages): prize
+  money only, since 2027's purses aren't announced.
 - **They never miss an event and have no record.** Real players can be out for
   months; and only the rating, and how hard each course is, moves this one.
 

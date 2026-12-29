@@ -104,6 +104,20 @@ for (const div of ["mpo", "fpo"]) {
     }
   });
 
+  test(`${div}: winnings are the prize money for the places finished`, () => {
+    const d = bundle(`preseason/2027_${div}.json`), w = d.meta.whatif, cfg = { rating: d.players[3].rating, elite: 4 };
+    assert.ok(w.prizes.elite[0] > w.prizes.elite[9] && w.prizes.championship[0] > w.prizes.championship[1]);
+    const real = dropIn(dropInPrep(d), cfg, 3000);
+    assert.ok(real.winnings > real.cup_winnings && real.cup_winnings > 0);
+    w.prizes = { championship: [1] };                    // a dollar for winning the Cup
+    const cup = dropIn(dropInPrep(d), cfg, 20000);
+    near(cup.winnings, cup.p_cup_win, 0.01, "places at the Cup against the odds of winning it");
+    w.prizes = { elite: Array(200).fill(10) };           // ten for turning up
+    near(dropIn(dropInPrep(d), cfg, 500).winnings, 40, 1e-9, "four starts");
+    w.prizes = undefined;                                // a bundle from before prize money
+    assert.equal(dropIn(dropInPrep(d), cfg, 100).winnings, null);
+  });
+
   test(`${div}: a better rating is a better season`, () => {
     const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
     const [lo, hi] = prep.range;

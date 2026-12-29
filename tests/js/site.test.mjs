@@ -279,6 +279,9 @@ visit("a phone: players on the first screen, tabs behind More, tips on a tap", "
   assert.ok(first.y + first.height < PHONE.viewport.height, `the first player is ${Math.round(first.y)}px down`);
   assert.equal(await page.locator("[data-view=whatif]").isVisible(), false);
   await go(page, "whatif");
+  const bid = await page.locator('[data-key="p_cut"] .wi-tile-v').innerText();
+  assert.ok(parseFloat(bid) > 15 && parseFloat(bid) < 85, `it starts on the bubble, not at ${bid}`);
+  assert.match(await page.locator('[data-key="winnings"] .wi-tile-v').innerText(), /^\$[\d,]+$/);
   assert.match(await page.innerText("#view-more"), /What if/);
   await page.locator("#view-whatif [data-tip]").first().tap();
   assert.ok(await page.locator("#spark-tip").isVisible(), "the explanation did not open");
