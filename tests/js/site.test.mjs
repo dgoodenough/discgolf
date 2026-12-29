@@ -449,6 +449,53 @@ visit("a skipped event is in no trip, in either planner, until it is let back in
   }
 });
 
+visit("the Tour planner plans from the reader's own home, however they travel", "preseason", NARROW, async (page, url) => {
+  const results = () => page.innerText("#tp-results");
+  for (const [home, say] of [["Worcester, MA", /would rank #\d+|is outside the top/], ["Honolulu, HI", /Your best trip takes ~/]]) {
+    await page.goto(`${url}#mpo/tour`);
+    await page.reload();
+    await page.waitForSelector("#tp-results .tp-trip-block");
+    for (const travel of ["fly", "car"]) for (const style of ["road", "hub"]) {
+      await page.click(`[data-key=travel] [data-v=${travel}]`);
+      await page.click(`[data-key=style] [data-v=${style}]`);
+      if (!(await page.inputValue("#tp-home")).includes(home)) {
+        await page.waitForTimeout(300);
+        await page.fill("#tp-home", home);
+        await page.locator("#tp-home-list [role=option]").first().click();
+      }
+      // the answer for these settings, not the one before it
+      const want = home === "Honolulu, HI" && travel === "car" ? /No trip .* by car: try Fly/ : say;    // nobody drives from there
+      const mode = [`#tp-itin .pv-form:text-is("${style === "hub" ? "home between events" : "road trip"}")`, `#tp-itin h2:has-text("${home}")`];
+      if (want === say) for (const m of mode) await page.waitForSelector(m);
+      await page.waitForFunction(([way, re]) => {
+        const text = document.querySelector("#tp-results").innerText;
+        return text.includes(`ranked by the total ${way} of`) && new RegExp(re).test(text);
+      }, [travel === "fly" ? "travel" : "driving", want.source]);
+      assert.equal(await page.locator("#tp-itin .tp-trip-block").count() > 0, want === say, `${home}, ${travel}, ${style}`);
+      assert.ok(!(await results()).includes("the top town's is below"));
+    }
+    await look(page, `from ${home}`);
+  }
+});
+
+visit("a tab stays where it is when it is picked", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(url);
+  await shown(page, "forecast");
+  for (const size of [DESKTOP.viewport, NARROW.viewport]) {
+    await page.setViewportSize(size);
+    for (const views of [["tour", "am"], ["forecast", "possible", "race"]]) {
+      const at = [];
+      for (const v of views) {
+        await go(page, v);
+        await shown(page, v);
+        const { x, y } = await page.locator("#view-seg").boundingBox();
+        at.push(`${Math.round(x)},${Math.round(y)}`);
+      }
+      assert.equal(new Set(at).size, 1, `${size.width}px, ${views}: ${at.join(" / ")}`);
+    }
+  }
+});
+
 visit("the forecast and the planners are two sides, each with its own tabs", "preseason", NARROW, async (page, url) => {
   const tabs = () => page.evaluate(() => [...document.querySelectorAll("#view-seg [data-view]:not([hidden])")].map((b) => b.dataset.view));
   await page.goto(url);

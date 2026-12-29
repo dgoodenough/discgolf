@@ -182,8 +182,8 @@ function homeGeom(b, res) {
   const c = cfg.custom, key = `${c.lat},${c.lon},${flying()}`;
   if (geomMemo && geomMemo.b === b && geomMemo.key === key) return geomMemo.g;
   // where a car can get to from here; without the airport table, only a home
-  // in the Americas is on the drivable events' side
-  const land = air ? landAt(c.lat, c.lon, air) : c.lon < -30 ? "NA" : "";
+  // in the Americas, and not in Hawaii, is on the drivable events' side
+  const land = air ? landAt(c.lat, c.lon, air) : c.lon < -30 && !(c.lat < 25 && c.lon < -130) ? "NA" : "";
   const near1 = (i) => (b.venues[i].land || "NA") === land;
   const far = b.meta.drive || { a: 54.7, b: 0.789 }, near = b.meta.near || ACCESS;
   const est = (f, d) => (d < 1 ? 0 : Math.round(f.a + f.b * d));
@@ -267,12 +267,13 @@ function requestRank(q, view) {
 
 /* ---------- itinerary helpers ---------- */
 
-/* Distinct alternatives for one home: no two share a starting weekend. */
+/* Distinct alternatives for one home: no two share a starting weekend. A trip
+   whose way there or home needs a road there isn't is no trip. */
 function alternatives(trips, ev) {
   const seen = new Set(), out = [];
   for (const t of trips) {
     const wk = ev[t.path[0]].wk;
-    if (seen.has(wk)) continue;
+    if (seen.has(wk) || t.total >= NO_ROAD) continue;
     seen.add(wk);
     out.push(t);
     if (out.length >= ALT_TRIPS) break;
@@ -356,7 +357,7 @@ function homesHtml(b, ev, res) {
     <div class="pv-head"><h2>Best home bases</h2><span class="pv-form">${played(res)} in ≤${res.weeks} weekends</span></div>
     <div class="pv-body">
       <p class="pv-lede">All ${res.count} towns that can make this trip, ranked by the total ${toll()} of each one's best
-        trip; the top ${res.homes.length} are listed. Tap a town for its itinerary and runner-up trips${cfg.home == null ? "; the top town's is below" : ""}.${cfg.likely
+        trip; the top ${res.homes.length} are listed. Tap a town for its itinerary and runner-up trips${cfg.home == null && !cfg.custom ? "; the top town's is below" : ""}.${cfg.likely
         ? ` Likely repeats are in <span class="tp-lk-name">italics</span>.` : ""}</p>
       <div class="pv-scroll"><table class="table-ledger pv-tbl tp-tbl">
         <thead><tr><th class="num">#</th><th>Home base</th><th class="num">${flying() ? "Travel" : "Driving"}</th>
@@ -366,7 +367,7 @@ function homesHtml(b, ev, res) {
 }
 
 /* Where a custom home's best trip would sit in the ranking above. */
-function customRank(res, alts) {
+function customRank(G, res, alts) {
   if (!cfg.custom || !alts.length) return "";
   const total = alts[0].total;
   // a home overseas isn't ranked (tourplan-search.js rank): just say what it takes
@@ -383,7 +384,7 @@ function itineraryHtml(b, G, ev, res, alts) {
   if (!alts.length) {
     return `<div class="pv-panel" id="tp-itin"><div class="pv-head"><h2>From ${home}</h2></div>
       <div class="pv-body"><div class="pm-host" id="tp-map"></div>
-        <p class="pv-lede">No trip with ${played(res)} within ${res.weeks} weekends fits from here.</p></div></div>`;
+        <p class="pv-lede">No trip with ${played(res)} within ${res.weeks} weekends fits from here${flying() ? "" : ` by car: try Fly + rental${hub ? " or Road trip" : ""}`}.</p></div></div>`;
   }
   const blocks = alts.map((t, k) => {
     const S = stops(t, G, ev, cfg.style);
@@ -416,7 +417,7 @@ function itineraryHtml(b, G, ev, res, alts) {
   }).join("");
   return `<div class="pv-panel" id="tp-itin">
     <div class="pv-head"><h2>From ${home}</h2><span class="pv-form">${hub ? "home between events" : "road trip"}</span></div>
-    <div class="pv-body">${customRank(res, alts)}<div class="pm-host" id="tp-map"></div>${blocks}</div></div>`;
+    <div class="pv-body">${customRank(G, res, alts)}<div class="pm-host" id="tp-map"></div>${blocks}</div></div>`;
 }
 
 /* The map under the itinerary's head: trip `k` (the open one), the other
