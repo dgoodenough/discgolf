@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { DOCS, bundle, seed } from "./bundles.mjs";
 import { NO_ROAD, landAt, planes, travel } from "../../docs/js/tourplan-fly.js";
-import { DRIVE_HOURS_PER_DAY, clampQuery, maxFill, maxFit, prepare, rank, tripsFrom } from "../../docs/js/tourplan-search.js";
+import { DRIVE_HOURS_PER_DAY, clampQuery, maxFill, maxFit, prepare, rank, starsOf, tripsFrom } from "../../docs/js/tourplan-search.js";
 import { albers, around, km, loadTowns, loadZips, search } from "../../docs/js/geo.js";
 
 /* A small made-up season: towns on a line of drives, events on nearby weekends. */
@@ -26,12 +26,13 @@ function madeUp() {
 /* Every trip of `n` events in `weeks` weekends from home h, the slow way;
    with `atiers`, only those with exactly that many A-tiers; with `away`, the
    towns it is too far to go home from between events two weekends apart. */
-function tryEverything(ev, M, nv, h, n, weeks, style, atiers = null, away = null) {
+function tryEverything(ev, M, nv, h, n, weeks, style, atiers = null, away = null, stars = []) {
   let best = Infinity;
   const leg = (p, e) => (style === "hub" && !(away?.[p.v] && away[e.v] && e.wk - p.wk <= 2) ? M[p.v * nv + h] + M[h * nv + e.v] : M[p.v * nv + e.v]);
   const go = (path, cost) => {
     const last = path.at(-1);
     if (path.length === n) {
+      if (!stars.every((s) => path.some((e) => e.name === s))) return;
       if (atiers == null || path.filter((e) => e.cat === "a").length === atiers) best = Math.min(best, cost + M[last.v * nv + h]);
       return;
     }
@@ -90,6 +91,41 @@ test("a trip with so many tour events and so many A-tiers is the cheapest such t
     }
   }
   assert.ok(found > 500, "too few trips to mean anything");
+});
+
+test("every trip goes to the starred events, and is the cheapest that does", () => {
+  seed(6);
+  let found = 0, clashes = 0, cost = 0;
+  for (let k = 0; k < 80; k++) {
+    const b = madeUp(), nv = b.venues.length;
+    b.events.forEach((e, i) => { e.name = `E${i}`; });
+    const stars = ["E1", "E4"].slice(0, 1 + (k % 2));
+    // with the set at "tour", a starred A-tier is in play all the same
+    const set = k % 3 ? "all" : "tour", ev = prepare(b, "mpo", set, 52, false, stars);
+    const free = prepare(b, "mpo", "all", 52).filter((e) => set === "all" || e.cat !== "a" || stars.includes(e.name));
+    const { clash, n: pinned, weeks: least } = starsOf(ev);
+    assert.equal(pinned, stars.length);
+    if (clash) { clashes++; continue; }
+    // the whole season, and no more weekends than the stars themselves span
+    for (const weeks of new Set([6, Math.max(2, least)])) { let most = 0;
+    for (let n = 1; n <= weeks; n++) for (const style of ["road", "hub"]) for (const h of [0, 3]) {
+      const want = tryEverything(free, b.minutes, nv, h, n, weeks, style, null, null, stars);
+      const [got] = tripsFrom(h, ev, b.minutes, nv, n, weeks, style);
+      assert.equal(got?.total ?? Infinity, want, `season ${k}: ${n} events, ${style}`);
+      if (!got) continue;
+      assert.ok(stars.every((s) => got.path.some((i) => ev[i].name === s)));
+      found++;
+      if (style === "road") most = n;
+      if (want > tryEverything(free, b.minutes, nv, h, n, weeks, style)) cost++;
+    }
+    assert.equal(maxFit(ev, b.minutes, nv, weeks), most, `season ${k}: most events around the stars`); }
+    if (set === "all") {
+      const c = clampQuery(b, { div: "mpo", set, weeks: 2, tour: 0, atiers: 0, stars });
+      assert.ok(c.weeks >= c.pinned.weeks);
+      if (c.n) assert.ok(c.atiers >= c.pinned.a && c.tour >= c.pinned.n - c.pinned.a, `season ${k}: a count is below its stars`);
+    }
+  }
+  assert.ok(found > 300 && clashes > 3 && cost > 50, `${found} trips, ${clashes} clashes, ${cost} dearer for a star`);
 });
 
 test("a Home base trip that flies stays out between events an ocean away, and only those", () => {

@@ -952,6 +952,21 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 .pm-home path { fill: var(--ink); stroke: var(--chrome); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .pm-key { margin: 4px 0 0; font-size: var(--fs-caption); color: var(--ink-3); }
 
+/* ---------- starred events (js/planstars.js), both planners ---------- */
+.ps-star { font: inherit; font-size: 17px; line-height: 1; padding: 4px 6px; margin: -4px 0 -4px -2px; cursor: pointer;
+  background: none; border: 0; color: var(--ink-3); }
+.ps-star.on, .ps-chip b { color: var(--accent); }
+.ps-star:hover { color: var(--accent); }
+.ps-list { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 86px; }
+.ps-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; padding: 2px 2px 2px 8px;
+  font-size: var(--fs-small); color: var(--ink); background: var(--paper); border: 1px solid var(--grid-strong); border-radius: var(--radius); }
+.ps-when { white-space: nowrap; }
+.ps-chip.off { border-style: dashed; color: var(--ink-2); }
+.ps-chip.off b { color: var(--ink-3); }
+.ps-chip button { font: inherit; font-size: 16px; line-height: 1; min-width: 28px; min-height: 28px; cursor: pointer; background: none; border: 0; color: var(--ink-2); }
+.ps-chip button:hover { color: var(--ink); }
+@media (max-width: 560px) { .ps-list { padding-left: 0; } }
+
 /* ---------- amateur planner ---------- */
 .am-tiers { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .am-tier { font-size: var(--fs-small); color: var(--ink-2); white-space: nowrap; cursor: pointer; }

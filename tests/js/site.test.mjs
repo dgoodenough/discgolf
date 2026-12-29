@@ -349,6 +349,59 @@ visit("the Am planner goes anywhere, as an amateur or a pro", "preseason", NARRO
   assert.match(await page.innerText("#am-to option[value=KS]"), /\(4\)/);
 });
 
+visit("a starred event is in every trip, in both planners, and stays starred", "preseason", NARROW, async (page, url) => {
+  const trip = (root) => page.evaluate((r) => {
+    const open = document.querySelector(`${r} .tp-trip-block[open]`);
+    return open ? [...open.querySelectorAll("[data-star]")].map((x) => ({ key: x.dataset.star, on: x.getAttribute("aria-pressed") === "true" })) : [];
+  }, root);
+  const until = (root, test) => page.waitForFunction(([r, names]) => {
+    const all = [...document.querySelectorAll(`${r} .tp-trip-block`)];
+    return all.length && all.every((t) => names.every((n) => t.querySelector(`[data-star="${n}"][aria-pressed=true]`)));
+  }, [root, test]);
+  const find = async (id, name) => {
+    await page.fill(id, name);
+    await page.locator(`${id}-list [role=option]`).first().click();
+  };
+  await page.goto(`${url}#mpo/tour`);
+  await page.waitForSelector("#tp-results .tp-trip-block");
+  await find("#tp-star", "Big Easy");
+  await until("#tp-results", ["Big Easy Open"]);
+  await find("#tp-star", "ledgestone");
+  await until("#tp-results", ["Big Easy Open", "Ledgestone Open"]);        // twenty weekends apart
+  assert.ok(+await page.inputValue("#tp-w") >= 20);
+  await find("#tp-star", "European Open");
+  assert.match(await page.innerText("#tp-star-stars"), /European Open.*needs Fly \+ rental/s);
+  await look(page, "three stars");
+  await page.click("[data-key=travel] [data-v=fly]");
+  await until("#tp-results", ["Big Easy Open", "European Open", "Ledgestone Open"]);
+  assert.ok(!/needs/.test(await page.innerText("#tp-star-stars")));
+  // two on one weekend: it says so, and one tap mends it
+  const rival = bundle("preseason/tourplan.json");
+  const at = rival.events.find((e) => e.name === "Ledgestone Open");
+  const other = rival.events.find((e) => e.wk === at.wk && e.mpo && e !== at);
+  await find("#tp-star", other.name);
+  await page.waitForFunction(() => /same weekend/.test(document.querySelector("#tp-results").innerText));
+  await page.click(`[data-unstar="${other.name}"]`);
+  await until("#tp-results", ["Ledgestone Open"]);
+  await page.reload();
+  await until("#tp-results", ["Big Easy Open", "Ledgestone Open"]);
+
+  // in the other planner, from the trip itself
+  await page.evaluate(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await go(page, "am");
+  await page.locator("[data-key=year] button").last().click();
+  await page.waitForSelector("#am-itin [data-star]");
+  assert.ok((await trip("#am-results")).every((e) => !e.on), "one planner's stars showed up in the other");
+  await find("#am-star", "Test Open 17");
+  await until("#am-results", ["17"]);
+  const extra = (await trip("#am-results")).find((e) => !e.on).key;
+  await page.click(`#am-results .tp-trip-block[open] [data-star="${extra}"]`);
+  await until("#am-results", ["17", extra]);
+  await page.click(`#am-results .tp-trip-block[open] [data-star="${extra}"]`);
+  await page.waitForFunction(() => document.querySelectorAll("#am-star-stars .ps-chip").length === 1);
+  await look(page, "a star in the Am planner");
+});
+
 visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {
   await page.goto(url);
   const light = () => page.evaluate(() => document.documentElement.classList.contains("ledger-light"));

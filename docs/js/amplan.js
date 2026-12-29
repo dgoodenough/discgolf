@@ -36,10 +36,13 @@ import { tipAttrs } from "./tooltip.js";
 import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
+import { Stars, clashHtml, rowHtml, starBtn, wireStarTaps, wireStars } from "./planstars.js";
 import { FLY, NO_ROAD, landAt, legHow, planes, quicker, rowHow, stops, travel } from "./tourplan-fly.js";
-import { DRIVE_HOURS_PER_DAY, MIN_LEN, maxFit, tripsFrom } from "./tourplan-search.js";
+import { DRIVE_HOURS_PER_DAY, MIN_LEN, fits, link, maxFit, pin, starsOf, tripsFrom } from "./tourplan-search.js";
 
 const K_NEAREST = 10;
+const K_STAR = 5;          // and these nearest a starred event, on the weekends around it
+const STAR_WEEKS = 3;
 const K_THERE = 20;        // with a destination, whose events can all be equally far
 const ALT_TRIPS = 5;
 const TIERS = [
@@ -75,6 +78,7 @@ const PROVINCES = Object.fromEntries(`AB Alberta,BC British Columbia,MB Manitoba
   NS Nova Scotia,ON Ontario,PE Prince Edward Island,QC Quebec,SK Saskatchewan,YT Yukon,NT Northwest Territories,NU Nunavut`
   .split(",").map((s) => [s.trim().slice(0, 2), s.trim().slice(3)]));
 const HOME_KEY = "amplan.home";
+const stars = new Stars("amplan.stars");
 
 const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false,
   playing: "am", travel: "car", to: "" };
@@ -117,7 +121,7 @@ function driveMin(b, lat1, lon1, lat2, lon2) {
 function rows(b) {
   const F = Object.fromEntries(b.meta.fields.map((f, i) => [f, i]));
   return b.events.concat(b.more || []).map((r) => ({
-    id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
+    key: String(r[F.id]), id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
     reg: r[F.reg],
     year: Number(iso(r[F.start]).slice(0, 4)),
@@ -129,7 +133,7 @@ function likelyRows(b) {
   if (!b.likely || !b.meta.likely_fields) return [];
   const F = Object.fromEntries(b.meta.likely_fields.map((f, i) => [f, i]));
   return b.likely.concat(b.more_likely || []).map((r) => ({
-    id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
+    key: `likely ${r[F.id]}`, id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
     reg: "", held: r[F.held], likely: true,
     year: Number(iso(r[F.start]).slice(0, 4)),
@@ -142,6 +146,21 @@ function placeList(all) {
   for (const e of all) if (e.place && !m.has(e.place)) m.set(e.place, { label: e.place, lat: e.lat, lon: e.lon, land: e.land });
   return [...m.values()].sort((x, y) => x.label.localeCompare(y.label));
 }
+
+/* ---------- stars ---------- */
+
+const asStar = (e) => ({ key: e.key, name: e.name, when: dateRange(iso(e.s), iso(e.f)), s: e.s, year: e.year, place: e.place });
+const thisYear = () => stars.list.filter((s) => s.year === cfg.year).map((s) => s.key);
+
+/* What keeps a starred event out of these trips. */
+function whyOut(s) {
+  if (s.year !== cfg.year) return `${s.year} season`;
+  const e = byKey(s.key);
+  if (!e) return "no longer on the calendar";
+  if (!enters(e)) return cfg.playing === "pro" ? "amateurs only" : "pros only";
+  return cfg.home && !flying() && e.land !== homeLand(cfg.home, all) ? "needs Fly + rental" : "";
+}
+const byKey = (key) => all.find((e) => e.key === key) || likely.find((e) => e.key === key);
 
 /* ---------- flying ---------- */
 
@@ -173,40 +192,45 @@ const roadMin = (b, p, q) => (p.land === q.land ? driveMin(b, p.lat, p.lon, q.la
    over them (home at index 0) in the shape tourplan-search expects. Without
    flying, only events a car can get to are in it. The matrix is kept from one
    slider step to the next: only the weekends on the road change it, and those
-   only which events can follow which. */
+   only which events can follow which. A starred event is in it whatever its
+   tier and wherever it is, as long as there is a way there. */
 let kept = null;
 function problem(b, all, home, likely = []) {
   const src = cfg.likely ? all.concat(likely) : all;
-  const key = JSON.stringify([cfg.year, cfg.playing, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon]);
+  const key = JSON.stringify([cfg.year, cfg.playing, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear()]);
   if (!kept || kept.key !== key || kept.src !== all) kept = { key, src: all, ...near(b, src, all, home) };
   const { pool, close, ev, M, nv, flown, away, leg } = kept;
   const span = ev.length ? ev[ev.length - 1].wk - ev[0].wk + 1 : MIN_LEN;
   const maxDw = Math.max(1, Math.min(cfg.weeks, span));
-  for (const e of ev) {
-    e.pred = []; e.dw = [];
-    ev.forEach((p, j) => {
-      const dw = e.wk - p.wk;
-      if (dw >= 1 && dw <= maxDw && e.s > p.f) { e.pred.push(j); e.dw.push(dw); }
-    });
-  }
-  return { pool, close, ev, M, nv, span, h: 0, flown, away, leg, venues: [{ name: home.label }, ...ev.map((e) => ({ name: e.place }))] };
+  link(ev, maxDw);
+  return { pool, close, ev, pinned: starsOf(ev), M, nv, span, h: 0, flown, away, leg, venues: [{ name: home.label }, ...ev.map((e) => ({ name: e.place }))] };
 }
 
 function near(b, src, all, home) {
   const at = { ...home, land: homeLand(home, all) }, fly = flying();
   const pool = src.filter((e) => e.year === cfg.year && enters(e) && (!cfg.to || e.region === cfg.to) &&
     (fly || e.land === at.land) && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
+  const fixed = thisYear().map(byKey).filter((e) => e && enters(e) && (fly || e.land === at.land));
+  const keys = new Set(fixed.map((e) => e.key));
   const byWk = new Map();
+  const mins = (p, e) => { const road = roadMin(b, p, e); return fly ? quicker(fleet, p, e, road).min : road; };
   for (const e of pool) {
-    const road = roadMin(b, at, e);
-    const d = fly ? quicker(fleet, at, e, road).min : road;
+    if (keys.has(e.key)) continue;
     if (!byWk.has(e.wk)) byWk.set(e.wk, []);
-    byWk.get(e.wk).push({ ...e, home: d, road });
+    byWk.get(e.wk).push({ ...e, home: mins(at, e) });
   }
-  const ev = [];
+  const picked = fixed.map((e) => ({ ...e, home: mins(at, e), star: true }));
   for (const wk of [...byWk.keys()].sort((x, y) => x - y)) {
-    ev.push(...byWk.get(wk).sort((x, y) => x.home - y.home).slice(0, cfg.to ? K_THERE : K_NEAREST));
+    const here = byWk.get(wk).sort((x, y) => x.home - y.home), K = cfg.to ? K_THERE : K_NEAREST;
+    const some = new Set(here.slice(0, K));
+    // on the way to a far star, what is near it matters more than what is near home
+    for (const s of fixed) {
+      if (Math.abs(s.wk - wk) > STAR_WEEKS) continue;
+      here.slice(K).map((e) => [km(s.lat, s.lon, e.lat, e.lon), e]).sort((x, y) => x[0] - y[0]).slice(0, K_STAR).forEach(([, e]) => some.add(e));
+    }
+    picked.push(...some);
   }
+  const ev = pin(picked);
   ev.sort((x, y) => x.wk - y.wk || x.s - y.s);
   const nv = ev.length + 1;
   const M = new Float64Array(nv * nv);
@@ -291,6 +315,7 @@ function controlsHtml(b, all, likely) {
         <button type="button" class="tp-max" id="am-b2b">Back-to-back</button>
         <button type="button" class="tp-max" id="am-any">Any spacing</button>
         <button type="button" class="tp-max" id="am-fill">Fill</button></div>
+      ${rowHtml("am-star")}
     </div></div>`;
 }
 
@@ -314,7 +339,7 @@ function itineraryHtml(b, P, trips) {
       const drive = l.there + (l.back || 0);
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
         `<tr${l.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${l.e.likely ? "≈ " : ""}${dateRange(iso(l.e.s), iso(l.e.f))}</td>
-          <td><span class="tp-cat">${esc(l.e.tier)}</span> ${eventLink(l.e)}${likelyTag(l.e)}
+          <td><span class="tp-cat">${esc(l.e.tier)}</span> ${starBtn(l.e.key, l.e.name, l.e.star)}${eventLink(l.e)}${likelyTag(l.e)}
             <span class="tp-at">${esc(l.e.place)}${rowHow(P, l)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}</span></td>
           <td class="num tp-drive">${drive ? "~" + hm(drive) : "—"}</td></tr>`;
     }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}${P.flown ? `<span class="tp-at">${legHow(P, last, 0)}</span>` : ""}</td>
@@ -352,6 +377,7 @@ function notesHtml(b) {
         same best trip as searching everything, for every home tested.</li>
       <li>A leg must fit between one event's last day and the next one's first at ${DRIVE_HOURS_PER_DAY} hours of driving a
         day.</li>
+      <li>An event under <i>Going to</i> is in every trip, whatever its tier. Your stars stay on this device.</li>
       <li>Events are PDGA-sanctioned, not cancelled, not leagues, and listed as open to you: Am or Pro-Am for amateurs, Pro or
         Pro-Am for pros. Divisions, invitations and qualifying aren't checked: an event listed Pro-Am may not offer
         yours.</li>
@@ -366,11 +392,11 @@ function notesHtml(b) {
 
 let all = null, places = null, likely = null;
 
-function syncSliders(span, weeks, n, fitMax) {
+function syncSliders(span, weeks, n, fitMax, pinned) {
   const w = $("#am-w"), nn = $("#am-n");
-  w.max = String(Math.max(MIN_LEN, span)); w.value = String(weeks);
+  w.min = String(Math.min(weeks, Math.max(MIN_LEN, pinned.weeks))); w.max = String(Math.max(MIN_LEN, span)); w.value = String(weeks);
   $("#am-w-out").textContent = String(weeks);
-  nn.max = String(Math.max(MIN_LEN, fitMax)); nn.value = String(n);
+  nn.min = String(Math.min(n, Math.max(MIN_LEN, pinned.n))); nn.max = String(Math.max(MIN_LEN, fitMax)); nn.value = String(n);
   nn.disabled = fitMax <= MIN_LEN;
   $("#am-n-out").textContent = String(n);
   const off = weeks - n;
@@ -397,10 +423,12 @@ function update(b, backToBack = false) {
   let P, fitMax;
   for (let guard = 0; guard < 60; guard++) {
     P = problem(b, all, cfg.home, likely);
-    if (!P.ev.length) break;
-    cfg.weeks = Math.max(MIN_LEN, Math.min(cfg.weeks, P.span));
-    fitMax = maxFit(P.ev, P.M, P.nv, cfg.weeks);
-    cfg.n = Math.max(Math.min(cfg.n, fitMax, cfg.weeks), Math.min(MIN_LEN, fitMax));
+    if (!P.ev.length || P.pinned.clash) break;
+    const weeks = Math.max(MIN_LEN, P.pinned.weeks, Math.min(cfg.weeks, P.span));
+    fitMax = maxFit(P.ev, P.M, P.nv, weeks);
+    if (P.pinned.n && fitMax < MIN_LEN) break;
+    cfg.weeks = weeks;
+    cfg.n = Math.max(Math.min(cfg.n, fitMax, cfg.weeks), Math.min(Math.max(MIN_LEN, P.pinned.n), fitMax));
     if (!(backToBack && cfg.n < cfg.weeks && cfg.n >= MIN_LEN)) break;
     cfg.weeks = cfg.n;
   }
@@ -412,7 +440,16 @@ function update(b, backToBack = false) {
     el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
     return;
   }
-  syncSliders(P.span, cfg.weeks, cfg.n, fitMax);
+  if (P.pinned.clash || (P.pinned.n && fitMax < MIN_LEN)) {
+    const L = P.pinned.list, i = L.findIndex((e, k) => k > 0 && !fits(P.M[L[k - 1].v * P.nv + e.v], L[k - 1], e));
+    el.innerHTML = `<p class="pv-intro"><b>No trip fits.</b> ${P.pinned.clash
+      ? clashHtml(P.pinned.clash, (e) => dateRange(iso(e.s), iso(e.f)))
+      : i > 0 ? `There isn't time to get from <b>${esc(L[i - 1].name)}</b> to <b>${esc(L[i].name)}</b>${flying() ? "" : " by car: try Fly + rental"}.`
+        : "Nothing else connects with the event you're going to: try more tiers."}</p>`;
+    el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
+    return;
+  }
+  syncSliders(P.span, cfg.weeks, cfg.n, fitMax, P.pinned);
   const nearby = P.close, nearLk = nearby.filter((e) => e.likely).length;
   let head = cfg.to && !nearby.length
     ? `<p class="pv-lede">${P.pool.length.toLocaleString()} matching ${cfg.year} events${esc(there)}.</p>` : `<p class="pv-lede">${nearby.length.toLocaleString()} of ${P.pool.length.toLocaleString()} matching ${cfg.year}
@@ -504,7 +541,14 @@ async function renderAmPlan() {
   const refill = () => {
     $("#am-to").innerHTML = whereHtml();
     el.querySelector(`.am-tier[data-t="ES"]`).hidden = cfg.playing !== "pro";
+    drawStars();
   };
+  stars.follow([...all, ...likely].map(asStar));
+  const starred = () => { drawStars(); go(); };
+  const drawStars = wireStars(el, "am-star", stars, {
+    all: () => [...all, ...likely].filter((e) => e.year === cfg.year && enters(e)).map(asStar), why: whyOut, changed: () => starred(),
+  });
+  wireStarTaps($("#am-results"), stars, (key) => asStar(byKey(key)), starred);
   refill();
 
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>

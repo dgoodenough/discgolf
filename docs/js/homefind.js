@@ -27,12 +27,12 @@ function finderHtml(id, value, placeholder) {
     <span class="hf-note tp-unit" id="${id}-note">${NOTE}</span>`;
 }
 
-/* Wire a finder rendered by finderHtml. `places()` returns the planner's own
-   [{ label, lat, lon, kind, sub }]; `onPick(home)` gets { label, lat, lon,
-   kind } or, when the box is cleared, null. */
-function wireFinder(root, id, { places = () => [], onPick }) {
+/* The combobox itself, for any list (planstars.js finds events with it):
+   `find(q)` gives the suggestions, { label, sub, kind } with kind "hint" for
+   one that can't be picked; `pick(hit)`; `clear()` when the box is emptied;
+   `typed(q, render)` on each keystroke, to draw again once something loads. */
+function wireCombo(root, id, { find, pick: picked, clear = () => {}, typed: onType = () => {} }) {
   const input = root.querySelector(`#${id}`), list = root.querySelector(`#${id}-list`);
-  const note = root.querySelector(`#${id}-note`);
   let hits = [], at = -1, frame = 0, typed = false;
 
   const close = () => {
@@ -49,7 +49,7 @@ function wireFinder(root, id, { places = () => [], onPick }) {
   const render = () => {
     const q = input.value.trim();
     if (!q) { hits = []; close(); return; }
-    hits = search(q, places());
+    hits = find(q);
     if (!hits.length) { close(); return; }
     list.innerHTML = hits.map((h, i) => (h.kind === "hint"
       ? `<li class="hf-hint" role="presentation">${esc(h.label)}</li>`
@@ -62,27 +62,18 @@ function wireFinder(root, id, { places = () => [], onPick }) {
   const refresh = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(render);
-    if (/\d{2}/.test(input.value)) loadZips().then(() => render());
+    onType(input.value, render);
   };
   const pick = (h) => {
     if (!h || h.kind === "hint") return;
-    input.value = h.kind === "zip" && h.sub ? `${h.label} · ${h.sub}` : h.label;
     close();
     typed = false;
-    onPick({ label: input.value, lat: h.lat, lon: h.lon, kind: h.kind });
+    picked(h);
   };
 
-  // every focus: loadTowns() is one fetch however often it is asked, and a
-  // failed one is retried here rather than never
-  input.addEventListener("focus", () => {
-    loadTowns().then((t) => {
-      note.textContent = t ? NOTE : "The town look-up didn't load; the planner's own towns still work.";
-      if (typed) render();
-    });
-  });
   input.addEventListener("input", () => {
     typed = true;
-    if (!input.value.trim()) { close(); onPick(null); return; }
+    if (!input.value.trim()) { close(); clear(); return; }
     refresh();
   });
   input.addEventListener("keydown", (e) => {
@@ -108,6 +99,31 @@ function wireFinder(root, id, { places = () => [], onPick }) {
     pick(hits[+li.dataset.i]);
   });
   input.addEventListener("blur", () => setTimeout(close, 150));
+  return { redraw: () => { if (typed) render(); } };
+}
+
+/* Wire a finder rendered by finderHtml. `places()` returns the planner's own
+   [{ label, lat, lon, kind, sub }]; `onPick(home)` gets { label, lat, lon,
+   kind } or, when the box is cleared, null. */
+function wireFinder(root, id, { places = () => [], onPick }) {
+  const input = root.querySelector(`#${id}`), note = root.querySelector(`#${id}-note`);
+  const box = wireCombo(root, id, {
+    find: (q) => search(q, places()),
+    pick: (h) => {
+      input.value = h.kind === "zip" && h.sub ? `${h.label} · ${h.sub}` : h.label;
+      onPick({ label: input.value, lat: h.lat, lon: h.lon, kind: h.kind });
+    },
+    clear: () => onPick(null),
+    typed: (q, render) => { if (/\d{2}/.test(q)) loadZips().then(() => render()); },
+  });
+  // every focus: loadTowns() is one fetch however often it is asked, and a
+  // failed one is retried here rather than never
+  input.addEventListener("focus", () => {
+    loadTowns().then((t) => {
+      note.textContent = t ? NOTE : "The town look-up didn't load; the planner's own towns still work.";
+      box.redraw();
+    });
+  });
 
   root.querySelector(`#${id}-locate`).addEventListener("click", () => {
     if (!navigator.geolocation) { note.textContent = "This browser can't share a location: type a town or ZIP."; return; }
@@ -130,4 +146,4 @@ async function pointLabel(lat, lon) {
   return t ? `Pin near ${townLabel(t)}` : "Pin on the map";
 }
 
-export { finderHtml, pointLabel, wireFinder };
+export { finderHtml, pointLabel, wireCombo, wireFinder };

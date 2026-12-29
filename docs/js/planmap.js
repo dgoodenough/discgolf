@@ -193,7 +193,7 @@ function overseasOutline(w, P, view, u) {
 }
 
 /* Draw (or redraw) the map into `el`. spec: { home: {lat, lon, label},
-   stops: [{lat, lon, name, when, at, likely, stay}] in trip order (stay: come
+   stops: [{lat, lon, name, when, at, likely, star, stay}] in trip order (stay: come
    to straight from the stop before, on a "hub" trip), style: "hub" |
    "road", dots: [{lat, lon, likely}] (other events in play), bases: [{lat,
    lon, label, i, rank}] (tappable home bases), onHome(i), onPick(lat, lon),

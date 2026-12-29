@@ -35,7 +35,8 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js`. With A-tiers in play a trip has exact counts of tour events and A-tiers, and `clampQuery` gives the tour events the weekends first |
 | `geo.js` | the projection the planners' map is drawn in and the offline look-up behind the home finder (ZIP codes, towns, addresses read for their ZIP or "Town, ST"), over `geo/*.json`; no imports, no DOM |
 | `tourplan-fly.js` | flying, for both planners: door-to-door estimates from `geo/airports.json`, the travel matrix that takes the quicker of flying and driving, and what an itinerary says about each leg; no DOM |
-| `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location" |
+| `planstars.js` | starred events, for both planners: the list (this browser's storage), its row in the controls, the star beside an event |
+| `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location"; `wireCombo` is the combobox alone |
 | `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map"; a second map when the trip goes overseas |
 
 **The import graph is layered and must stay acyclic.** `core` imports nothing;
@@ -70,7 +71,8 @@ missing file is no panel rather than a broken tab. `scorecard` imports only
 
 `geo` imports nothing; `homefind` imports `core` and `geo`; `planmap`
 imports `core`, `tooltip` and `geo`; `tourplan-fly` imports `core`, `geo` and
-`tourplan-search`. Both planners import `homefind`, `planmap` and
+`tourplan-search`. `planstars` imports `core` and
+`homefind`. Both planners import `homefind`, `planmap`, `planstars` and
 `tourplan-fly`, and nothing else does.
 
 **`docs/geo/` is tracked static data**, not a per-run bundle: built once by
@@ -113,6 +115,15 @@ may present one as bookable. Three rules hold it together:
   be the reader's own home.
 - In the Am planner something near home is nearly always the least travel, so
   "Where to" (a country, state or province) is what makes flying worth having.
+
+**A starred event is a constraint on the search, not a filter on its answers.**
+`pin` in `tourplan-search` marks which events can start, end and follow what,
+so that the only chains left play every star; the searches themselves know
+nothing else about it. Stars override the event set, the tiers and "Where to",
+never who may enter. Two on one weekend, or too far apart in time, is said
+(`clashHtml`), not resolved by dropping one, and one that needs flying says
+that in its chip. `maxFit` counts by weekends spanned for this: a longest
+chain that starts before the first star is no use to a trip that can't.
 
 A trip that leaves North America gets a second map of where it lands, from
 `world.json`, projected in the page around its stops (`geo.around`). Stops
@@ -305,7 +316,7 @@ Chrome. That is the tests' only dependency; the site still has none.
 | `site.test.mjs` | every tab, both divisions, desktop and phone, live season and 2026 archive: no errors, no `undefined` / `NaN` on the page, no sideways scroll, no request to another site. Then what readers do: search, sort, Back, old links, the row's what-if, sliders, planner, theme, offline |
 | `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
 | `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
-| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; the home finder |
+| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; starred events; the home finder |
 | `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
 
 A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:
