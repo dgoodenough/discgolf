@@ -36,7 +36,7 @@ import { tipAttrs } from "./tooltip.js";
 import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
-import { Stars, clashHtml, rowHtml, starBtn, wireStarTaps, wireStars } from "./planstars.js";
+import { Stars, clashHtml, rowHtml, skipBtn, skipRowHtml, starBtn, wireSkips, wireStars, wireTaps } from "./planstars.js";
 import { FLY, NO_ROAD, landAt, legHow, planes, quicker, rowHow, stops, travel } from "./tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, fits, link, maxFit, pin, starsOf, tripsFrom } from "./tourplan-search.js";
 
@@ -82,7 +82,7 @@ const PROVINCES = Object.fromEntries(`AB Alberta,BC British Columbia,MB Manitoba
   NS Nova Scotia,ON Ontario,PE Prince Edward Island,QC Quebec,SK Saskatchewan,YT Yukon,NT Northwest Territories,NU Nunavut`
   .split(",").map((s) => [s.trim().slice(0, 2), s.trim().slice(3)]));
 const HOME_KEY = "amplan.home";
-const stars = new Stars("amplan.stars");
+const stars = new Stars("amplan.stars"), skips = new Stars("amplan.skips");
 
 const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false,
   women: false, playing: "am", travel: "car", to: "" };
@@ -208,7 +208,7 @@ const roadMin = (b, p, q) => (p.land === q.land ? driveMin(b, p.lat, p.lon, q.la
 let kept = null;
 function problem(b, all, home, likely = []) {
   const src = cfg.likely ? all.concat(likely) : all;
-  const key = JSON.stringify([cfg.year, cfg.playing, cfg.women, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear()]);
+  const key = JSON.stringify([cfg.year, cfg.playing, cfg.women, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear(), skips.list.map((s) => s.key)]);
   if (!kept || kept.key !== key || kept.src !== all) kept = { key, src: all, ...near(b, src, all, home) };
   const { pool, close, ev, M, nv, flown, away, leg } = kept;
   const span = ev.length ? ev[ev.length - 1].wk - ev[0].wk + 1 : MIN_LEN;
@@ -218,8 +218,8 @@ function problem(b, all, home, likely = []) {
 }
 
 function near(b, src, all, home) {
-  const at = { ...home, land: homeLand(home, all) }, fly = flying();
-  const pool = src.filter((e) => e.year === cfg.year && enters(e) && (!cfg.to || e.region === cfg.to) &&
+  const at = { ...home, land: homeLand(home, all) }, fly = flying(), skipped = new Set(skips.list.map((s) => s.key));
+  const pool = src.filter((e) => e.year === cfg.year && enters(e) && !skipped.has(e.key) && (!cfg.to || e.region === cfg.to) &&
     (fly || e.land === at.land) && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
   const fixed = thisYear().map(byKey).filter((e) => e && enters(e) && (fly || e.land === at.land));
   const keys = new Set(fixed.map((e) => e.key));
@@ -334,7 +334,7 @@ function controlsHtml(b, all, likely) {
         <button type="button" class="tp-max" id="am-b2b">Back-to-back</button>
         <button type="button" class="tp-max" id="am-any">Any spacing</button>
         <button type="button" class="tp-max" id="am-fill">Fill</button></div>
-      ${rowHtml("am-star")}
+      ${rowHtml("am-star")}${skipRowHtml("am-skip")}
     </div></div>`;
 }
 
@@ -359,7 +359,7 @@ function itineraryHtml(b, P, trips) {
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
         `<tr${l.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${l.e.likely ? "≈ " : ""}${dateRange(iso(l.e.s), iso(l.e.f))}</td>
           <td><span class="tp-cat">${esc(l.e.tier)}</span> ${starBtn(l.e.key, l.e.name, l.e.star)}${eventLink(l.e)}${likelyTag(l.e)}
-            <span class="tp-at">${esc(l.e.place)}${rowHow(P, l)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}</span></td>
+            <span class="tp-at">${esc(l.e.place)}${rowHow(P, l)}${l.e.reg ? ` · <a href="${esc(l.e.reg)}" target="_blank" rel="noopener">register</a>` : ""}${skipBtn(l.e.key, l.e.name)}</span></td>
           <td class="num tp-drive">${drive ? "~" + hm(drive) : "—"}</td></tr>`;
     }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}${P.flown ? `<span class="tp-at">${legHow(P, last, 0)}</span>` : ""}</td>
         <td class="num tp-drive">${homeLeg ? "~" + hm(homeLeg) : "—"}</td></tr>`);
@@ -398,10 +398,11 @@ function notesHtml(b) {
         day.</li>
       <li>Events for women only are hidden unless you choose to show them. The PDGA's list doesn't mark them, so this goes by
         their names and can miss one.</li>
-      <li>An event under <i>Going to</i> is in every trip, whatever its tier. Your stars stay on this device.</li>
+      <li>An event under <i>Going to</i> is in every trip, whatever its tier. <i>Skip</i> one, because it doesn't offer your division
+        say, and no trip plays it. Both lists stay on this device.</li>
       <li>Events are PDGA-sanctioned, not cancelled, not leagues, and listed as open to you: Am or Pro-Am for amateurs, Pro or
         Pro-Am for pros. Divisions, invitations and qualifying aren't checked: an event listed Pro-Am may not offer
-        yours.</li>
+        yours. <i>Skip</i> it if so.</li>
       <li>Next season fills in as events are sanctioned — B and C-tier dates are approved through the winter.${b.meta.likely && b.meta.likely.n
         ? ` <i>+ Likely repeats</i> fills the gap with events held each of the last two years that aren't sanctioned yet,
         matched year to year by name, place and weekend. They're a guess, not a schedule: dates are last year's moved
@@ -563,13 +564,17 @@ async function renderAmPlan() {
     $("#am-to").innerHTML = whereHtml();
     el.querySelector(`.am-tier[data-t="ES"]`).hidden = cfg.playing !== "pro";
     drawStars();
+    drawSkips();
   };
-  stars.follow([...all, ...likely].map(asStar));
-  const starred = () => { drawStars(); go(); };
+  const every = [...all, ...likely].map(asStar);
+  stars.follow(every);
+  skips.follow(every);
+  const starred = () => { drawStars(); drawSkips(); go(); };
   const drawStars = wireStars(el, "am-star", stars, {
-    all: () => [...all, ...likely].filter((e) => e.year === cfg.year && enters(e)).map(asStar), why: whyOut, changed: () => starred(),
+    all: () => [...all, ...likely].filter((e) => e.year === cfg.year && enters(e)).map(asStar), why: whyOut, changed: () => starred(), skips,
   });
-  wireStarTaps($("#am-results"), stars, (key) => asStar(byKey(key)), starred);
+  const drawSkips = wireSkips(el, "am-skip", skips, { shown: (s) => s.year === cfg.year, changed: () => starred() });
+  wireTaps($("#am-results"), stars, skips, (key) => asStar(byKey(key)), starred);
   refill();
 
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>

@@ -30,6 +30,7 @@
 
      going to   events starred as certain (planstars.js): every trip plays
                 them, and the rest is planned around them
+     skipping   events ruled out from a trip's own list: no trip plays them
 
    and one alternate mode: "+ Likely repeats" adds the bundle's `likely`
    events — A-tiers held the two previous years that aren't on the 2027
@@ -47,7 +48,7 @@ import { tipAttrs } from "./tooltip.js";
 import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
-import { Stars, clashHtml, rowHtml, starBtn, wireStarTaps, wireStars } from "./planstars.js";
+import { Stars, clashHtml, rowHtml, skipBtn, skipRowHtml, starBtn, wireSkips, wireStars, wireTaps } from "./planstars.js";
 import { ACCESS, FLY, NO_ROAD, awayFrom, landAt, legHow, planes, rowHow, stops, travel } from "./tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, fits, isHome, rank, tripsFrom } from "./tourplan-search.js";
 
@@ -82,7 +83,7 @@ const BUSY_MS = 150;
    is not a routed town ({ label, lat, lon }), which wins over `home`. */
 const cfg = { set: "all", style: "hub", n: 4, atiers: 1, weeks: 6, home: null, custom: null, likely: false, travel: "car", europe: true };
 const HOME_KEY = "tourplan.home";
-const stars = new Stars("tourplan.stars");
+const stars = new Stars("tourplan.stars"), skips = new Stars("tourplan.skips");
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadTour() {
@@ -140,7 +141,7 @@ const mixed = () => cfg.set === "all";
 const query = (div, over = {}) => {
   const c = { ...cfg, ...over };
   return { div, set: c.set, style: c.style, weeks: c.weeks, likely: c.likely,
-    stars: stars.list.map((s) => s.key), ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
+    stars: stars.list.map((s) => s.key), skip: skips.list.map((s) => s.key), ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
 };
 
 /* "4 Elite + Majors and 1 A-tier", or "5 events" when only one kind is in play. */
@@ -325,7 +326,7 @@ function controlsHtml(b, div) {
         ${finderHtml("tp-home", homeValue, "ZIP, town or address; empty = the best home base")}
         <button type="button" class="tp-max" id="tp-best" ${homeValue ? "" : "hidden"}
           ${tipAttrs("Clear your home and show the best home base's trip")}>Best home base</button></div>
-      ${rowHtml("tp-star")}
+      ${rowHtml("tp-star")}${skipRowHtml("tp-skip")}
     </div></div>`;
 }
 
@@ -397,7 +398,7 @@ function itineraryHtml(b, G, ev, res, alts) {
       return (gap > 0 ? `<tr class="tp-offrow"><td></td><td>${plural(gap, "weekend")} off</td><td></td></tr>` : "") +
         `<tr${r.e.likely ? ` class="tp-lk-row"` : ""}><td class="tp-when">${r.e.likely ? "≈ " : ""}${dateRange(r.e.start, r.e.end)}</td>
         <td><span class="tp-cat tp-${r.e.cat}">${CAT[r.e.cat]}</span> ${starBtn(r.e.name, r.e.name, r.e.star)}${eventName(r.e)}${likelyTag(r.e)}
-          <span class="tp-at">${esc(V[r.e.v].name)}${rowHow(G, r)}</span></td>
+          <span class="tp-at">${esc(V[r.e.v].name)}${rowHow(G, r)}${skipBtn(r.e.name, r.e.name)}</span></td>
         <td class="num tp-drive">${G.flown?.[r.from * nv + r.e.v] || (r.back && G.flown?.[r.e.v * nv + h]) ? "~" + hm(r.there + (r.back || 0))
           : legText(V, r.there + (r.back || 0), r.from, r.e.v)}</td></tr>`;
     }).join("") + (hub ? "" : `<tr class="tp-homeleg"><td></td><td>Home to ${home}${G.flown ? `<span class="tp-at">${legHow(G, lastE.v, h)}</span>` : ""}</td>
@@ -615,7 +616,9 @@ function draw(b, div, ev, res) {
 function mount(b, div) {
   const el = $("#view-tour");
   lastBundle = b;
-  stars.follow(everyEvent(b).map((e) => asStar(b, e)));
+  const every = everyEvent(b).map((e) => asStar(b, e));
+  stars.follow(every);
+  skips.follow(every);
   const view = inPlay(b);
   if (cfg.home != null && (cfg.home >= b.venues.length || !isHome(view, cfg.home, cfg.likely))) cfg.home = null;
   el.innerHTML = notesHtml(b) + controlsHtml(b, div) + `<div id="tp-results"></div>`;
@@ -627,10 +630,11 @@ function mount(b, div) {
   });
   const drawStars = wireStars(el, "tp-star", stars, {
     all: () => everyEvent(b).filter((e) => e[div]).map((e) => asStar(b, e)),
-    why: (s) => whyOut(b, div, s), changed: () => starred(),
+    why: (s) => whyOut(b, div, s), changed: () => starred(), skips,
   });
-  const starred = () => { drawStars(); update(b, div); };
-  wireStarTaps($("#tp-results"), stars, (key) => asStar(b, everyEvent(b).find((e) => e.name === key)), starred);
+  const drawSkips = wireSkips(el, "tp-skip", skips, { changed: () => starred() });
+  const starred = () => { drawStars(); drawSkips(); update(b, div); };
+  wireTaps($("#tp-results"), stars, skips, (key) => asStar(b, everyEvent(b).find((e) => e.name === key)), starred);
   el.querySelector("#tp-best").addEventListener("click", () => { setHome(b, null); afterHome(b, div); });
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
     btn.addEventListener("click", async () => {

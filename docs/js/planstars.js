@@ -2,6 +2,10 @@
    to. Every trip has to play them (tourplan-search.js `pin`), so this holds
    the list, its row in the controls, and the star beside an event's name.
 
+   And the opposite: events to skip, which no trip plays (one that doesn't
+   offer the reader's division, say, which no feed tells us). The same kind of
+   list, and never the same event in both.
+
    Kept in this browser's storage and nowhere else, like the home. A star is
    { key, name, when, year, s, place }: enough to still say what it was if the
    event leaves the calendar, or to find it again under a new id (a likely
@@ -44,6 +48,18 @@ class Stars {
 const starBtn = (key, name, on) => `<button type="button" class="ps-star${on ? " on" : ""}" data-star="${esc(key)}"
   aria-pressed="${!!on}" aria-label="${on ? "Going to" : "Star"} ${esc(name)}">${on ? "★" : "☆"}</button>`;
 
+/* The way to skip an event, after its place in an itinerary. */
+const skipBtn = (key, name) => ` · <button type="button" class="ps-skip" data-skip="${esc(key)}" aria-label="Skip ${esc(name)}">skip</button>`;
+
+/* The controls' row of skipped events: there only while there are some. */
+const skipRowHtml = (id) => `<div class="tp-row ps-row" id="${id}-row" hidden><span class="tp-label">Skipping</span>
+    <div class="ps-list ps-skips" id="${id}"></div></div>`;
+
+const skipChips = (list) => [...list].sort((a, b) => a.s - b.s).map((s) =>
+  `<span class="ps-chip off"><span>${esc(s.name)} <span class="tp-unit ps-when">${esc(s.when)}</span></span><button type="button"
+    data-unskip="${esc(s.key)}" aria-label="Stop skipping ${esc(s.name)}">×</button></span>`).join("") +
+  (list.length > 1 ? `<button type="button" class="tp-max" data-unskip-all>Clear all</button>` : "");
+
 /* The controls' row: a box that finds any event, and what is starred so far.
    `why(star)` says what keeps a star out of the trip, or "". */
 const rowHtml = (id) => `<div class="tp-row ps-row"><label class="tp-label" for="${id}">Going to</label>
@@ -76,8 +92,9 @@ function findEvents(q, all) {
 }
 
 /* Wire the row. `all()` is every event that could be starred, as stars;
-   `changed()` runs after any change to the list. */
-function wireStars(root, id, stars, { all, why, changed }) {
+   `changed()` runs after any change to the list. Starring one that was being
+   skipped stops that. */
+function wireStars(root, id, stars, { all, why, changed, skips }) {
   const draw = () => { root.querySelector(`#${id}-stars`).innerHTML = chipsHtml(stars.list, why); };
   const input = root.querySelector(`#${id}`);
   wireCombo(root, id, {
@@ -85,7 +102,7 @@ function wireStars(root, id, stars, { all, why, changed }) {
       const hits = findEvents(q, all()).map((e) => ({ ...e, label: e.name, sub: `${e.when} · ${e.place}` }));
       return hits.length || q.trim().length < 2 ? hits : [{ label: "No event by that name", kind: "hint" }];
     },
-    pick: ({ label, sub, ...star }) => { input.value = ""; stars.add(star); changed(); },
+    pick: ({ label, sub, ...star }) => { input.value = ""; skips.drop(star.key); stars.add(star); changed(); },
   });
   root.querySelector(`#${id}-stars`).addEventListener("click", (e) => {
     const x = e.target.closest("[data-unstar]");
@@ -95,12 +112,35 @@ function wireStars(root, id, stars, { all, why, changed }) {
   return draw;
 }
 
-/* Taps on the stars in an itinerary; `star(key)` is that event as a star.
-   One listener on a box whose contents come and go. */
-function wireStarTaps(box, stars, star, changed) {
+/* Wire the skipped row; `shown(s)` says whether one belongs to what is being
+   planned. */
+function wireSkips(root, id, skips, { shown = () => true, changed }) {
+  const box = root.querySelector(`#${id}`), here = () => skips.list.filter(shown);
+  const draw = () => {
+    const list = here();
+    root.querySelector(`#${id}-row`).hidden = !list.length;
+    box.innerHTML = skipChips(list);
+  };
   box.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-star]");
-    if (b) { stars.toggle(star(b.dataset.star)); changed(); }
+    const x = e.target.closest("[data-unskip]");
+    if (x) skips.drop(x.dataset.unskip);
+    else if (e.target.closest("[data-unskip-all]")) here().forEach((s) => skips.drop(s.key));
+    else return;
+    changed();
+  });
+  draw();
+  return draw;
+}
+
+/* Taps on the stars and skips in an itinerary; `star(key)` is that event as a
+   star. One listener on a box whose contents come and go. */
+function wireTaps(box, stars, skips, star, changed) {
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-star], [data-skip]");
+    if (!b) return;
+    const s = star(b.dataset.star ?? b.dataset.skip);
+    if (b.dataset.skip != null) { stars.drop(s.key); skips.add(s); } else stars.toggle(s);
+    changed();
   });
 }
 
@@ -108,4 +148,4 @@ function wireStarTaps(box, stars, star, changed) {
 const clashHtml = ([p, e], when) => `<b>${esc(p.name)}</b> (${when(p)}) and <b>${esc(e.name)}</b> (${when(e)}) ${
   p.wk === e.wk ? "are on the same weekend" : "run into each other"}: remove one of them from <b>Going to</b> to plan around the other.`;
 
-export { Stars, clashHtml, findEvents, rowHtml, starBtn, wireStarTaps, wireStars };
+export { Stars, clashHtml, findEvents, rowHtml, skipBtn, skipRowHtml, starBtn, wireSkips, wireStars, wireTaps };
