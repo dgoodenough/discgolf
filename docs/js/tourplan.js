@@ -31,6 +31,8 @@
      going to   events starred as certain (planstars.js): every trip plays
                 them, and the rest is planned around them
      skipping   events ruled out from a trip's own list: no trip plays them
+     when       the weekends the reader can travel (planweeks.js): a range,
+                or any weekends picked from a calendar
 
    and one alternate mode: "+ Likely repeats" adds the bundle's `likely`
    events — A-tiers held the two previous years that aren't on the 2027
@@ -49,6 +51,7 @@ import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
 import { Stars, clashHtml, rowHtml, skipBtn, skipRowHtml, starBtn, wireSkips, wireStars, wireTaps } from "./planstars.js";
+import { Weekends, weekendOf, weeksRowHtml, wireWeeks } from "./planweeks.js";
 import { ACCESS, FLY, NO_ROAD, awayFrom, landAt, legHow, planes, rowHow, stops, travel } from "./tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, fits, isHome, rank, tripsFrom } from "./tourplan-search.js";
 
@@ -83,7 +86,8 @@ const BUSY_MS = 150;
    is not a routed town ({ label, lat, lon }), which wins over `home`. */
 const cfg = { set: "all", style: "hub", n: 4, atiers: 1, weeks: 6, home: null, custom: null, likely: false, travel: "car", europe: true };
 const HOME_KEY = "tourplan.home";
-const stars = new Stars("tourplan.stars"), skips = new Stars("tourplan.skips");
+const stars = new Stars("tourplan.stars"), skips = new Stars("tourplan.skips"), weekends = new Weekends("tourplan.weekends");
+const YEAR = 2027;
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadTour() {
@@ -122,9 +126,15 @@ const toll = () => (flying() ? "travel" : "driving");
 /* ---------- stars ---------- */
 
 /* Every event of the season as a star, wherever it is and whoever may play. */
-const asStar = (b, e) => ({ key: e.name, name: e.name, when: dateRange(e.start, e.end), s: dayNum(e.start), year: 2027,
+const asStar = (b, e) => ({ key: e.name, name: e.name, when: dateRange(e.start, e.end), s: dayNum(e.start), year: YEAR,
   place: b.venues[e.v].name });
 const everyEvent = (b) => [...b.events, ...(b.likely || []), ...(b.europe || [])];
+
+/* The weekends that are off, numbered as the bundle's events are. */
+function weeksOff(b) {
+  const e = b.events[0], first = e ? weekendOf(dayNum(e.end)) - e.wk : 0;
+  return weekends.out(YEAR).map((w) => w - first);
+}
 
 /* What keeps a starred event out of these trips. */
 function whyOut(b, div, s) {
@@ -132,7 +142,7 @@ function whyOut(b, div, s) {
   if (!e) return "no longer on the calendar";
   if (!e[div]) return `not open to ${div.toUpperCase()}`;
   if ((b.europe || []).includes(e) && !(flying() && cfg.europe)) return flying() ? "needs + Europe" : "needs Fly + rental";
-  return "";
+  return weeksOff(b).includes(e.wk) ? "not on your weekends" : "";
 }
 
 const mixed = () => cfg.set === "all";
@@ -141,7 +151,7 @@ const mixed = () => cfg.set === "all";
 const query = (div, over = {}) => {
   const c = { ...cfg, ...over };
   return { div, set: c.set, style: c.style, weeks: c.weeks, likely: c.likely,
-    stars: stars.list.map((s) => s.key), skip: skips.list.map((s) => s.key), ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
+    stars: stars.list.map((s) => s.key), skip: skips.list.map((s) => s.key), off: lastBundle ? weeksOff(lastBundle) : [], ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
 };
 
 /* "4 Elite + Majors and 1 A-tier", or "5 events" when only one kind is in play. */
@@ -312,6 +322,7 @@ function controlsHtml(b, div) {
       <div class="tp-row"><span class="tp-label">Travel</span>${segHtml("travel", TRAVEL, cfg.travel)}</div>
       ${flying() && (b.europe || []).length ? `<div class="tp-row"><span class="tp-label">Where</span>${segHtml("europe", WHERE, cfg.europe ? "1" : "0")}</div>` : ""}
       <div class="tp-row"><span class="tp-label">Style</span>${segHtml("style", STYLES, cfg.style)}</div>
+      ${weeksRowHtml("tp-when")}
       ${rangeHtml("tp-w", "On the road", "weekends",
         "How many weekends the trip spans, from the first event to the last. Any weekend in that span without an event is a weekend off.")}
       ${rangeHtml("tp-n", "Events", "played",
@@ -489,6 +500,8 @@ function notesHtml(b) {
         is restricted; corrections live in <code>data/tourplan/eligibility_overrides.csv</code>.</li>
       <li>Elite Series stops, majors, JomezPro stops, the playoffs and the Cup are the DGPT's own 2027 calendar
         (names, dates, who may play); the other A-tiers are the PDGA's 2027 A-tier list.</li>
+      <li>Under <i>When</i>, pick the first and last weekend you can travel, or tap single weekends on and off. No trip has
+        an event on a weekend that is off. Your weekends, stars and skips stay on this device.</li>
       <li>Events with no announced venue aren't listed. Events not yet sanctioned can still move.</li>${lk ? `
       <li><i>+ Likely repeats</i> adds ${lk.n} A-tiers held in ${(lk.held || []).join(" and ")} that aren't on the 2027
         list yet, matched year to year by name, place and weekend. They're a guess: dates are last year's moved to the
@@ -534,6 +547,19 @@ function tooFar(view, c) {
   return i > 0 ? [L[i - 1], L[i]] : null;
 }
 
+/* What the sliders were set to before the weekends last changed. Each change
+   starts from that again, or picking weekends one by one from none would leave
+   the sliders at the two events the first two had room for. */
+let wanted = { weeks: cfg.weeks, n: cfg.n, atiers: cfg.atiers };
+
+/* Fit the sliders to a new choice of weekends: as many events as before and,
+   when they don't fit in as long a trip, a longer one. */
+function refit(b, div) {
+  wanted ||= { weeks: cfg.weeks, n: cfg.n, atiers: cfg.atiers };
+  Object.assign(cfg, wanted);
+  if (weekends.out(YEAR).length && clampQuery(inPlay(b), query(div)).n < cfg.n + (mixed() ? cfg.atiers : 0)) cfg.weeks = Infinity;
+}
+
 /* A settings change: clamp on the page (cheap) so the sliders answer at
    once, then rank in the worker and draw when the answer comes back. */
 function update(b, div, backToBack = false) {
@@ -558,6 +584,16 @@ function update(b, div, backToBack = false) {
       ? clashHtml([p, e], (x) => dateRange(x.start, x.end))
       : e ? `There isn't time to get from <b>${esc(p.name)}</b> to <b>${esc(e.name)}</b>${flying() ? "" : " by car: try Fly + rental"}.`
         : "The events you're going to don't connect within the season."}</p></div></div>`;
+    $("#tp-results").dataset.drawn = String(+($("#tp-results").dataset.drawn || 0) + 1);
+    return;
+  }
+  const free = weekends.on(YEAR).length;
+  if (c.n < MIN_LEN && weekends.out(YEAR).length) {
+    gen++;                                         // the weekends are what is wrong: the sliders stay as they are
+    $("#tp-results").classList.remove("tp-busy");
+    $("#tp-results").innerHTML = `<div class="pv-panel"><div class="pv-body"><p class="pv-lede"><b>No trip fits.</b> ${free < MIN_LEN
+      ? "Pick at least two weekends under <b>When</b>."
+      : `Fewer than two of these events connect on the ${free} weekends you can travel. Add weekends, or try ${cfg.likely ? "" : "+ Likely repeats or "}Any spacing.`}</p></div></div>`;
     $("#tp-results").dataset.drawn = String(+($("#tp-results").dataset.drawn || 0) + 1);
     return;
   }
@@ -635,6 +671,7 @@ function mount(b, div) {
   });
   const drawSkips = wireSkips(el, "tp-skip", skips, { changed: () => starred() });
   const starred = () => { drawStars(); drawSkips(); update(b, div); };
+  wireWeeks(el, "tp-when", weekends, { year: () => YEAR, changed: () => { refit(b, div); starred(); } });
   wireTaps($("#tp-results"), stars, skips, (key) => asStar(b, everyEvent(b).find((e) => e.name === key)), starred);
   el.querySelector("#tp-best").addEventListener("click", () => { setHome(b, null); afterHome(b, div); });
   el.querySelectorAll(".tp-seg").forEach((seg) => seg.querySelectorAll("button").forEach((btn) =>
@@ -662,18 +699,21 @@ function mount(b, div) {
   let frame = 0;
   for (const [id, key] of [["#tp-w", "weeks"], ["#tp-n", "n"], ["#tp-a", "atiers"]]) {
     el.querySelector(id).addEventListener("input", (e) => {
+      wanted = null;
       cfg[key] = +e.target.value;
       $(`${id}-out`).textContent = e.target.value;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => update(b, div));
     });
   }
+  el.querySelectorAll(".tp-fit button").forEach((x) => x.addEventListener("click", () => { wanted = null; }));
   el.querySelector("#tp-b2b").addEventListener("click", () => {
     cfg.weeks = cfg.n + (mixed() ? cfg.atiers : 0);
     update(b, div, true);
   });
   el.querySelector("#tp-any").addEventListener("click", () => { cfg.weeks = Infinity; update(b, div); });
   el.querySelector("#tp-fill").addEventListener("click", () => { cfg.n = Infinity; if (mixed()) cfg.atiers = Infinity; update(b, div); });
+  if (wanted && weekends.out(YEAR).length) refit(b, div);
   update(b, div);
 }
 
