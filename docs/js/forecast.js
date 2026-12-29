@@ -32,7 +32,7 @@ const COL_GLOSS = {
   points: "Points banked so far, after the counting caps. The standings are ordered by it, and it is a floor: points only go up.",
   mean_pts: "Average season-end points across all simulated seasons.",
   spark: "Final standings position across all simulated seasons: one bar per position, green inside the cut.",
-  rating: "PDGA rating, the model's only measure of skill. About 6.2 rating points = 1 stroke per round in MPO, 7.3 in FPO.",
+  rating: "PDGA rating. The model starts from it and moves it a little for recent results, age and the course. About 6.2 rating points = 1 stroke per round in MPO, 7.3 in FPO.",
   age: "Age in years. A plain number is a published age, from Ultiworld's list of the 2026 Pro Worlds field. A range in italics (<i>21–25</i>) is an estimate from the player's PDGA record: junior and masters divisions are age-limited, so the divisions they have entered and the year they joined the PDGA bound how old they can be. Tap one for what it rests on. Ages are not estimated for players who are probably under 18: they show a dash unless their age is published. Sorts by the middle of the range, dashes last.",
   starts: "Points events played this season.",
   mean_rank: "Average final standings position across all simulated seasons.",
