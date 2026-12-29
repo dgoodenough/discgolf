@@ -404,6 +404,51 @@ visit("a starred event is in every trip, in both planners, and stays starred", "
   await look(page, "a star in the Am planner");
 });
 
+visit("a skipped event is in no trip, in either planner, until it is let back in", "preseason", NARROW, async (page, url) => {
+  const names = (root) => page.evaluate((r) => [...document.querySelectorAll(`${r} .tp-trip-block [data-star]`)].map((x) => x.dataset.star), root);
+  const gone = (root, key) => page.waitForFunction(([r, k]) => {
+    const all = [...document.querySelectorAll(`${r} .tp-trip-block [data-star]`)].map((x) => x.dataset.star);
+    return all.length && !all.includes(k);
+  }, [root, key]);
+  await page.addInitScript(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  for (const [tab, id] of [["tour", "tp"], ["am", "am"]]) {
+    const root = `#${id}-results`, skip = (key) => page.click(`${root} .tp-trip-block[open] [data-skip="${key}"]`);
+    const load = async () => {
+      await page.reload();
+      if (tab === "am") await page.locator("[data-key=year] button").last().click();
+    };
+    await page.goto(`${url}#mpo/${tab}`);
+    await load();
+    await page.waitForSelector(`${root} .tp-trip-block`);
+    assert.equal(await page.isVisible(`#${id}-skip-row`), false);
+    const before = await names(root), one = before[0];
+    await skip(one);
+    await gone(root, one);
+    assert.ok(await page.isVisible(`#${id}-skip [data-unskip="${one}"]`));
+    await load();                                                      // remembered
+    await gone(root, one);
+    const two = (await names(root))[0];
+    await page.click(`${root} .tp-trip-block[open] [data-star="${two}"]`);
+    await page.waitForSelector(`${root} [data-star="${two}"][aria-pressed=true]`);
+    await skip(two);                                                   // no longer going to it either
+    await gone(root, two);
+    assert.equal(await page.locator(`#${id}-star-stars .ps-chip`).count(), 0);
+    await look(page, `skipping in ${tab}`);
+    await page.click(`#${id}-skip [data-unskip-all]`);
+    await page.waitForFunction(([r, was]) => [...document.querySelectorAll(`${r} .tp-trip-block [data-star]`)]
+      .map((x) => x.dataset.star).join() === was, [root, before.join()]);
+    assert.equal(await page.isVisible(`#${id}-skip-row`), false);
+    // going to one that was skipped lets it back in
+    await skip(one);
+    await gone(root, one);
+    const chip = await page.innerText(`#${id}-skip .ps-chip`);
+    await page.fill(`#${id}-star`, chip.split("\n")[0].replace(/ (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) .*/, ""));
+    await page.locator(`#${id}-star-list [role=option]`).first().click();
+    await page.waitForSelector(`${root} [data-star="${one}"][aria-pressed=true]`);
+    assert.equal(await page.isVisible(`#${id}-skip-row`), false);
+  }
+});
+
 visit("the forecast and the planners are two sides, each with its own tabs", "preseason", NARROW, async (page, url) => {
   const tabs = () => page.evaluate(() => [...document.querySelectorAll("#view-seg [data-view]:not([hidden])")].map((b) => b.dataset.view));
   await page.goto(url);
@@ -448,6 +493,10 @@ visit("women's-only events wait to be asked for", "preseason", NARROW, async (pa
   assert.notEqual(await kansas(), before);
   await page.fill("#am-star", "Ladies ");
   await page.waitForSelector("#am-star-list [role=option]");
+  // straight out and back in: the list the box is closing must not take the new one with it
+  await page.evaluate(() => { const i = document.querySelector("#am-star"); i.blur(); i.focus(); i.dispatchEvent(new Event("input")); });
+  await page.waitForTimeout(250);
+  assert.ok(await page.isVisible("#am-star-list"));
   await page.reload();
   await page.waitForSelector("[data-key=women] .active");
   assert.equal(await page.innerText("[data-key=women] .active"), "Show");

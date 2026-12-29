@@ -96,7 +96,7 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   (alpha) does the same from your own home for every event the PDGA sanctions,
   anywhere in the world, for amateurs and pros. Flights are estimates of
   time, not fares. Star the events you are definitely going to, in either, and
-  every trip is planned around them.
+  every trip is planned around them; skip the ones that are not for you.
 
 ## The experimental tabs
 

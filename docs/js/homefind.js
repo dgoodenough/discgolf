@@ -98,7 +98,8 @@ function wireCombo(root, id, { find, pick: picked, clear = () => {}, typed: onTy
     e.preventDefault();
     pick(hits[+li.dataset.i]);
   });
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  // unless the reader is back in it by then
+  input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) close(); }, 150));
   return { redraw: () => { if (typed) render(); } };
 }
 

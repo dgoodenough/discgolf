@@ -38,11 +38,12 @@ const dayNum = (iso) => Date.UTC(...iso.split("-").map((x, i) => (i === 1 ? x - 
    before it that end before it starts, with the weekend gap `dw` alongside.
    With `likely`, the bundle's likely repeats (events held the two previous
    years and not on the calendar yet) are in the pool too. `stars` are the
-   names of the starred events, in play whatever the set. */
-function prepare(b, div, set, maxDw, likely = false, stars = []) {
-  const keep = SET_FILTER[set], starred = new Set(stars);
+   names of the starred events, in play whatever the set; `skip` those never
+   in play. */
+function prepare(b, div, set, maxDw, likely = false, stars = [], skip = []) {
+  const keep = SET_FILTER[set], starred = new Set(stars), skipped = new Set(skip);
   const ev = b.events.concat(b.likely || [])
-    .filter((e) => e[div] && (starred.has(e.name) || (keep(e.cat) && (likely || !e.likely))))
+    .filter((e) => e[div] && !skipped.has(e.name) && (starred.has(e.name) || (keep(e.cat) && (likely || !e.likely))))
     .map((e) => ({ ...e, s: dayNum(e.start), f: dayNum(e.end), star: starred.has(e.name) }))
     .sort((x, y) => x.wk - y.wk || x.s - y.s);
   return link(pin(ev), maxDw);
@@ -326,14 +327,14 @@ function seasonWeeks(ev) {
    Stars (`q.stars`) come before all of it: the trip spans at least from the
    first to the last, and the counts never go below them. */
 function clampQuery(b, q) {
-  const ev = prepare(b, q.div, q.set, 52, q.likely, q.stars), stars = starsOf(ev);
+  const ev = prepare(b, q.div, q.set, 52, q.likely, q.stars, q.skip), stars = starsOf(ev);
   const M = b.minutes, nv = b.venues.length;
   const span = seasonWeeks(ev);
   const weeks = Math.max(MIN_LEN, stars.weeks, Math.min(q.weeks, span));
   if (q.set === "all") {
     // starred A-tiers are in every trip, so they come off the longest one
     const starA = stars.list.filter(isA).length;
-    const tourMax = Math.max(0, maxFit(prepare(b, q.div, "tour", 52, false, q.stars), M, nv, weeks) - starA);
+    const tourMax = Math.max(0, maxFit(prepare(b, q.div, "tour", 52, false, q.stars, q.skip), M, nv, weeks) - starA);
     const tour = Math.max(Math.min(stars.n - starA, tourMax), Math.min(q.tour, tourMax));
     const atierMax = Math.max(0, maxFill(ev, M, nv, weeks, tour));
     const atiers = Math.min(atierMax, Math.max(q.atiers, MIN_LEN - tour, starA));

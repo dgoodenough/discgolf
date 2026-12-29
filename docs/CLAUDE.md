@@ -35,7 +35,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js`. With A-tiers in play a trip has exact counts of tour events and A-tiers, and `clampQuery` gives the tour events the weekends first |
 | `geo.js` | the projection the planners' map is drawn in and the offline look-up behind the home finder (ZIP codes, towns, addresses read for their ZIP or "Town, ST"), over `geo/*.json`; no imports, no DOM |
 | `tourplan-fly.js` | flying, for both planners: door-to-door estimates from `geo/airports.json`, the travel matrix that takes the quicker of flying and driving, and what an itinerary says about each leg; no DOM |
-| `planstars.js` | starred events, for both planners: the list (this browser's storage), its row in the controls, the star beside an event |
+| `planstars.js` | starred and skipped events, for both planners: the lists (this browser's storage), their rows in the controls, the star and "skip" beside an event |
 | `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location"; `wireCombo` is the combobox alone |
 | `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map"; a second map when the trip goes overseas |
 
@@ -124,6 +124,9 @@ never who may enter. Two on one weekend, or too far apart in time, is said
 (`clashHtml`), not resolved by dropping one, and one that needs flying says
 that in its chip. `maxFit` counts by weekends spanned for this: a longest
 chain that starts before the first star is no use to a trip that can't.
+
+A skipped event is just left out of the pool. Starring one un-skips it and the
+other way round, so no event is ever on both lists.
 
 A trip that leaves North America gets a second map of where it lands, from
 `world.json`, projected in the page around its stops (`geo.around`). Stops
@@ -322,7 +325,7 @@ Chrome. That is the tests' only dependency; the site still has none.
 | `site.test.mjs` | every tab, both divisions, desktop and phone, live season and 2026 archive: no errors, no `undefined` / `NaN` on the page, no sideways scroll, no request to another site. Then what readers do: search, sort, Back, old links, the row's what-if, sliders, planner, theme, offline |
 | `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
 | `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
-| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; starred events; the home finder |
+| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; starred and skipped events; the home finder |
 | `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
 
 A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:

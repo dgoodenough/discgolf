@@ -974,6 +974,10 @@ footer { margin-top: 22px; color: var(--ink-3); font-size: var(--fs-small); }
 .ps-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; padding: 2px 2px 2px 8px;
   font-size: var(--fs-small); color: var(--ink); background: var(--paper); border: 1px solid var(--grid-strong); border-radius: var(--radius); }
 .ps-when { white-space: nowrap; }
+.ps-skip { font: inherit; padding: 5px 4px; margin: -5px -4px; cursor: pointer; background: none; border: 0; color: var(--ink-2);
+  text-decoration: underline; text-underline-offset: 2px; }
+.ps-skip:hover { color: var(--ink); }
+.ps-skips { max-height: 210px; overflow-y: auto; }
 .ps-chip.off { border-style: dashed; color: var(--ink-2); }
 .ps-chip.off b { color: var(--ink-3); }
 .ps-chip button { font: inherit; font-size: 16px; line-height: 1; min-width: 28px; min-height: 28px; cursor: pointer; background: none; border: 0; color: var(--ink-2); }
