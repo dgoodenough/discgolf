@@ -343,6 +343,16 @@ const DROP_CLASSES = ["elite", "elite_plus", "major", "jomez"];
 // the same reason `poisson` exists at all — and a win is a Cup invite here.
 const EXACT_BEAT_MAX = 12;
 
+/* What a player of rating `r` with no record there is drawn at on a course: a
+   rating gap is worth more on a hard one. `shift` is what it adds at each of
+   `knots` (meta.whatif.course_ratings), nothing where the course is unknown. */
+const courseRating = (shift, knots) => (r) => {
+  if (!shift) return r;
+  const x = Math.min(knots.length - 1, Math.max(0, (r - knots[0]) / (knots[1] - knots[0])));
+  const i = Math.min(knots.length - 2, x | 0);
+  return r + shift[i] + (x - i) * (shift[i + 1] - shift[i]);
+};
+
 /* One event, ready to draw against: the field's ratings as expected scores,
    collapsed into a lookup from "my score" to "share of the field I beat".
 
@@ -352,14 +362,16 @@ const EXACT_BEAT_MAX = 12;
    interpolation per draw instead of 20 error functions. */
 function dropEvent(e, meta, curve, range) {
   const rt = Math.sqrt(e.rounds);
+  const at = courseRating(e.course, meta.whatif.course_ratings);
   const muOf = (r) => expected(meta, r, e.rounds);
   const sdOf = (r) => roundSd(meta, r) * rt;
   const mu = e.field_rq.map(muOf);
   const sds = e.field_rq.map(sdOf);
-  const wide = Math.max(...sds, sdOf(range[0]), sdOf(range[1]));
+  const ends = range.map(at);
+  const wide = Math.max(...sds, ...ends.map(sdOf));
   const G = 257;
-  const lo = Math.min(muOf(range[1]), ...mu) - 6 * wide;
-  const hi = Math.max(muOf(range[0]), ...mu) + 6 * wide;
+  const lo = Math.min(...ends.map(muOf), ...mu) - 6 * wide;
+  const hi = Math.max(...ends.map(muOf), ...mu) + 6 * wide;
   const step = (hi - lo) / (G - 1);
   const ptab = new Float64Array(G);
   for (let i = 0; i < G; i++) {
@@ -369,7 +381,7 @@ function dropEvent(e, meta, curve, range) {
     ptab[i] = acc / mu.length;
   }
   return {
-    cls: e.cls, short: e.short, rounds: e.rounds, muOf, sdOf, curve,
+    cls: e.cls, short: e.short, rounds: e.rounds, at, muOf, sdOf, curve,
     season: (r, z) => seasonPart(meta, roundSd(meta, r), e.rounds, z),
     n: Math.max(1, Math.round(e.field_size)),
     pAt(x) {
@@ -386,8 +398,9 @@ function dropEvent(e, meta, curve, range) {
    `drawPlace` above — score against the field, count who got under it — with
    the field pre-summarised instead of resampled per draw. */
 function dropPlace(ev, rating, z) {
-  const me = ev.season(rating, z);
-  const s = ev.muOf(rating) + me.shift + me.sd * randn();
+  const r = ev.at(rating);
+  const me = ev.season(r, z);
+  const s = ev.muOf(r) + me.shift + me.sd * randn();
   const p = ev.pAt(s);
   const lam = ev.n * p;
   const beat = lam < EXACT_BEAT_MAX
@@ -438,16 +451,22 @@ function dropRank(total, u, w) {
    independently, so the product of their survival odds IS the probability.
    Costs one normal CDF per seat and carries no Monte Carlo noise of its own.
 
-   The opponents are the mean rating at each seed, which is the approximation:
-   the real field is a distribution over who holds the seat, not its average. */
-function dropCupWin(prep, rating, rank, z) {
+   The opponents are the seats: the rating whoever holds each one is playing to
+   that season, how much that varies, and how often they tee off (Kit.cup in
+   dgpt/whatif.py). I am one more player, so whoever held my seat and everyone
+   behind them moves down one, and the last of them misses out. */
+function dropCupWin(prep, base, rank, z) {
   const { meta: m, w } = prep;
+  const rating = prep.cupAt(base);
+  const mySeat = Math.min(rank, prep.cupMu.length);
   const me = seasonPart(m, roundSd(m, rating), m.cup_rounds, z);
   const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + me.shift + me.sd * randn();
   let p = 1;
   for (let i = 0; i < prep.cupMu.length; i++) {
-    if (i + 1 === rank) continue;               // that seat is mine
-    p *= 1 - PHI((mine - prep.cupMu[i]) / prep.cupSd[i]);
+    const behind = i + 1 >= mySeat;
+    if (behind && i === prep.cupMu.length - 1) break;
+    const theirs = prep.cupMu[i] + seedStrokes(w, i + 1 + behind);
+    p *= 1 - prep.cupTee[i] * PHI((mine - theirs) / prep.cupSd[i]);
   }
   return p;
 }
@@ -492,9 +511,17 @@ function dropInPrep(d) {
     const list = made[cls] || [];
     prep.plan.push({ cls, list, ix: list.map((_, i) => i), n: list.length });
   }
-  prep.cupSd = w.cup_field.map((r) => roundSd(m, r) * Math.sqrt(m.cup_rounds));
-  prep.cupMu = w.cup_field.map(
-    (r, i) => expected(m, r, m.cup_rounds) + seedStrokes(w, i + 1));
+  prep.cupAt = courseRating(w.cup_course, w.course_ratings);
+  // a bundle from before cup_spread has the seats' average ratings, and their
+  // season's form is still in the spread
+  prep.cupSd = w.cup_field.map((r, i) => {
+    const sd = roundSd(m, r);
+    return w.cup_spread
+      ? Math.hypot(seasonPart(m, sd, m.cup_rounds, 0).sd, expected(m, w.cup_spread[i], m.cup_rounds))
+      : sd * Math.sqrt(m.cup_rounds);
+  });
+  prep.cupTee = w.cup_tee || w.cup_field.map(() => 1);
+  prep.cupMu = w.cup_field.map((r) => expected(m, r, m.cup_rounds));
   prep.strokeIx = new Map(m.start_strokes.values.map((v, i) => [v, i]));
   return prep;
 }

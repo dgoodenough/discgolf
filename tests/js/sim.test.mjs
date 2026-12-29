@@ -90,6 +90,20 @@ for (const div of ["mpo", "fpo"]) {
     }
   });
 
+  /* ... and about the season they would have if the pipeline simulated them. */
+  test(`${div}: the What-if tab agrees with the full simulation`, () => {
+    const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
+    for (const t of bundle("dropin.json")[div]) {
+      const r = dropIn(prep, { rating: t.rating, elite: 99, elite_plus: 99, major: 99, jomez: 0 }, 12000);
+      const at = `rated ${t.rating}`;
+      near(r.mean_pts / t.mean_pts, 1, 0.04, `points, ${at}`);
+      near(r.mean_rank, t.mean_rank, 1 + 0.04 * t.mean_rank, `rank, ${at}`);
+      near(r.p_cut, t.p_cut, 0.05, `Auto Bid, ${at}`);
+      near(r.p_champ, t.p_champ, 0.05, `Cup, ${at}`);
+      near(r.p_cup_win, t.p_cup_win, 0.015 + 0.1 * t.p_cup_win, `Win Cup, ${at}`);
+    }
+  });
+
   test(`${div}: a better rating is a better season`, () => {
     const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
     const [lo, hi] = prep.range;

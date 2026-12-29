@@ -101,7 +101,8 @@ function seatText(d, rating) {
 function controlsHtml(d, prep, cfg) {
   const m = d.meta, [lo, hi] = prep.range;
   const rating = Math.min(hi, Math.max(lo, cfg.rating));
-  const ratingTip = `PDGA rating, the model's only measure of skill. About
+  const ratingTip = `PDGA rating. An invented player has no record, so nothing else about
+    them moves the odds. About
     ${m.rating_pts_per_stroke} rating points = 1 stroke per round in ${m.division}, which is
     why this slider moves the numbers so hard.`;
   const rows = SLIDERS.map(([key, label, note]) =>
@@ -215,17 +216,19 @@ function neighboursHtml(d, r) {
 
 const NOTES = [
   `<b>The field is frozen.</b> You are added to the 2027 standings, not swapped in, so
-   every point you win is one nobody else loses. That flatters you most where the race
-   is tightest; with the best rating in the field, you race someone the model still has
-   winning the season.`,
+   every point you win is one nobody else loses. That matters most at the very top: with
+   the best rating in the field, Wins it reads a few points low, because your rivals keep
+   the points you would have taken off them.`,
+  `<b>You never miss an event.</b> You play the number you set. Real players can be out
+   for months, or not come back at all, so their odds stop short of 100% where yours
+   needn't.`,
   `<b>Which events is random, not a plan.</b> Each simulated season draws a fresh
    subset of the size you set. Picking events that suit you would do better; entering
    the toughest would do worse.`,
   `<b>No doubles.</b> 2027 partners are unknown, so the doubles championship is left
    out rather than guessed at.`,
-  `<b>The Cup's opponents are averages.</b> Win Cup plays against the mean rating at
-   each seed, not a distribution of who holds it, which narrows the range of fields you
-   could meet.`,
+  `<b>No record.</b> A real player's odds also use their recent results, age and other
+   small signals. You are your rating, plus how hard each course is where we know it.`,
   `<b>Nobody new, nobody better.</b> The field is last season's standings at today's
    ratings, with no 2027 rookies, and each player turns up at about last season's rate.`,
 ];

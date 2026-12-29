@@ -14,6 +14,9 @@ writes today, and a field renamed on either side of the seam fails here.
     live        three events banked, one in progress, scored twice
     playoffs    everything through the first playoff banked
 
+`dropin.json` is an invented player simulated inside the full field, for the
+test that holds the What-if tab to it.
+
 `model.json` is the score model's own answers, for the test that holds the
 browser's copy of it (docs/js/sim.js) to dgpt/scoremodel.py.
 """
@@ -31,7 +34,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import amplan, config, export, invariants, live_api, liveodds, refresh, scoremodel
+from dgpt import (amplan, availability, config, export, invariants, live_api, liveodds, project, refresh, scoremodel,
+                  season2027)
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
 
@@ -123,6 +127,52 @@ def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
     _world(tmp_path, monkeypatch, fake_api, w27.PRESEASON)
     _refresh(monkeypatch)
     _keep("preseason")
+    with monkeypatch.context() as patch:
+        (Path(OUT) / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
+
+
+def _dropped_in(patch) -> dict:
+    """What the What-if tab estimates, simulated outright: an invented player
+    put in the projected field, at every DGPT, DGPT+ and major, never out."""
+    me, at = 999_999_999, {}
+    attendance, ratings, paths = project._attendance, scoremodel.ScoreModel.ratings, availability.paths
+
+    def enters(spec, evs, roster, *rest):
+        out = attendance(spec, evs, roster, *rest)
+        out[:, -1] = [e.cls in ("elite", "elite_plus", "major") for e in evs]
+        return out
+
+    def drawn_at(self, division, pdga, official, components=None):
+        out = np.array(ratings(self, division, pdga, official, components), dtype=float)
+        out[np.asarray(pdga) == me] = at["rating"]
+        return out
+
+    class Fit:
+        def __init__(self, absences):
+            self.absences = absences
+
+        def draw(self, rng, c):
+            out = self.absences.draw(rng, c)
+            for missing in out.values():
+                missing[:, -1] = False
+            return out
+
+    patch.setattr(project, "_attendance", enters)
+    patch.setattr(scoremodel.ScoreModel, "ratings", drawn_at)
+    patch.setattr(availability, "paths", lambda *a, **k: Fit(paths(*a, **k)))
+    found = {}
+    for div, tries in (("MPO", (1050.0, 1035.0, 985.0)), ("FPO", (990.0, 975.0, 915.0))):
+        table, sched = refresh.projection_base(div, [], [])
+        found[div.lower()] = []
+        for at["rating"] in tries:
+            mine = {"pdga_number": me, "name": "Nobody", "rating": at["rating"], "points": 0.0,
+                    "rank": len(table) + 1, "starts": 0, "events": []}
+            res = project.run(season2027.DGPT, div, table + [mine], sched, n_sims=6000)
+            i = res.pdga_numbers.index(me)
+            found[div.lower()].append({
+                "rating": at["rating"], "mean_pts": float(res.mean_points[i]), "mean_rank": float(res.mean_rank[i]),
+                "p_cut": float(res.p_cut[i]), "p_champ": float(res.p_champ[i]), "p_cup_win": float(res.p_cup_win[i])})
+    return found
 
 
 def test_live(tmp_path, monkeypatch, fake_api, season_2027):

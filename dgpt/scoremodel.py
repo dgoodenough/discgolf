@@ -148,6 +148,12 @@ class ScoreModel:
             return ratings
         return ratings - signals.strokes(division, known, self.signals[division]) * self.points_per_stroke[division]
 
+    def course_shift(self, division: str, event_id: int | None, ratings) -> np.ndarray:
+        """Rating points each of `ratings` gains at this event's course, for a
+        player with no record on courses like it (an invented one)."""
+        r = np.asarray(ratings, dtype=float)
+        return self.at_event(division, [0] * r.size, r, event_id) - r
+
     def expected(self, division: str, ratings, field, rounds):
         """Strokes against a field averaging `field`, over `rounds` rounds
         (or the part of them still to play)."""

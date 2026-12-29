@@ -278,7 +278,7 @@ class _Drawer:
         # each player's rating at each event's course
         self.pdga = pdga
         self.at = [self.rating_at(e.event_id) for e in evs]
-        self.cup_rtg = self.rtg
+        self.cup_id, self.cup_rtg = None, self.rtg
         self.levels = None            # each player's season in this chunk (scoremodel.Levels)
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
@@ -295,6 +295,11 @@ class _Drawer:
         if self.pdga is None:
             return self.rtg
         return self.model.at_event(self.division, self.pdga, self.rtg, event_id)
+
+    def playing_at(self, rtg: np.ndarray, c: int) -> np.ndarray:
+        """(c, n) `rtg` moved by the season each player is having in each sim."""
+        out = np.broadcast_to(rtg, (c, rtg.size))
+        return out if self.levels is None else out - self.levels.draw * self.model.points_per_stroke[self.division]
 
     def draw(self, ei: int, plays: np.ndarray, rows_ix: np.ndarray,
              first_chunk: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -463,7 +468,8 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     outside = _outside_fields(spec, evs, roster, table, rates, countries, division)
     drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, groups, events_meta, outside,
                       pdga=[r["pdga_number"] for r in roster])
-    drawer.cup_rtg = drawer.rating_at(next((e.event_id for e in all_evs if e.cls == "championship"), None))
+    drawer.cup_id = next((e.event_id for e in all_evs if e.cls == "championship"), None)
+    drawer.cup_rtg = drawer.rating_at(drawer.cup_id)
 
     post = _Postseason.build(spec, evs, division) if spec.championship else None
     cards = season2027.ET_CARDS.get(division, {"full": 0, "card_through": 0})
@@ -636,7 +642,7 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     champ = auto.copy()
     perf, elig_champ = postseason.cup_perf(ladder, 1, auto, post.perf_champ, n)
     if kit:
-        kit.final(totals, drawer.rtg)
+        kit.final(totals)
         kit.perf("champ", ladder.place[1], elig_champ, perf)
     acc.perf += perf.sum(axis=0)
     champ |= perf
@@ -652,9 +658,12 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     flat = bucket + (np.arange(n) * nb)[None, :]
     acc.strokes += np.bincount(flat.ravel(), minlength=n * nb).reshape(n, nb)
 
+    invited = champ
     if availability.CUP in out:   # the place stays earned; they do not tee off
         champ = champ & ~out[availability.CUP]
     rtg = drawer.cup_rtg
+    if kit:
+        kit.cup(ranks, invited, champ, drawer.playing_at(rtg, c))
     fcnt = champ.sum(axis=1)
     favg = np.where(fcnt > 0, (champ * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
     rounds = season2027.CUP_ROUNDS
@@ -704,9 +713,21 @@ def _drop_in_kit(kit, spec, division, drawer, att_probs, events_meta) -> dict:
     }
     # Realized attendance, not the rate: at a playoff event the field is the
     # standings gate, and the rate says nothing about who cleared it.
+    # Ratings as they play at that course, and what the course does to someone
+    # with no record on it.
+    knots = whatif.COURSE_RATINGS[division]
+
+    def course(event_id):
+        shift = drawer.model.course_shift(division, event_id, knots)
+        return [round(float(x), 1) for x in shift] if np.any(np.abs(shift) >= 0.05) else None
+
     for ei, m in enumerate(events_meta):
-        m["field_rq"] = whatif.field_bands(drawer.rtg, att_probs[ei])
-    return kit.build(curves, config.cup_start_strokes(division), spec.invite_classes)
+        m["field_rq"] = whatif.field_bands(drawer.at[ei], att_probs[ei])
+        m["course"] = course(m["id"])
+    out = kit.build(curves, config.cup_start_strokes(division), spec.invite_classes)
+    out["course_ratings"] = [float(r) for r in knots]
+    out["cup_course"] = course(drawer.cup_id)
+    return out
 
 
 def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,

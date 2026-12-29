@@ -153,17 +153,18 @@ the live loop does).
 `dgpt/whatif.py` rides along with the 2027 DGPT projection and reduces it to a
 ~25 KB summary — the season total sitting at each standings position as a
 quantile ladder, both playoff qualification lines, the odds a given finish at a
-playoff event wins a Cup place, the ratings behind each Cup seed, and each
-event's field as twenty equal-weight rating bands. `dropIn()` in
+playoff event wins a Cup place, how well the player behind each Cup seed is
+playing that season, and each event's field as twenty equal-weight rating bands. `dropIn()` in
 `docs/js/sim.js` draws seasons against it in the browser.
 
-Four approximations are the tab's own, on top of everything the 2027
-projection already assumes, and the page lists all four:
+It is held to the full simulation: the site tests put the same invented player
+in the field and compare. These approximations are the tab's own, on top of
+everything the 2027 projection already assumes, and the page lists them:
 
 - **The field is frozen.** A dropped-in player is *added* to the standings,
   not swapped into them, so the points they win are not taken off anybody.
-  That flatters them most where the race is tightest — and at the very top it
-  means racing a player the model still has winning the season. Correcting it
+  It matters at the very top, where their odds of winning the standings read a
+  few points low: rivals keep the points they would have lost. Correcting it
   needs a re-simulation of the field, which a slider cannot do between frames;
   it is the same trade the forecast table's own what-if makes.
 - **Which events is a draw, not a plan.** Each simulated season picks a fresh
@@ -171,8 +172,8 @@ projection already assumes, and the page lists all four:
   a given player would choose.
 - **The doubles championship is left out.** It needs a partner, and 2027
   pairings cannot be known.
-- **The Cup's opponents are averages** — the mean rating at each seed rather
-  than a distribution over who holds it.
+- **They never miss an event and have no record.** Real players can be out for
+  months; and only the rating, and how hard each course is, moves this one.
 
 The ladder is shipped as marginal quantiles per rank and read at one uniform,
 which is a comonotone approximation of the joint distribution. It is exact for

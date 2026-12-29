@@ -220,6 +220,24 @@ def test_better_seeds_are_better_players(kits):
     cup = w["cup_field"]
     assert len(cup) == min(season2027.FIELD_SIZE["MPO"], len(kits["2027"]["players"]))
     assert cup[0] > cup[-1], "the No. 1 seed outrates the bottom one"
+    assert len(w["cup_spread"]) == len(w["cup_tee"]) == len(cup)
+    assert all(0 <= x <= 1 for x in w["cup_tee"]) and min(w["cup_spread"]) >= 0
+
+
+def test_a_cup_seat_carries_the_season_that_won_it():
+    """Two players, same rating every season but not the same form: the seat is
+    as good as whoever took it was playing, and an empty one is empty."""
+    kit = whatif.Kit([1, 2, 3], 3, (3, 3))
+    ranks = np.array([[1, 2, 3], [2, 1, 3]])
+    invited = np.array([[True, True, False], [True, True, False]])
+    plays = np.array([[True, True, False], [True, False, False]])
+    kit.cup(ranks, invited, plays, np.array([[1010.0, 990.0, 1000.0], [990.0, 1020.0, 1000.0]]))
+    kit.gate("play1", np.ones((2, 3)), 1), kit.gate("play2", np.ones((2, 3)), 1)
+    kit.final(np.ones((2, 3)))
+    w = kit.build({}, [0, 0, 0], ())
+    assert w["cup_field"][:2] == [1015.0, 990.0]
+    assert w["cup_spread"][:2] == [5.0, 0.0]
+    assert w["cup_tee"] == [0.5, 1.0, 0.0]
 
 
 def test_the_kit_stays_a_summary(kits):
