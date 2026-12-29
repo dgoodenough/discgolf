@@ -90,6 +90,34 @@ for (const div of ["mpo", "fpo"]) {
     }
   });
 
+  /* ... and about the season they would have if the pipeline simulated them. */
+  test(`${div}: the What-if tab agrees with the full simulation`, () => {
+    const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
+    for (const t of bundle("dropin.json")[div]) {
+      const r = dropIn(prep, { rating: t.rating, elite: 99, elite_plus: 99, major: 99, jomez: 0 }, 12000);
+      const at = `rated ${t.rating}`;
+      near(r.mean_pts / t.mean_pts, 1, 0.04, `points, ${at}`);
+      near(r.mean_rank, t.mean_rank, 1 + 0.04 * t.mean_rank, `rank, ${at}`);
+      near(r.p_cut, t.p_cut, 0.05, `Auto Bid, ${at}`);
+      near(r.p_champ, t.p_champ, 0.05, `Cup, ${at}`);
+      near(r.p_cup_win, t.p_cup_win, 0.015 + 0.1 * t.p_cup_win, `Win Cup, ${at}`);
+    }
+  });
+
+  test(`${div}: winnings are the prize money for the places finished`, () => {
+    const d = bundle(`preseason/2027_${div}.json`), w = d.meta.whatif, cfg = { rating: d.players[3].rating, elite: 4 };
+    assert.ok(w.prizes.elite[0] > w.prizes.elite[9] && w.prizes.championship[0] > w.prizes.championship[1]);
+    const real = dropIn(dropInPrep(d), cfg, 3000);
+    assert.ok(real.winnings > real.cup_winnings && real.cup_winnings > 0);
+    w.prizes = { championship: [1] };                    // a dollar for winning the Cup
+    const cup = dropIn(dropInPrep(d), cfg, 20000);
+    near(cup.winnings, cup.p_cup_win, 0.01, "places at the Cup against the odds of winning it");
+    w.prizes = { elite: Array(200).fill(10) };           // ten for turning up
+    near(dropIn(dropInPrep(d), cfg, 500).winnings, 40, 1e-9, "four starts");
+    w.prizes = undefined;                                // a bundle from before prize money
+    assert.equal(dropIn(dropInPrep(d), cfg, 100).winnings, null);
+  });
+
   test(`${div}: a better rating is a better season`, () => {
     const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
     const [lo, hi] = prep.range;

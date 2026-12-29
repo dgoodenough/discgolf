@@ -334,17 +334,22 @@ try { var t = localStorage.getItem("theme");
   odds for a player who doesn't exist. It runs in your browser, 8,000
   simulated seasons per slider move, against a summary the daily refresh ships:
   the season totals at each standings position, the two playoff qualification
-  lines, the Cup odds for each playoff finish, and the ratings at each Cup
-  seed.</p>
+  lines, the Cup odds for each playoff finish, and how well the player at each
+  Cup seed is playing that season. Checked against the full simulation with the
+  same invented player in the field, it gives the same odds to within a point or
+  two, except for finishing first in the standings.</p>
 
   <p><b>Its extra assumptions</b>, which the tab also lists: the field is
   <i>frozen</i> — you are added to the standings, not swapped in, so your points
-  cost nobody anything. That flatters you most where the race is tightest, and
-  at the top you are racing a player the model still has winning. Which events
+  cost nobody anything, and with the best rating in the field your odds of
+  finishing first read a few points low. You never miss an event you set, while
+  real players can be out for months. You have no record, so only your rating and
+  how hard each course is count. Which events
   you play is a fresh random draw from each class every season, so a player who
   picks the events that suit them would do better. Doubles is left out, since
-  2027 partners are unknown. The Cup is played against the mean rating at each
-  seed, not a distribution of who holds it. The playoffs are deliberately not
+  2027 partners are unknown. <b>Winnings</b> is average prize money at what each
+  place paid in 2026, from the PDGA's event pages, since 2027 purses aren't
+  announced; it leaves out sponsors, bonuses and expenses. The playoffs are deliberately not
   sliders: you qualify on points or you don't, and watching that happen is most
   of the point.</p>
 
@@ -355,6 +360,8 @@ try { var t = localStorage.getItem("theme");
   <div class="band">Changelog</div>
   <table class="table-ledger">
     <tbody>
+      <tr><td class="changelog-date">Dec 29</td><td><b>What if estimates winnings.</b> A new Winnings figure: the season's average prize money for your rating and schedule, at what each place paid in 2026.</td></tr>
+      <tr><td class="changelog-date">Dec 29</td><td><b>Fixed: What if was too generous about winning the Cup.</b> Since season-long form joined the model, your invented player brought a good season to the Cup but their rivals didn't, and taking a seed removed its holder instead of moving them down one. For the best ratings that made Win Cup about a quarter too high in MPO and half in FPO. It now matches the full simulation, and counts how hard each course is. Points and qualifying odds were already about right.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Event odds keeps every event.</b> Pick any of the season's events from the list at the top of the tab. A finished one keeps its charts, and its final board as last recorded, instead of dropping off when the next one starts. Under Season, 2026 has them from Worlds on, which is when recording began.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Pick the weekends you can travel.</b> Both planners have a "When": choose the first and last weekend, or open the calendar and tap weekends or whole months on and off. No trip uses a weekend that is off. Your weekends stay on your device.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Fixed: the Tour planner showed nothing once you set a home.</b> And the tabs now sit above the title, so they stay in one place as you switch between them.</td></tr>

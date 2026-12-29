@@ -54,6 +54,14 @@ So it is measured instead, where it actually happened: P(advances | finished
 here, needed it), counted over every simulated season. The client draws a
 place and reads the odds off.
 
+## The Cup
+
+Who holds each seat, how well they are playing and whether they tee off are
+measured too. Taking each seat's average rating instead made the dropped-in
+player's Win Cup about a quarter too high in MPO and half in FPO: they brought
+the season they were having to the Cup, and nobody else did (Kit.cup;
+`tests/js/sim.test.mjs` holds the tab to the same player simulated in the field).
+
 ## What stays approximate
 
 The field is frozen. A player dropped into it takes places off everyone else,
@@ -83,6 +91,11 @@ BAND_N = 20
 # reason `export.CURVE_DEPTH` does: the client reads a drawn place straight
 # off it and scores anything past the end as zero.
 CURVE_DEPTH = 200
+
+# Ratings at which each event says what its course does to a player: the slider's
+# range and a little over, close enough together to interpolate (the effect is a
+# straight line, capped at both ends).
+COURSE_RATINGS = {"MPO": np.arange(900, 1081, 10), "FPO": np.arange(780, 1021, 10)}
 
 
 def ladder_ranks(depth: int, n: int, growth: float = 1.15) -> list[int]:
@@ -153,8 +166,12 @@ class Kit:
                      "champ": np.zeros(self.play2_depth + 1)}
         self._den = {"play2": np.zeros(self.play1_depth + 1),
                      "champ": np.zeros(self.play2_depth + 1)}
-        self._seed_rating = np.zeros(self.field_size)
-        self._rows = 0
+        # per Cup seat: seasons it was filled, seasons its holder teed off, and
+        # the sum and sum of squares of how well they were playing
+        self._seat_n = np.zeros(self.field_size)
+        self._seat_tee = np.zeros(self.field_size)
+        self._seat_sum = np.zeros(self.field_size)
+        self._seat_sq = np.zeros(self.field_size)
 
     # -- the three ranked moments in a simulated season ------------------
 
@@ -164,13 +181,27 @@ class Kit:
         v = -np.partition(-totals, k, axis=1)[:, k]
         self._gates[which].append(v.astype(np.float32))
 
-    def final(self, totals: np.ndarray, ratings: np.ndarray) -> None:
-        """The finished standings: the ladder, and who is holding each seed."""
-        order = np.argsort(-totals, axis=1)
-        srt = np.take_along_axis(totals, order, axis=1)
+    def final(self, totals: np.ndarray) -> None:
+        """The finished standings: the ladder."""
+        srt = -np.sort(-totals, axis=1)
         self._ladder.append(srt[:, self.ranks - 1].astype(np.float32))
-        self._seed_rating += ratings[order[:, : self.field_size]].sum(axis=0)
-        self._rows += totals.shape[0]
+
+    def cup(self, ranks: np.ndarray, invited: np.ndarray, plays: np.ndarray,
+            playing_at: np.ndarray) -> None:
+        """The Cup field, seat by seat in standings order.
+
+        `playing_at` is (sims, n): the rating each player is playing to in that
+        season, their own rating moved by the season they are having. It is not
+        their rating on average: a good season is part of how a seat was won,
+        and it comes to the Cup with whoever won it.
+        """
+        order = np.argsort(np.where(invited, ranks, ranks.shape[1] + ranks), axis=1)[:, : self.field_size]
+        rows = np.arange(ranks.shape[0])[:, None]
+        filled, level = invited[rows, order], playing_at[rows, order]
+        self._seat_n += filled.sum(axis=0)
+        self._seat_tee += (filled & plays[rows, order]).sum(axis=0)
+        self._seat_sum += np.where(filled, level, 0.0).sum(axis=0)
+        self._seat_sq += np.where(filled, level ** 2, 0.0).sum(axis=0)
 
     # -- the two performance paths ---------------------------------------
 
@@ -219,6 +250,11 @@ class Kit:
         what a place is worth or which wins open a door.
         """
         ladder = np.concatenate(self._ladder, axis=0)
+        filled = np.maximum(self._seat_n, 1)
+        level = self._seat_sum / filled
+        spread = np.sqrt(np.maximum(self._seat_sq / filled - level ** 2, 0.0))
+        # a seat nobody ever took: nobody tees off from it
+        tee = self._seat_tee / max(self._seat_n.max(), 1)
         return {
             "q": LADDER_Q,
             "ranks": [int(r) for r in self.ranks],
@@ -230,9 +266,12 @@ class Kit:
             # P(advances) by finishing place, index 0 = first
             "play2_perf": self._perf_rates("play2"),
             "champ_perf": self._perf_rates("champ"),
-            # mean rating of whoever finishes at each standings position, for
-            # the Cup field a dropped-in player would tee off against
-            "cup_field": [round(float(x), 1) for x in self._seed_rating / max(self._rows, 1)],
+            # the Cup field a dropped-in player would tee off against, by seat:
+            # the rating its holder is playing to that season (mean, and how
+            # much it varies from season to season), and P(someone tees off)
+            "cup_field": [round(float(x), 1) for x in level],
+            "cup_spread": [round(float(x), 1) for x in spread],
+            "cup_tee": [round(float(x), 3) for x in tee],
             "cup_strokes": list(stroke_by_rank),
             # classes whose winner takes the Cup's special invite
             "invite": list(invite),

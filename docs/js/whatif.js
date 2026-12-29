@@ -48,11 +48,10 @@ const BANNER = `Nobody here is real. The 2027 calendar is, but the player is one
    cut, and the schedule the model projects for them. Anywhere higher and the
    odds are all 100%; anywhere lower and they are all zero. */
 function bubbleCfg(d) {
-  const cut = d.meta.cut;
-  let who = d.players[0];
-  for (const p of d.players) {
-    if (Math.abs(p.mean_rank - cut) < Math.abs(who.mean_rank - cut)) who = p;
-  }
+  // by their odds, not their average rank: the seasons a top player misses
+  // altogether put that average on the cut too
+  const off = (p) => Math.abs(p.p_cut - 0.5);
+  const who = d.players.reduce((a, p) => (off(p) < off(a) ? p : a));
   const clsOf = new Map(d.schedule.filter((e) => e.ei != null).map((e) => [e.ei, e.cls]));
   // the template is drawn where the forecast drew them: the model rating,
   // while the pipeline's record switch is on (sim.js drawRating)
@@ -67,6 +66,12 @@ function bubbleCfg(d) {
 }
 
 const cfgFor = (d) => (state.whatif[state.div] ||= bubbleCfg(d));
+
+/* Dollars, to the hundred: a season's prize money is no better known than that. */
+const fmtMoney = (x) => {
+  const to = x < 1000 ? 10 : 100;
+  return `$${(Math.round(x / to) * to).toLocaleString("en-US")}`;
+};
 
 /* Projected points to a tenth. The bundle rounds every published mean_pts the
    same way, and 8,000 seasons cannot resolve a hundredth of a point anyway —
@@ -101,7 +106,8 @@ function seatText(d, rating) {
 function controlsHtml(d, prep, cfg) {
   const m = d.meta, [lo, hi] = prep.range;
   const rating = Math.min(hi, Math.max(lo, cfg.rating));
-  const ratingTip = `PDGA rating, the model's only measure of skill. About
+  const ratingTip = `PDGA rating. An invented player has no record, so nothing else about
+    them moves the odds. About
     ${m.rating_pts_per_stroke} rating points = 1 stroke per round in ${m.division}, which is
     why this slider moves the numbers so hard.`;
   const rows = SLIDERS.map(([key, label, note]) =>
@@ -137,7 +143,7 @@ function controlsHtml(d, prep, cfg) {
 
 /* The projection's odds, under the names the forecast table uses: a reader who
    has learned that table should not have to learn a second set here. Odds first, because they are the question. */
-function tiles(m) {
+function tiles(m, r) {
   const pct = (v) => `<b class="${probClass(v)}">${fmtPct(v)}</b>`;
   return [
     ["p_champ", "Cup", `P(in the ${m.championship} field) by any route: automatic bid, a ${m.playoff2} finish, or a winner's invite`, pct, true],
@@ -150,11 +156,12 @@ function tiles(m) {
     ["mean_pts", "Proj. pts", "Average season-end points across all simulated seasons", (v) => `<b>${fmtPts(pts1(v))}</b>`, false],
     ["mean_rank", "Proj. rank", "Average final position in the projected standings", (v) => `<b>${v.toFixed(1)}</b>`, false],
     ["exp_starts", "Proj. starts", "Events you play, including playoff events you qualify for", (v) => `<b>${v.toFixed(1)}</b>`, false],
+    ...(r.winnings == null ? [] : [["winnings", "Winnings", `Average prize money for the season, at what each place paid in ${m.whatif.prize_season}; ${fmtMoney(r.cup_winnings)} of it is from the ${m.championship}. No sponsor, appearance or bonus money, and no expenses taken off`, (v) => `<b>${fmtMoney(v)}</b>`, false]]),
   ];
 }
 
 function tilesHtml(m, r) {
-  return `<div class="wi-tiles">${tiles(m).map(([key, label, note, fmt, big]) =>
+  return `<div class="wi-tiles">${tiles(m, r).map(([key, label, note, fmt, big]) =>
     `<div class="wi-tile${big ? " wi-big" : ""}" data-key="${key}">
       <span class="wi-tile-v">${fmt(r[key])}</span>
       <span class="wi-tile-k" ${tipAttrs(note)}>${label}</span>
@@ -215,17 +222,22 @@ function neighboursHtml(d, r) {
 
 const NOTES = [
   `<b>The field is frozen.</b> You are added to the 2027 standings, not swapped in, so
-   every point you win is one nobody else loses. That flatters you most where the race
-   is tightest; with the best rating in the field, you race someone the model still has
-   winning the season.`,
+   every point you win is one nobody else loses. That matters most at the very top: with
+   the best rating in the field, Wins it reads a few points low, because your rivals keep
+   the points you would have taken off them.`,
+  `<b>You never miss an event.</b> You play the number you set. Real players can be out
+   for months, or not come back at all, so their odds stop short of 100% where yours
+   needn't.`,
   `<b>Which events is random, not a plan.</b> Each simulated season draws a fresh
    subset of the size you set. Picking events that suit you would do better; entering
    the toughest would do worse.`,
   `<b>No doubles.</b> 2027 partners are unknown, so the doubles championship is left
    out rather than guessed at.`,
-  `<b>The Cup's opponents are averages.</b> Win Cup plays against the mean rating at
-   each seed, not a distribution of who holds it, which narrows the range of fields you
-   could meet.`,
+  `<b>Winnings use last season's payouts.</b> 2027 purses aren't announced, so each place
+   pays the average for that kind of event in 2026, as the PDGA lists it. It is an average
+   over good and bad seasons: a few big paydays pull it above a typical one.`,
+  `<b>No record.</b> A real player's odds also use their recent results, age and other
+   small signals. You are your rating, plus how hard each course is where we know it.`,
   `<b>Nobody new, nobody better.</b> The field is last season's standings at today's
    ratings, with no 2027 rookies, and each player turns up at about last season's rate.`,
 ];
