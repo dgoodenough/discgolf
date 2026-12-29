@@ -2,6 +2,7 @@
    on a phone. The first half looks at every tab; the second does what readers
    do. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { DOCS, MOMENTS, bundle } from "./bundles.mjs";
@@ -169,6 +170,61 @@ test("between seasons, Event odds does not show last season's event", async (t) 
   assert.doesNotMatch(text, /event \d{4,}/);
   assert.deepEqual(page.wrong, []);
   await page.context().close();
+});
+
+visit("a finished event keeps its odds: any of 2026's, from the dropdown", "preseason", NARROW, async (page, url) => {
+  const text = () => page.innerText("#view-race");
+  const says = (re) => page.waitForFunction((r) => new RegExp(r).test(document.querySelector("#view-race").innerText), re.source);
+  const pick = (name) => page.locator("#race-event").evaluate((sel, n) => {
+    sel.value = [...sel.options].find((o) => o.text.includes(n)).value;
+    sel.dispatchEvent(new Event("change"));
+  }, name);
+  await page.goto(`${url}#2026/mpo/race`);
+  await says(/Powerball Cup — final\. Gannon Buhr won/);
+  await page.waitForFunction(() => /not recorded/.test(document.querySelector("#race-event").innerText));
+  const d = JSON.parse(readFileSync(path.join(DOCS, "archive/2026/data/mpo.json"), "utf8"));
+  // every points event, and the one that pays none
+  assert.equal(await page.locator("#race-event option").count(), d.schedule.length + 1);
+  await pick("Idlewild");
+  await says(/Idlewild — final\. .+ won\./);
+  assert.match(page.url(), /#2026\/mpo\/race\?event=96417$/);
+  const won = d.players.find((p) => p.banked.some((b) => b.tid === 96417 && b.place === 1)).name;
+  assert.ok((await text()).includes(`${won} won.`));
+  assert.ok(await page.locator("#race-chart path").count() > 3, "no chart");
+  const top = await page.locator("#view-race .pv-tall tbody tr").first().innerText();
+  assert.ok(top.startsWith("1st") && top.includes(won) && top.includes("100%"), top);
+  const places = await page.locator("#view-race .pv-tall tbody tr td:first-child").allInnerTexts();
+  assert.deepEqual(places.map((t) => parseInt(t, 10)), places.map((t) => parseInt(t, 10)).sort((a, b) => a - b));
+  await look(page, "a past event");
+  await pick("World Championships");
+  await says(/Recording started at hole \d+ of 90\. Recording stopped before the last putt/);
+  await look(page, "a race recorded in part");
+  const [box, sel] = await Promise.all([page.locator(".race-pick").boundingBox(), page.locator("#race-event").boundingBox()]);
+  assert.ok(sel.x + sel.width <= box.x + box.width + 0.5, "the dropdown's arrow is cut off");
+  await pick("Ledgestone");
+  await says(/weren't recorded, so there is no chart/);
+  await look(page, "a race never recorded");
+  await pick("United States Disc Golf Championship");
+  await says(/United States Disc Golf Championship — final\. .+ won\. Not a DGPT points event/);
+  await look(page, "a past event with no points");
+  await page.click("#division-seg [data-div=fpo]");         // which FPO didn't play
+  await says(/Powerball Cup — final/);
+  await page.goBack();
+  await page.goBack();
+  await says(/Ledgestone/);
+  await page.reload();
+  await says(/Ledgestone.* weren't recorded/s);
+});
+
+visit("Event odds lists the season's events, and says when one starts", "preseason", NARROW, async (page, url) => {
+  await page.goto(`${url}#mpo/race`);
+  await shown(page, "race");
+  const d = bundle("preseason/mpo.json");
+  const next = d.schedule.find((e) => !e.completed);
+  assert.equal(await page.locator("#race-event option").count(), d.schedule.length + 1);   // and "Pick an event"
+  await page.selectOption("#race-event", String(next.tid));
+  assert.match(await page.innerText("#view-race"), /Its chart starts with the first scores/);
+  await look(page, "an event to come");
 });
 
 visit("opening a player, and changing what they play", "playoffs", DESKTOP, async (page, url) => {

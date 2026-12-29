@@ -404,6 +404,8 @@ addEventListener("popstate", () => {
   season = applySeason(h.season);   // drops a view this season does not have
   state.sort = h.sort;
   state.permalink = h.pdga;
+  state.raceEvent = h.event || null;
+  state.raceWin = null;
   syncControls();
   render();
 });

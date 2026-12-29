@@ -122,6 +122,11 @@ def _write(rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+def in_picture(win: float, place: int | None) -> bool:
+    """Whether a player gets a row in the chart's history (RECORD_PLACE)."""
+    return win > 0 or (place is not None and place <= RECORD_PLACE)
+
+
 def _block(res, division: str, tid: int, taken: str) -> list[dict]:
     """One refresh's rows for one live event, ordered for a stable diff."""
     out = []
@@ -131,7 +136,7 @@ def _block(res, division: str, tid: int, taken: str) -> list[dict]:
         if st is None:
             continue
         place = st.get("place")
-        if not (st["win"] > 0 or (place is not None and place <= RECORD_PLACE)):
+        if not in_picture(st["win"], place):
             continue
         out.append({
             "taken_at": taken, "tid": tid, "division": division,

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import (banked, export, feed, liveodds, movers, oddslog, project, schedule,
+from . import (banked, export, feed, liveodds, movers, oddslog, pastodds, project, schedule,
                scorecard, season2027, sideodds, simulate, snapshot, standings, swings)
 
 
@@ -194,6 +194,8 @@ def main() -> None:
         movers.write_movers()
         print("  " + feed.write_feed())
         print("  " + liveodds.write_json(ctx))
+        # every event so far, for the Event odds dropdown; never fatal
+        print("  " + pastodds.write(ctx))
         # Read-side panels over the tracked history; both swallow their own
         # failures, so neither can cost the forecast a publish.
         print("  " + swings.write(ctx))

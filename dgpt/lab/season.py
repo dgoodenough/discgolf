@@ -3,9 +3,11 @@
 The rest of the lab predicts one event at a time, and two things a season
 forecast lives on cannot be seen there:
 
-    a wrong rating      misses the same way at every event. One event at a time
-                        that looks like luck, and twenty events of luck cancel
-                        out where twenty of a wrong rating add up
+    an old rating       ratings update monthly, but a forecast has only the ones
+                        held when it is made, and a player who has moved on from
+                        theirs misses the same way at every event after. One
+                        event at a time that looks like luck, and twenty events
+                        of luck cancel out where twenty of these add up
     a long absence      a player who misses April usually misses May. One event
                         at a time, that looks like not turning up much
 

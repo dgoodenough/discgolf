@@ -1098,13 +1098,31 @@ fields, 80% ranges of final rank covered 67-68% (MPO) and 54-62% (FPO).
 Forecasting 2026 from the end of 2025, who plays included: 53% and 42%.
 
 **Wrong ratings.** A player's misses against the rating held at some date are
-correlated for the rest of the season, about as much between events a month apart as
-eight months apart, and from any starting date. So it is a constant level, not a
-wander, and it does not shrink as the season goes. That squares with §2: moving or
+correlated for the rest of the season, and from any starting date. It is drawn as a
+constant level (see "Not a rating that never updates" below for what that leaves out). That squares with §2: moving or
 widening ratings over time earned nothing per event, because per event nothing is
 wrong. It is 0.16 of the one-round spread in MPO (0.7 strokes a round) and 0.29 in
 FPO; FPO ships 0.22, where the replays cover 80%, because a few players far from
 their ratings pull the fit up.
+
+**Not a rating that never updates** (2026-12-29, the owner's question). Ratings update
+monthly, and the share is about the *forecast date's* rating, the only one a forecast
+has. The same estimate on 2022-2026, against each date's model rating:
+
+| share | rating held at the forecast date | rating held at each event |
+|---|---|---|
+| MPO | 0.19 [0.18, 0.20] | none (-0.03 [-0.05, +0.03]) |
+| FPO | 0.27 [0.25, 0.29] | 0.05 [-0.03, 0.07] |
+
+So the updates, with the lag, do their job: nothing lasting is left once the current
+rating is used. Every refresh reads the current ratings and draws the level afresh
+around them, and the share is as large from a forecast made in August (0.21 / 0.28) as
+in March, so it is right to draw it whole each time.
+
+It does grow with the wait: between events in the first two months 0.19 MPO / 0.25 FPO,
+ten months out 0.25 / 0.35. A level that grows (fitted on the other seasons, same replays)
+changes nothing worth having: 80% ranges cover 80% against 80% in MPO and 83% against 83%
+in FPO, cut loss 115.0 against 115.5 and 58.4 against 59.4. The constant stays.
 
 **Absences.** Of top MPO regulars (rated 1025+, not European), 12.5% missed most of
 2026; coin flips gave that 0.4%. One "out" state, entered once in 1,000 days for 150
