@@ -813,7 +813,8 @@ p_cut, reg}}`, `players[].invites {usdgc|throw-pink: p}`, `players[].prior
   is still the 2026 DGPT table's Europeans (domestic-only players missing),
   the Latvian Open is now in the calendar (2026-12-20), "designated" nationals are
   assumed to be every federation, and it projects from 2026 rather than
-  banking 2027 EuroTour results. Not rebuilt.
+  banking 2027 EuroTour results. Not rebuilt. Its score model is the DGPT's in
+  full since 2026-12-29 (MODEL_IDEAS §9).
 - **Play-ins (#12, #38, §5b 18)**: no 2027 play-in is modelled; the weekly
   "qualification spot" placeholder check on signup lists is not built.
 - **Doubles registration URL (§5b 17)**: ask the owner when the PDGA lists the

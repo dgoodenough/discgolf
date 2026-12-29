@@ -108,9 +108,10 @@ function projNotesHtml(d, view) {
       <ul class="expl-list">${pools}</ul>${perfect}
       <p class="expl-band">Carried over from ${m.base_season}</p>
       <ul class="expl-list">
-        <li>Player ratings as they stand today: nobody improves, declines or turns pro.</li>
-        <li>Attendance as a rate: each player plays the same <i>share</i> of US, European
-          and JomezPro stops as in ${m.base_season}, so a bigger calendar means more starts. Months lost to a long absence
+        <li>Player ratings as they stand today. Nobody is expected to improve or decline,
+          though each simulated season is a little better or worse than the rating.</li>
+        <li>Attendance as a rate: each player plays the same <i>share</i> of these events as of
+          ${m.base_season}'s European tour stops, whatever is on in the US that week. Months lost to a long absence
           don't count against that share, and some players won't be back at all.</li>
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
           round in ${m.division}, fitted on every tour event from 2022 to ${m.base_season}, with a
@@ -196,7 +197,7 @@ function projCols(d) {
     { key: "rank26", label: `'${String(m.base_season).slice(2)}`, title: `Current position in the ${m.base_season} standings. Context only: this projection starts everyone at zero and carries over only rating and attendance rate`, num: true, get: (p) => p.rank26, cell: (p) => `<span class="dim">${p.rank26}</span>`, dir0: "asc" },
     flagCol,
     { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: playerLink, dir0: "asc" },
-    { key: "rating", label: "Rating", hide: "t4", num: true, title: "Current PDGA rating, the model's only measure of skill, assumed unchanged through 2027", get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
+    { key: "rating", label: "Rating", hide: "t4", num: true, title: "Current PDGA rating. The model starts from it and moves it a little for recent results, age and the course", get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
     { key: "mean_pts", label: "Proj. pts", title: "Average 2027 season-end points across all simulated seasons", num: true, get: (p) => p.mean_pts, cell: (p) => `<b>${fmtPts(p.mean_pts)}</b>`, dir0: "desc" },
   ];
   const sparkCol = (tier) => ({ key: "spark", label: "Finish distribution", hide: tier, num: false, sortable: false,
@@ -246,8 +247,8 @@ function projDetailHtml(p, d) {
       <table class="table-ledger detail-tbl"><thead><tr>
         <th>Dates</th><th>Event</th><th>Type</th><th class="num">Plays</th>
       </tr></thead><tbody>${rows}</tbody></table>
-      <p class="hint">${p.exp_starts.toFixed(1)} starts projected, from their
-        ${d.meta.base_season} rate in each part of the calendar.</p>
+      <p class="hint">${p.exp_starts.toFixed(1)} starts projected, from how often
+        they played ${d.meta.base_season}'s European tour stops.</p>
     </div>
     ${extra}
   </div>`;

@@ -1199,6 +1199,40 @@ up, not who finishes where:** cut loss over four seasons is 120.3 / 120.1 MPO an
 Still open: 2025 and 2026 disagree on attendance (forecast 0.91 and 1.10 of real in
 MPO), so some of it is the year, not the player. Regrade on 2027.
 
+## 9. The EuroTour on the same model (2026-12-29)
+
+**Status:** live. The EuroTour projection runs on `project.py`, so model ratings, the
+spread, course effects at the shared stops, season-long levels and absences had reached
+its table already. Two gaps, both closed:
+
+- **The outside field** at the three shared stops was drawn afresh at each one, with no
+  season-long level and nobody gone for the year. It is now drawn as the DGPT projection
+  draws the same players (`project._Outside`).
+- **The Turku Open** has a course: 2024 and 2025 were both played at Luolavuori.
+
+Checked against the DGPT projection, which has the same events with everyone in its
+table. Average place there, EuroTour less DGPT, was +0.13 to +0.23 places and is within
+0.05. The fields were 0.6 (MPO) and 0.3 (FPO) players too big and are within 0.1 (the
+sizes on the page come from the first 500 seasons, so they wobble more). No Tour Card chance moved by more than 0.6 points (20,000 seasons).
+
+**Attendance** needs nothing of its own. Forecasting each season's European tour stops
+from the season before, for Europeans (or players seen mostly in Europe): starts forecast
+over real 0.99 / 1.01 / 0.96 in MPO for 2024-26, against 1.23 / 1.21 / 1.18 without
+players who don't come back. FPO is noisier: 0.87 / 0.86 / 1.26.
+
+Left alone:
+
+- **Tampere** (European Championships). The archive has it only as half of a two-course
+  event with Nokia. In FPO the pair's average is further from Tampere's own numbers than
+  no adjustment is. It needs `venues` to be able to name one course of an event.
+- **National championships** use the tour's chance of not coming back, though someone who
+  gives up travelling may still play at home. Dropping it there moves no card chance by
+  more than 1.6 points, and nothing in the archive says which is right.
+- **Clashing weekends.** Five EuroTour events share a weekend with a US stop, and each
+  projection gives a player their own rate there. At the Latvian Open, the same weekend
+  as Idlewild, 8 MPO and 8 FPO players' two chances add to more than 100%. The others have
+  5 and 1. So Europeans who tour the US are a little too present in the EuroTour.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

@@ -127,7 +127,7 @@ is shown on the page above the numbers. In short:
   stops as in 2026 — on a longer calendar, so more starts. Some won't be back
   at all. Nobody improves or turns pro, and a 2027 rookie does not exist.
 - **The EuroTour's points structure is the published one.** Three categories
-  paying 250 / 200 / 150 for a win, counted best 1-of-2, 2-of-3 and 3-of-3 —
+  paying 250 / 200 / 150 for a win, counted best 1-of-2, 2-of-3 and 3-of-4 —
   six results, and 1,100 for a perfect season, which `season2027.max_points()`
   asserts. The 2028 card bands (MPO top 6 Full / top 24 EuroTour, FPO top 3 /
   top 12) are theirs too. Ours is only the shape of each curve *below* first

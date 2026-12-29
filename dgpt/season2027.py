@@ -104,7 +104,11 @@ def load() -> list[Event]:
 #
 #   1   250   European Championships, European Open           best 1 of 2
 #   2   200   both European Elite Series stops, Pärnu Open    best 2 of 3
-#   3   150   RPM Open, Turku Open, your National Championship    3 of 3
+#   3   150   RPM, Turku and Latvian Opens, your National Championship  best 3 of 4
+#
+# The announcement had three category-3 events and counted all three. The DGPT
+# schedule page then added the Latvian Open (notes/SEASON_ROLLOVER.md); we
+# assume three results still count.
 #
 # Six results counted in total, which is the announcement's "players keep
 # their top 6 finishes", and 250 + 400 + 450 = 1,100 for the perfect season it
@@ -114,16 +118,16 @@ def load() -> list[Event]:
 # `keep` is what makes the categories more than a points scale. Category 1 is
 # the only place a European can bank 250, and only once: winning both the
 # European Championships and the European Open is worth no more than winning
-# either. Category 3 discards nothing, so its three events are pure addition —
-# which is what gives a player who cannot travel much a floor to build on, and
-# is the stated point of the structure.
+# either. Category 3 discards almost nothing, which is what gives a player who
+# cannot travel much a floor to build on, and is the stated point of the
+# structure.
 ET_CATEGORY = {
     1: {"win": 250.0, "keep": 1,
         "label": "European Championships & European Open"},
     2: {"win": 200.0, "keep": 2,
         "label": "European Elite Series stops & the Pärnu Open"},
     3: {"win": 150.0, "keep": 3,
-        "label": "RPM Open, Turku Open & National Championships"},
+        "label": "RPM, Turku & Latvian Opens & National Championships"},
 }
 
 # Only the win value is published, so the shape below first place is ours: the
@@ -155,6 +159,13 @@ ET_CARDS = {
     "MPO": {"full": 6, "card_through": 24},
     "FPO": {"full": 3, "card_through": 12},
 }
+
+
+# A national championship is a home event: no flights, no visas, no week off.
+# So a player's European-travel rate is a floor for it rather than the answer —
+# somebody who crosses the continent for one A-Tier a year still turns up to
+# their own national championship. Assumed, like everything else on that tab.
+ET_NAT_FLOOR = 0.5
 
 
 def curve(division: str, ev: "Event", tour: str) -> dict[int, float]:
@@ -298,8 +309,10 @@ EUROTOUR = TourSpec(
         "The points structure here is the published one: three categories "
         f"paying {ET_CATEGORY[1]['win']:.0f}, {ET_CATEGORY[2]['win']:.0f} and "
         f"{ET_CATEGORY[3]['win']:.0f} for a win, counted best 1 of 2, best 2 "
-        "of 3 and all 3 — six results in total, and 1,100 points for a perfect "
-        "season. So are the 2028 card bands.",
+        "of 3 and best 3 of 4 — six results in total, and 1,100 points for a "
+        "perfect season. So are the 2028 card bands. The Latvian Open joined "
+        "category 3 after the announcement, and we assume the category still "
+        "counts three.",
         "What is assumed is the shape of each curve BELOW first place. Only "
         "the win value is published, so the DGPT's own per-place curve is "
         "scaled to it. That scaling lands category 3 on exactly the Elite "
@@ -312,7 +325,16 @@ EUROTOUR = TourSpec(
         "one regional championship — itself an eligible category — so a lone "
         "entrant cannot win a national title unopposed every season. Which "
         "federations will apply for sanctioning by the December 2026 deadline "
-        "is not yet known, so every group here is assumed to run one.",
+        "is not yet known, so every group here is assumed to run one. A player "
+        f"who is not away for a long spell has at least a {ET_NAT_FLOOR:.0%} "
+        "chance of entering theirs.",
+        "The three stops shared with the DGPT are played against everyone who "
+        "might enter, not only the players listed here. The others are "
+        "simulated the same way as DGPT players, with good and bad seasons "
+        "and months away, but score no points.",
+        "We have course records for four of the events: the Turku Open and the "
+        "three shared stops, each from the last tour event in that place. The "
+        "rest are played as if on an average course.",
         "The table is built from players who appear in the 2026 DGPT World "
         "Standings, and only European ones. A European who plays purely "
         "domestic events has no row here and in a real EuroTour standings "

@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -62,12 +62,6 @@ def _hist_depth(cut: int, n: int) -> int:
 # and the union below makes sure nobody with a live path to the Cup is cut
 # from it on a technicality.
 EXPORT_LIMIT = 200
-
-# A national championship is a home event: no flights, no visas, no week off.
-# So a player's European-travel rate is a floor for it rather than the answer —
-# somebody who crosses the continent for one A-Tier a year still turns up to
-# their own national championship. Assumed, like everything else on that tab.
-ET_NAT_FLOOR = 0.5
 
 # Smallest country field the model will call a national championship. Below
 # it, the players are pooled into a regional one — see _national_fields.
@@ -156,7 +150,7 @@ def _attendance(spec: season2027.TourSpec, evs: list[season2027.Event],
             p = rates.get(r["pdga_number"], {}).get(group, 0.0)
             if ev.cls == "et_nat":
                 # home event, and only your own country's
-                p = max(p, ET_NAT_FLOOR) if countries.get(r["pdga_number"]) else 0.0
+                p = max(p, season2027.ET_NAT_FLOOR) if countries.get(r["pdga_number"]) else 0.0
             out[ei, i] = min(max(p, 0.0), 1.0)
     return out
 
@@ -211,11 +205,26 @@ def _curve_vector(division: str, ev: season2027.Event, tour: str, n: int) -> np.
     return vec
 
 
+@dataclass
+class _Outside:
+    """Opponents without a row, and what they bring to each shared event.
+
+    They are the same people the DGPT projection draws at those events, so they
+    get what it gives them: a model rating, the course, a season of their own
+    (`levels`) and absences (`out`), both set afresh for each chunk of sims.
+    """
+    pdga: list[int]
+    rtg: np.ndarray                                # model ratings
+    prob: np.ndarray                               # P(plays | not out)
+    at: dict[int, np.ndarray]                      # event index -> ratings at its course
+    levels: scoremodel.Levels | None = None
+    out: dict[int, np.ndarray] = field(default_factory=dict)
+
+
 def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
                     roster: list[dict], table: list[dict],
-                    rates: dict[int, dict[str, float]],
-                    countries: dict[int, str], division: str,
-                    ) -> dict[int, tuple[np.ndarray, np.ndarray]]:
+                    rates: dict[int, dict[str, float]], division: str,
+                    ) -> _Outside | None:
     """Opponents who contest an event but have no row in this table.
 
     Only the EuroTour needs this, and only at its three DGPT-calendar stops:
@@ -230,24 +239,18 @@ def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
     stated blind spot, not something an outside pool would honestly fix.
     """
     if not spec.european_only:
-        return {}
+        return None
     listed = {r["pdga_number"] for r in roster}
     pool = [r for r in table if r.get("rating") and r["pdga_number"] not in listed]
+    prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0), 0.0), 1.0) for r in pool])
+    pool, prob = [r for r, p in zip(pool, prob) if p > 0.0], prob[prob > 0.0]
     if not pool:
-        return {}
-    rtg = scoremodel.LIVE.ratings(division, [r["pdga_number"] for r in pool],
-                                  [float(r["rating"]) for r in pool])
-    # the rates are for a player who is available; nobody here has a season of
-    # their own to be out in, so the time they spend out comes off the rate
-    fit = 1 - availability.LIVE.share_out if availability.LIVE else 1.0
-    prob = np.array([min(max(rates.get(r["pdga_number"], {}).get("eu", 0.0) * fit, 0.0), 1.0)
-                     for r in pool])
-    keep = prob > 0.0
-    if not keep.any():
-        return {}
+        return None
     pdga = [r["pdga_number"] for r in pool]
-    return {i: (scoremodel.LIVE.at_event(division, pdga, rtg, e.event_id)[keep], prob[keep])
-            for i, e in enumerate(evs) if e.tour == "both"}
+    rtg = scoremodel.LIVE.ratings(division, pdga, [float(r["rating"]) for r in pool])
+    return _Outside(pdga, rtg, prob, {
+        i: scoremodel.LIVE.at_event(division, pdga, rtg, e.event_id)
+        for i, e in enumerate(evs) if e.tour == "both"})
 
 
 class _Drawer:
@@ -268,7 +271,7 @@ class _Drawer:
     def __init__(self, division: str, evs: list[season2027.Event], tour: str,
                  ratings: np.ndarray, rng: np.random.Generator,
                  groups: list[np.ndarray] | None, meta: list[dict],
-                 outside: dict[int, tuple[np.ndarray, np.ndarray]] | None = None,
+                 outside: _Outside | None = None,
                  pdga: list[int] | None = None):
         self.evs = evs
         self.rtg = ratings
@@ -282,12 +285,12 @@ class _Drawer:
         self.levels = None            # each player's season in this chunk (scoremodel.Levels)
         self.groups = groups          # per-country index arrays, for et_nat
         self.meta = meta
-        self.outside = outside or {}
+        self.outside = outside
         n = ratings.shape[0]
         # Curves have to reach the deepest place anyone in the table can
         # finish, which is now the whole field rather than the table — score a
         # 90th-place finish off a 66-long vector and it silently pays zero.
-        self.depth = n + max((r.size for r, _ in self.outside.values()), default=0)
+        self.depth = n + (outside.rtg.size if outside else 0)
         self.curves = [_curve_vector(division, e, tour, self.depth) for e in evs]
         self.att_count = np.zeros((len(evs), n))
 
@@ -305,7 +308,7 @@ class _Drawer:
              first_chunk: bool) -> tuple[np.ndarray, np.ndarray]:
         ev = self.evs[ei]
         c, n = plays.shape
-        scores, ext = self._scores(ev, plays, c, n, self.outside.get(ei), self.at[ei])
+        scores, ext = self._scores(ev, plays, c, n, ei)
         if ev.cls == "et_nat" and self.groups:
             place = self._place_by_country(scores, plays, n)
         else:
@@ -332,8 +335,7 @@ class _Drawer:
         return pts, place
 
     def _scores(self, ev: season2027.Event, plays: np.ndarray, c: int, n: int,
-                out: tuple[np.ndarray, np.ndarray] | None, rtg: np.ndarray | None = None
-                ) -> tuple[np.ndarray, np.ndarray | None]:
+                ei: int) -> tuple[np.ndarray, np.ndarray | None]:
         """Event totals for the table, and for the outside field if there is one.
 
         The live forecast's score model exactly (dgpt/scoremodel.py). What "the field average" means is the only thing
@@ -341,7 +343,8 @@ class _Drawer:
         national championship.
         """
         rnds = ev.rounds
-        rtg = self.rtg if rtg is None else rtg
+        rtg = self.at[ei]
+        out = self.outside if self.outside and ei in self.outside.at else None
         expected, division = self.model.expected, self.division
         sd = self.model.spread(division, rtg, rnds)
         if ev.cls == "et_nat" and self.groups:
@@ -356,8 +359,10 @@ class _Drawer:
             fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
             ext = None
         else:
-            rtg_o, prob_o = out
-            plays_o = self.rng.random((c, rtg_o.size)) < prob_o
+            rtg_o = out.at[ei]
+            plays_o = self.rng.random((c, rtg_o.size)) < out.prob
+            if ei in out.out:
+                plays_o &= ~out.out[ei]
             fsum = (plays * rtg).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
             fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
@@ -366,13 +371,16 @@ class _Drawer:
         if out is not None:
             mu_o = expected(division, rtg_o[None, :], avg[:, None], rnds)
             sd_o = self.model.spread(division, rtg_o, rnds)
-            ext = np.where(plays_o, scoremodel.scores(self.rng, (c, rtg_o.size), mu_o, sd_o), np.inf)
+            ext = np.where(plays_o, scoremodel.scores(self.rng, (c, rtg_o.size), mu_o, sd_o, out.levels, rnds), np.inf)
         return scores, ext
 
     def _place_by_country(self, scores: np.ndarray, plays: np.ndarray, n: int) -> np.ndarray:
         """Finishing place inside each country's own championship."""
         c = scores.shape[0]
-        place = np.full((c, n), n + 1, dtype=np.int64)
+        # past the end of the curve, which pays nothing: someone in no group
+        # (the only player of a small country, with no regional field to join)
+        nowhere = self.depth + 1
+        place = np.full((c, n), nowhere, dtype=np.int64)
         rows = np.arange(c)[:, None]
         for ix in self.groups:
             sub = scores[:, ix]
@@ -380,7 +388,7 @@ class _Drawer:
             sub_place = np.empty_like(order)
             sub_place[rows, order] = np.arange(1, ix.size + 1)[None, :]
             place[:, ix] = sub_place
-        return np.where(plays, place, n + 1)
+        return np.where(plays, place, nowhere)
 
     def _record_meta(self, ei: int, plays: np.ndarray, ext: np.ndarray | None) -> None:
         """Field size as modelled, and how much of it is in the table.
@@ -465,7 +473,7 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     groups = _national_fields(roster, countries) if any(e.cls == "et_nat" for e in evs) else None
 
     att = _attendance(spec, evs, roster, rates, countries)
-    outside = _outside_fields(spec, evs, roster, table, rates, countries, division)
+    outside = _outside_fields(spec, evs, roster, table, rates, division)
     drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, groups, events_meta, outside,
                       pdga=[r["pdga_number"] for r in roster])
     drawer.cup_id = next((e.event_id for e in all_evs if e.cls == "championship"), None)
@@ -486,7 +494,10 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     dates += [(availability.CUP, e.start_date) for e in all_evs if e.cls == "championship"][:1]
     absences = availability.paths(reading, [r["pdga_number"] for r in roster], dates)
     # what lasts all season gets its own streams, as in the live forecast
-    level_rng, out_rng = rng.spawn(2)
+    level_rng, out_rng, level_rng_o, out_rng_o = rng.spawn(4)
+    absences_o = availability.paths(reading, outside.pdga,
+                                    [(i, e.start_date) for i, e in enumerate(evs) if i in outside.at]
+                                    ) if outside else None
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
@@ -494,6 +505,9 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         first = done == 0
         drawer.levels = drawer.model.season_levels(level_rng, division, draw_rtg, c)
         out = absences.draw(out_rng, c) if absences else {}
+        if outside:
+            outside.levels = drawer.model.season_levels(level_rng_o, division, outside.rtg, c)
+            outside.out = absences_o.draw(out_rng_o, c) if absences_o else {}
         _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out)
         done += c
 

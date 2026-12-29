@@ -285,7 +285,7 @@ try { var t = localStorage.getItem("theme");
   2027 invitation rules aren't published, so it is modelled as an ordinary US
   stop.</p>
 
-  <p><b>EuroTour scoring is published and used as is:</b> eight events in three
+  <p><b>EuroTour scoring is published and used as is:</b> nine events in three
   categories, each with a fixed win value and number of counted results:</p>
 
   <table class="table-ledger">
@@ -293,16 +293,18 @@ try { var t = localStorage.getItem("theme");
     <tbody>
       <tr><td>1</td><td>250</td><td>European Disc Golf Championships, European Open</td><td class="num">best 1 of 2</td><td class="num">250</td></tr>
       <tr><td>2</td><td>200</td><td>both European Elite Series stops, the Pärnu Open</td><td class="num">best 2 of 3</td><td class="num">400</td></tr>
-      <tr><td>3</td><td>150</td><td>RPM Open, Turku Open, your National Championship</td><td class="num">all 3</td><td class="num">450</td></tr>
+      <tr><td>3</td><td>150</td><td>RPM Open, Turku Open, Latvian Open, your National Championship</td><td class="num">best 3 of 4</td><td class="num">450</td></tr>
     </tbody>
   </table>
 
   <p>Six counted results and 1,100 points for a perfect season, matching the
   DGPT's own figure. Category 1 is the only place to bank 250, and only once:
   winning both the European Championships and the European Open is worth no
-  more than winning one. Category 3 drops nothing, a floor for a player who
-  can't travel. The 2028 cards are published too: a Full Tour Card to the top 6
-  MPO / 3 FPO, a EuroTour Card through 24th / 12th.</p>
+  more than winning one. Category 3 drops one result at most, a floor for a
+  player who can't travel. The announcement had three events there and counted
+  all three; the Latvian Open came later, and we assume three still count. The
+  2028 cards are published too: a Full Tour Card to the top 6 MPO / 3 FPO, a
+  EuroTour Card through 24th / 12th.</p>
 
   <p><b>Assumed on the EuroTour tab.</b> Only each category's win value is
   published, so the rest of the curve is ours: the DGPT per-place curve, scaled
@@ -322,6 +324,12 @@ try { var t = localStorage.getItem("theme");
   adds an outside field drawn from the rest of the standings; nowhere else can
   it. Read the table as how the players we can see would fare, not as the
   field.</p>
+
+  <p><b>Everything else is the main forecast's model:</b> the same ratings,
+  spread, good and bad seasons, long absences and players who don't come back,
+  for the outside field too. How hard the course is counts at the Turku Open and
+  the three shared stops. The other events have none we can use: the tour has not
+  played there since 2022, or, in Tampere, only as half of a two-course event.</p>
 
   <p><b>Displacement is not modelled.</b> A European who already holds a Full
   Tour Card through the DGPT standings passes their EuroTour Card down, and a
@@ -363,6 +371,7 @@ try { var t = localStorage.getItem("theme");
       <tr><td class="changelog-date">Dec 29</td><td><b>What if estimates winnings.</b> A new Winnings figure: the season's average prize money for your rating and schedule, at what each place paid in 2026.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Fixed: What if was too generous about winning the Cup.</b> Since season-long form joined the model, your invented player brought a good season to the Cup but their rivals didn't, and taking a seed removed its holder instead of moving them down one. For the best ratings that made Win Cup about a quarter too high in MPO and half in FPO. It now matches the full simulation, and counts how hard each course is. Points and qualifying odds were already about right.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Event odds keeps every event.</b> Pick any of the season's events from the list at the top of the tab. A finished one keeps its charts, and its final board as last recorded, instead of dropping off when the next one starts. Under Season, 2026 has them from Worlds on, which is when recording began.</td></tr>
+      <tr><td class="changelog-date">Dec 29</td><td><b>The EuroTour uses all of the main forecast's model.</b> It already had most of it. Now the players from outside Europe at the three shared stops also have good and bad seasons and years off, and the Turku Open is played on its own course. Tour Card odds moved by less than a point. The page also said all three category 3 results count; there are four events there now, and we count the best three.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Pick the weekends you can travel.</b> Both planners have a "When": choose the first and last weekend, or open the calendar and tap weekends or whole months on and off. No trip uses a weekend that is off. Your weekends stay on your device.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Fixed: the Tour planner showed nothing once you set a home.</b> And the tabs now sit above the title, so they stay in one place as you switch between them.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>Skip an event in either planner.</b> If one isn't for you, say it doesn't offer your division, tap "skip" under it in a trip and the planner fills the weekend with something else. Skipped events are listed with the controls, where you can bring them back. The list stays on your device.</td></tr>
