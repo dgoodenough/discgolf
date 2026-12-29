@@ -159,6 +159,8 @@ the source note too.
 - [x] **Site copy review** — how-it-works ~31% shorter, one name per concept.
 - [x] **2027 schedule from dgpt.com** — Cherry Blossom, Krokhol, Maple Hill renames; Latvian Open added; DGPT+ and playoffs default to 4 rounds.
 - [x] **Preseason fixes** — leverage grid crash on JomezPro events, preseason contender pool, no dead links for placeholder events.
+- [x] **Live loop starts the day before** — and refreshes at 20,000 seasons during play; hand-off tested on GitHub (#107).
+- [x] **Site tests** — `tests/js/`: every tab in a browser over bundles from the real exporter, and the browser's simulations held to the pipeline's; gates every PR.
 
 ---
 

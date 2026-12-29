@@ -254,6 +254,35 @@ for players who are probably under 18, `ageest.ADULT`), and a bundle where no pl
 one gets no column. A column whose `get` returns `null` sorts that row last
 in either direction.
 
+## Tests
+
+`tests/js/` tests the site against bundles the real pipeline writes for a small
+made-up 2027 season, at three moments: `preseason`, `live` (an event in
+progress) and `playoffs`. So a field renamed in `dgpt/export.py` but not here,
+or the other way round, fails. Two steps, ~10s and ~30s:
+
+```
+export SITE_BUNDLES=/tmp/site-bundles
+python -m pytest tests/js/make_bundles.py -q
+node --test tests/js/*.test.mjs
+```
+
+Node 22.7 or later. The browser tests need Playwright: an installed one, or
+`npm ci --prefix tests/js` with `BROWSER_CHANNEL=chrome` to drive your own
+Chrome. That is the tests' only dependency; the site still has none.
+
+| file | holds |
+|---|---|
+| `site.test.mjs` | every tab, both divisions, desktop and phone, live season and 2026 archive: no errors, no `undefined` / `NaN` on the page, no sideways scroll, no request to another site. Then what readers do: search, sort, Back, old links, the row's what-if, sliders, planner, theme, offline |
+| `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
+| `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
+| `planner.test.mjs` | the trip search against trying every trip; the home finder |
+| `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
+
+A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:
+"no column is empty" reads the headers, and wants a reason in `SAME` for one
+that says the same thing for every player.
+
 ## Archived seasons
 
 The **Season** dropdown (`app.js` `buildSeasonSel`) switches the whole site

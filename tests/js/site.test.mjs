@@ -1,0 +1,294 @@
+/* The site, opened in a browser at three moments of a season, on a desktop and
+   on a phone. The first half looks at every tab; the second does what readers
+   do. */
+import assert from "node:assert/strict";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+import { DOCS, MOMENTS, bundle } from "./bundles.mjs";
+import { DESKTOP, NARROW, PHONE, launch, open, serve } from "./browser.mjs";
+
+const VIEWS = ["forecast", "possible", "race", "scorecard", "whatif", "euro", "tour", "am"];
+const ARCHIVED = ["forecast", "possible", "race", "scorecard"];
+const sites = {};
+let browser;
+describe("the site", { concurrency: 4 }, () => {
+
+before(async () => {
+  browser = await launch();
+  for (const m of MOMENTS) sites[m] = await serve(m);
+});
+after(async () => {
+  await browser?.close();
+  await Promise.all(Object.values(sites).map((s) => s.close()));
+});
+
+/* The view is up: its section shows, with something in it that isn't a "Loading…". */
+const shown = (page, view) => page.waitForFunction((v) => {
+  const el = document.querySelector(`#view-${v}`);
+  return !el.hidden && el.innerText.trim().length > 40 && !/^\s*Loading/.test(el.innerText);
+}, view);
+
+async function go(page, view) {
+  const button = page.locator(`#view-seg [data-view=${view}]`);
+  if (!(await button.isVisible())) await page.locator("#view-more").click();
+  await button.click();
+  await shown(page, view);
+}
+
+/* What no view may ever show: a missing field printed as a word, a page wider
+   than the screen, or two tabs at once. */
+async function look(page, where) {
+  await page.waitForTimeout(60);
+  const found = await page.evaluate(() => {
+    const holes = /\b(undefined|NaN|null|Infinity)\b|\[object /;
+    const bad = [];
+    const walk = document.createTreeWalker(document.querySelector("#app"), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) if (holes.test(walk.currentNode.data)) bad.push(walk.currentNode.data.trim().slice(0, 120));
+    for (const el of document.querySelectorAll("#app *")) {
+      for (const a of el.attributes) if (holes.test(a.value)) bad.push(`${el.tagName} ${a.name}="${a.value.slice(0, 120)}"`);
+    }
+    return { bad, wide: document.documentElement.scrollWidth,
+      up: document.querySelectorAll("#main > section:not([hidden])").length };
+  });
+  assert.deepEqual(found.bad.slice(0, 5), [], `${where}: a missing value is on the page`);
+  // not innerWidth: on a phone that grows with a page that is too wide
+  assert.ok(found.wide <= page.viewportSize().width, `${where}: the page is ${found.wide}px wide`);
+  assert.equal(found.up, 1, `${where}: tabs showing`);
+  assert.deepEqual(page.wrong, [], where);
+}
+
+for (const moment of MOMENTS) for (const [device, options] of [["desktop", DESKTOP], ["phone", NARROW]]) {
+  test(`${moment}, ${device}: every tab, both divisions`, async () => {
+    const page = await open(browser, sites[moment], options);
+    await page.goto(sites[moment].url);
+    for (const view of VIEWS) {
+      await go(page, view);
+      await look(page, `mpo ${view}`);
+      if (view === "am") continue;                  // no divisions there
+      await page.locator("[data-div=fpo]").click();
+      await shown(page, view);
+      await look(page, `fpo ${view}`);
+      await page.locator("[data-div=mpo]").click();
+      await shown(page, view);
+    }
+    await page.context().close();
+  });
+}
+
+for (const [device, options] of [["desktop", DESKTOP], ["phone", NARROW]]) {
+  test(`the 2026 archive, ${device}: every tab, both divisions`, async () => {
+    const page = await open(browser, sites.preseason, options);
+    await page.goto(`${sites.preseason.url}#2026`);
+    for (const div of ["mpo", "fpo"]) {
+      await page.locator(`[data-div=${div}]`).click();
+      for (const view of ARCHIVED) {
+        await go(page, view);
+        await look(page, `2026 ${div} ${view}`);
+      }
+    }
+    assert.match(await page.innerText("#archive-note"), /2026 archive/);
+    await page.selectOption("#season-sel", "live");
+    await page.waitForFunction(() => /2027/.test(document.querySelector("#kicker").textContent));
+    await page.context().close();
+  });
+}
+
+/* ---------- what readers do ---------- */
+
+const visit = (name, moment, options, run) => test(name, async () => {
+  const page = await open(browser, sites[moment], options);
+  try {
+    await run(page, sites[moment].url);
+    assert.deepEqual(page.wrong, []);
+  } finally { await page.context().close(); }
+});
+const rows = "#forecast-table tbody tr.expandable";
+
+visit("the table shows every player, with the bundle's own odds", "live", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#mpo/forecast`);
+  await page.waitForSelector(rows);
+  const d = bundle("live/mpo.json");
+  const names = await page.locator(`${rows} .plink`).allInnerTexts();
+  assert.deepEqual([...names].sort(), d.players.map((p) => p.name).sort());
+  const points = await page.locator(rows).evaluateAll((trs) => trs.map((t) => +t.dataset.pdga));
+  const odds = points.map((n) => d.players.find((p) => p.pdga === n).p_champ);
+  assert.deepEqual(odds, [...odds].sort((a, b) => b - a), "not sorted by Cup odds");
+});
+
+/* A field the site reads and the bundle no longer has shows up as a column of
+   zeroes or dashes, not as an error. By the playoffs every column says
+   something, and not the same thing about everybody. */
+const SAME = {                              // columns with one answer for all, and why
+  live: ["Proj. dropped"],                  // too short a season to drop a result
+  playoffs: ["Proj. dropped", "Ivy Hill", "Ivy Hill pts cut"],     // it has been played
+};
+for (const [moment, div] of [["live", "mpo"], ["live", "fpo"], ["playoffs", "mpo"]]) {
+  visit(`no column is empty: ${moment} ${div}`, moment, DESKTOP, async (page, url) => {
+    for (const view of ["forecast", "euro"]) {
+      await page.goto("about:blank");
+      await page.goto(`${url}#${div}/${view}`);
+      await shown(page, view);
+      if (view === "forecast") {
+        await page.locator("#cols-seg button", { hasText: "Advanced" }).click();
+        await page.waitForSelector("#forecast-table .spark svg");
+      }
+      const same = await page.evaluate((v) => {
+        const table = document.querySelector(v === "forecast" ? "#forecast-table" : "#proj-euro-table");
+        const rows = [...table.querySelectorAll("tbody tr.expandable")];
+        return [...table.querySelectorAll("thead th")].flatMap((th, i) =>
+          new Set(rows.map((r) => r.cells[i].innerText.trim() || r.cells[i].innerHTML.replace(/data-pdga="\d+"/g, ""))).size > 1
+            ? [] : [th.innerText.replace(/[▲▼]/, "").trim()]);
+      }, view);
+      assert.deepEqual(same.filter((c) => !SAME[moment].includes(c)), [], view);
+    }
+  });
+}
+
+visit("a live event opens on Event odds; a link still decides", "live", DESKTOP, async (page, url) => {
+  await page.goto(url);
+  await shown(page, "race");
+  assert.match(await page.innerText("#view-race"), /Green Mountain Championship is on now/i);
+  assert.match(await page.innerText("#live-note"), /LIVE now: Green Mountain/);
+  assert.ok(await page.locator("#view-race svg path").count() > 3, "no chart");
+  await page.goto("about:blank");
+  await page.goto(`${url}#mpo/possible`);
+  await shown(page, "possible");
+});
+
+test("between seasons, Event odds does not show last season's event", async (t) => {
+  // the newest recorded race is still 2026's until the first 2027 event
+  const site = await serve("preseason", { "liveodds.json": path.join(DOCS, "archive/2026/data/liveodds.json") });
+  t.after(() => site.close());
+  const page = await open(browser, site);
+  await page.goto(`${site.url}#mpo/race`);
+  await shown(page, "race");
+  const text = await page.innerText("#view-race");
+  assert.match(text, /No event in progress\. Next is Cherry Blossom Open/);
+  assert.doesNotMatch(text, /event \d{4,}/);
+  assert.deepEqual(page.wrong, []);
+  await page.context().close();
+});
+
+visit("opening a player, and changing what they play", "playoffs", DESKTOP, async (page, url) => {
+  const d = bundle("playoffs/mpo.json");
+  const p = d.players.filter((x) => x.p_cut > 0.3 && x.p_cut < 0.8)[0];
+  await page.goto(`${url}#mpo-${p.pdga}`);
+  const cut = page.locator("#wf-cut");
+  await page.waitForFunction(() => !document.querySelector("#wf-cut")?.classList.contains("dim"));
+  const model = await cut.innerText();
+  assert.equal(model, `${Math.round(p.p_cut * 100)}%`);
+  const ticked = page.locator(".wf-box:enabled:checked");
+  while (await ticked.count()) await ticked.first().uncheck();
+  assert.match(await page.innerText("#wf-swing"), /▼/, "staying home cost them nothing");
+  await page.click("#wf-reset");
+  assert.equal(await cut.innerText(), model);
+  await look(page, "an open row");
+  await page.locator(`tr[data-pdga="${p.pdga}"]`).click({ position: { x: 5, y: 5 } });
+  await page.waitForSelector("#wf-cut", { state: "detached" });
+});
+
+visit("finding a player, sorting, and going back", "live", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#fpo/forecast`);
+  await page.waitForSelector(rows);
+  await page.fill("#fc-q", "handley");
+  await page.press("#fc-q", "Enter");
+  await page.waitForSelector("#wf-cut");
+  assert.equal(new URL(page.url()).hash, "#fpo-133547");
+  await page.locator('#forecast-table th[data-key="points"]').click();
+  assert.match(page.url(), /sort=points\.desc/);
+  await go(page, "possible");
+  await go(page, "scorecard");
+  await page.goBack();
+  await shown(page, "possible");
+  await page.goBack();
+  await shown(page, "forecast");
+  assert.match(page.url(), /#fpo.*sort=points\.desc/);
+});
+
+for (const [hash, view, becomes] of [["#mpo/next", "forecast", ""], ["#2027/fpo", "forecast", "#fpo"],
+  ["#1999/mpo", "forecast", ""], ["#2026/mpo/whatif", "forecast", "#2026"], ["#fpo/euro", "euro", "#fpo/euro"]]) {
+  visit(`an old or odd link still opens something: ${hash}`, "preseason", DESKTOP, async (page, url) => {
+    await page.goto(url + hash);
+    await shown(page, view);
+    assert.equal(new URL(page.url()).hash, becomes);
+  });
+}
+
+visit("a phone: players on the first screen, tabs behind More, tips on a tap", "preseason", PHONE, async (page, url) => {
+  await page.goto(url);
+  await page.waitForSelector(rows);
+  const first = await page.locator(rows).first().boundingBox();
+  assert.ok(first.y + first.height < PHONE.viewport.height, `the first player is ${Math.round(first.y)}px down`);
+  assert.equal(await page.locator("[data-view=whatif]").isVisible(), false);
+  await go(page, "whatif");
+  assert.match(await page.innerText("#view-more"), /What if/);
+  await page.locator("#view-whatif [data-tip]").first().tap();
+  assert.ok(await page.locator("#spark-tip").isVisible(), "the explanation did not open");
+  assert.ok((await page.innerText("#spark-tip")).length > 10);
+});
+
+visit("What if follows its sliders", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#mpo/whatif`);
+  const cup = page.locator('.wi-tile[data-key="p_cup_win"] .wi-tile-v');
+  const at = async (end) => {
+    await page.focus("#wi-rating");
+    await page.keyboard.press(end);
+    await page.waitForTimeout(150);
+    return parseFloat((await cup.innerText()).replace(/[<>%]/g, ""));
+  };
+  const [worst, best] = [await at("Home"), await at("End")];
+  assert.ok(best > worst + 5, `Win Cup ${worst}% at the bottom, ${best}% at the top`);
+});
+
+visit("the Tour planner plans from a typed town, and tells nobody", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#mpo/tour`);
+  await shown(page, "tour");
+  const home = page.locator('#view-tour input[role="combobox"]').first();
+  await home.fill("Emporia, KS");
+  await page.locator('#view-tour [role="option"]').first().click();
+  await page.waitForFunction(() => /Emporia/.test(document.querySelector("#view-tour").innerText));
+  await page.waitForSelector("#view-tour svg path");          // the map
+  // page.wrong would hold a request to anywhere else
+});
+
+visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(url);
+  const light = () => page.evaluate(() => document.documentElement.classList.contains("ledger-light"));
+  await page.click("[data-theme=light]");
+  assert.equal(await light(), true);
+  await page.reload();
+  assert.equal(await light(), true);
+  await page.click("[data-theme=dark]");
+  assert.equal(await light(), false);
+});
+
+test("no signal: the last copy, and it says so", async (t) => {
+  const site = await serve("live");
+  t.after(() => site.close());
+  const page = await open(browser, site, { ...DESKTOP, serviceWorkers: "allow" });
+  await page.goto(`${site.url}#mpo/possible`);
+  await shown(page, "possible");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.reload();                              // this one goes through the worker
+  await shown(page, "possible");
+  await page.waitForFunction(async () => !!(await caches.match(new URL("data/mpo.core.json", location.href).href)));
+  await site.close();
+  await page.reload();
+  await shown(page, "possible");
+  await page.waitForFunction(() => /^Offline/.test(document.querySelector("#conn-note").textContent));
+  await page.context().close();
+});
+
+test("the rules page", async () => {
+  for (const options of [DESKTOP, PHONE]) {
+    const page = await open(browser, sites.preseason, options);
+    await page.goto(`${sites.preseason.url}how-it-works.html`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(wide <= options.viewport.width, `${wide}px wide`);
+    assert.deepEqual(page.wrong, []);
+    await page.context().close();
+  }
+});
+
+});

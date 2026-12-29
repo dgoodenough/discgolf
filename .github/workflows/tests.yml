@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "dgpt/**"
+      - "docs/**"
       - "tests/**"
       - ".github/workflows/**"
       - "requirements.txt"
@@ -30,3 +31,29 @@ jobs:
         run: pip install -r requirements.txt pytest==9.1.1
       - name: Run the test suite
         run: python -m pytest tests -q
+
+  # docs/ in a real browser, over bundles the pipeline writes here and now, so
+  # a change to either half that breaks the other stops at the pull request
+  # (docs/CLAUDE.md, "Tests"). Chrome is the runner's own.
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_BUNDLES: ${{ github.workspace }}/../site-bundles
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt pytest==9.1.1
+          npm ci --prefix tests/js --no-audit --no-fund
+      - name: Write the bundles
+        run: python -m pytest tests/js/make_bundles.py -q
+      - name: Test the site
+        run: node --test --test-reporter=spec tests/js/*.test.mjs
