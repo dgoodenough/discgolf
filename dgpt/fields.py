@@ -41,7 +41,7 @@ def eu_tids(season: int | None = None) -> set[int]:
 
 EU_COUNTRIES = {
     "FI", "SE", "EE", "NO", "DK", "LV", "LT", "CZ", "IS", "GB", "DE", "NL",
-    "BE", "FR", "AT", "CH", "PL", "ES", "PT", "IT", "IE", "SK", "HU", "SI",
+    "BE", "FR", "AT", "CH", "PL", "ES", "PT", "IT", "IE", "SK", "HU", "SI", "RS",
 }
 
 NEARBY = {"MPO": 8.0, "FPO": 20.0}     # rating points: how local the cohort prior is, where ratings are given
