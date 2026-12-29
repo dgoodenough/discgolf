@@ -251,6 +251,31 @@ visit("the Tour planner plans from a typed town, and tells nobody", "preseason",
   // page.wrong would hold a request to anywhere else
 });
 
+visit("the Tour planner counts tour events and A-tiers apart", "preseason", PHONE, async (page, url) => {
+  await page.goto(`${url}#mpo/tour`);
+  await shown(page, "tour");
+  // one drawing per setting; the badges are the open trip's events
+  const after = async (act) => {
+    const n = await page.evaluate(() => +(document.querySelector("#tp-results").dataset.drawn || 0));
+    await act();
+    await page.waitForFunction((was) => +document.querySelector("#tp-results").dataset.drawn > was, n);
+    return page.evaluate(() => {
+      const kinds = [...document.querySelectorAll(".tp-trip-block[open] .tp-cat")].map((x) => x.textContent);
+      const at = (id) => +document.querySelector(id).value;
+      return { atiers: kinds.filter((k) => k === "A").length, tour: kinds.filter((k) => k !== "A").length, sliders: [at("#tp-n"), at("#tp-a")] };
+    });
+  };
+  const slide = (id, v) => after(() => page.locator(id).fill(String(v)));
+  await page.waitForSelector(".tp-trip-block[open] .tp-cat");
+  assert.deepEqual(await slide("#tp-a", 0), { atiers: 0, tour: 4, sliders: [4, 0] });
+  assert.deepEqual(await slide("#tp-a", 2), { atiers: 2, tour: 4, sliders: [4, 2] });
+  await after(() => page.click("[data-key=style] [data-v=road]"));
+  const full = await after(() => page.click("#tp-fill"));
+  assert.ok(full.tour > 4 && full.tour === full.sliders[0] && full.atiers === full.sliders[1]);
+  await after(() => page.click("[data-key=set] [data-v=tour]"));
+  assert.equal(await page.isVisible("#tp-a"), false);
+});
+
 visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {
   await page.goto(url);
   const light = () => page.evaluate(() => document.documentElement.classList.contains("ledger-light"));

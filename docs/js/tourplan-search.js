@@ -8,7 +8,11 @@
    `weeks` weekends on the road, in one of two styles — "hub" drives home
    after every event, "road" drives event to event and home at the end. The
    difference weeks - n is the trip's budget of weekends off, spent wherever
-   the calendar makes it cheapest; weeks = n is back-to-back. */
+   the calendar makes it cheapest; weeks = n is back-to-back.
+
+   With A-tiers and tour events (Elite Series, Majors) both in play, a trip
+   has a count of each. One count for the two would fill a trip with A-tiers,
+   which are ten times as many and so always closer together. */
 
 /* A leg has to fit in the days between one event's last round and the next
    one's first, at this many hours behind the wheel a day. Ten is a long day
@@ -77,6 +81,43 @@ function maxFit(ev, M, nv, weeks) {
   return best;
 }
 
+/* The most A-tiers that fit around exactly `tour` tour events in `weeks`
+   weekends: maxFit's longest path, counting the two apart. -1 when that many
+   tour events don't fit at all. */
+function maxFill(ev, M, nv, weeks, tour) {
+  const T = tour + 1, W = weeks + 1, left = toursAfter(ev);
+  // L[(i * T + t) * W + w]: most A-tiers in a chain ending at i with t tour
+  // events, w weekends from first to last
+  const L = new Int16Array(ev.length * T * W).fill(-1);
+  let best = -1;
+  for (let i = 0; i < ev.length; i++) {
+    const e = ev[i], a = isA(e), at = i * T * W;
+    if (1 - a <= tour) L[at + (1 - a) * W + 1] = a;
+    for (let k = 0; k < e.pred.length; k++) {
+      const j = e.pred[k], dw = e.dw[k];
+      if (dw >= weeks || !fits(M[ev[j].v * nv + e.v], ev[j], e)) continue;
+      for (let t = Math.max(1 - a, tour - left[i]); t <= tour; t++) {
+        const from = (j * T + t - (1 - a)) * W, to = at + t * W;
+        for (let w = 1; w + dw <= weeks; w++) {
+          const l = L[from + w];
+          if (l >= 0 && l + a > L[to + w + dw]) L[to + w + dw] = l + a;
+        }
+      }
+    }
+    for (let w = 1; w <= weeks; w++) best = Math.max(best, L[at + tour * W + w]);
+  }
+  return best;
+}
+
+const isA = (e) => (e.cat === "a" ? 1 : 0);
+
+/* For each event, how many weekends after it have a tour event: the most a
+   trip there could still add. */
+function toursAfter(ev) {
+  const wks = [...new Set(ev.filter((e) => !isA(e)).map((e) => e.wk))];
+  return ev.map((e) => wks.filter((wk) => wk > e.wk).length);
+}
+
 /* The cheapest trip from home `h` that plays `n` events within `weeks`
    weekends. A dynamic program over (events played, last event, weekends
    skipped so far): the skipped count is what turns "n events" into "n events
@@ -84,20 +125,29 @@ function maxFit(ev, M, nv, weeks) {
 
    A state is dropped when one with fewer skips reaches the same event as
    cheaply — it can do nothing the cheaper one can't — which is what keeps a
-   generous weekend budget from multiplying the work by it.
+   generous weekend budget from multiplying the work by it. For the same
+   reason a skipped count too low to matter (the weekends left in the season
+   can't use up the budget from there) is rounded up to the highest such one.
+
+   With `atiers`, exactly that many of the n are A-tiers: the A-tiers so far
+   join the state, and a state with too few tour events left ahead of it to
+   finish is never opened.
 
    With `all`, one trip per end event, cheapest first (the itinerary's
    alternatives); without, only the cheapest (the ranking, which asks every
    home). `scratch` is reused across homes so the ranking allocates once. */
-function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null) {
+function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null, atiers = null) {
   const E = ev.length, B = weeks - n, S = B + 1, INF = Infinity;
+  // C: how many A-tier counts a state can have. A state is (event, A-tiers,
+  // skips), at (i * C + a) * S + skips; a row is its (event, A-tiers).
+  const C = (atiers ?? 0) + 1, tour = n - C + 1, R = E * C, RS = C * S;
   if (B < 0 || !E) return [];
   const d = (a, b) => M[a * nv + b];
-  const sc = scratch || newScratch(ev, n, S);
+  const sc = scratch || newScratch(ev, n, S, C);
   // This home's cost for every predecessor edge, INF where the leg doesn't
   // fit (or skips more weekends than the budget has) — fixed across layers,
   // so computed once rather than n times.
-  const { off, pj, skip } = sc.edges;
+  const { off, pj, skip, isa, left } = sc.edges;
   const lc = sc.leg;
   for (let i = 0; i < E; i++) {
     const e = ev[i];
@@ -107,55 +157,74 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null) {
       lc[t] = skip[t] <= B && fits(c, p, e) ? c : INF;
     }
   }
-  // The live states of the current layer as a compact frontier per event:
-  // (skips, cost, slot) for event j at fs[j]..fs[j+1]. Dominance pruning
+  // The live states of the current layer as a compact frontier per row:
+  // (skips, cost, slot) for row j at fs[j]..fs[j+1]. Dominance pruning
   // keeps these to one or two entries each, so a transition walks those
   // rather than every possible skip count.
   let cost = sc.a, next = sc.b;
   const { fo, fc, fat, fs } = sc;
   const compact = (arr) => {
     let w = 0;
-    for (let j = 0; j < E; j++) {
+    for (let j = 0; j < R; j++) {
       fs[j] = w;
       for (let o = 0; o <= B; o++) {
         const c = arr[j * S + o];
         if (c !== INF) { fo[w] = o; fc[w] = c; fat[w] = j * S + o; w++; }
       }
     }
-    fs[E] = w;
+    fs[R] = w;
   };
+  const lastWk = ev[E - 1].wk;
+  // after event i, the k-th from the end: skips below this are all the same
+  const slack = (i, k) => Math.min(B, Math.max(0, B - Math.max(0, lastWk - ev[i].wk - k)));
   cost.fill(INF);
-  for (let i = 0; i < E; i++) cost[i * S] = d(h, ev[i].v);
+  for (let i = 0; i < E; i++) {
+    if (atiers == null || (isa[i] <= atiers && 1 - isa[i] + left[i] >= tour)) {
+      cost[(i * C + (atiers == null ? 0 : isa[i])) * S + slack(i, n - 1)] = d(h, ev[i].v);
+    }
+  }
   compact(cost);
   for (let k = 1; k < n; k++) {
     next.fill(INF);
     const par = sc.par[k - 1];
     for (let i = 0; i < E; i++) {
-      const base = i * S;
+      // the A-tiers this trip can have played by now, k + 1 events in: at
+      // most `tour` of them were tour events, and enough of those are ahead
+      const me = atiers == null ? 0 : isa[i];
+      const a0 = atiers == null ? 0 : Math.max(me, k + 1 - tour);
+      const a1 = atiers == null ? 0 : Math.min(atiers, k + me, k + 1 - tour + left[i]);
+      if (a0 > a1) continue;
+      const lo = slack(i, n - 1 - k);
       for (let t = off[i]; t < off[i + 1]; t++) {
         const c = lc[t];
         if (c === INF) continue;
-        const j = pj[t], sk = skip[t];
-        for (let q = fs[j]; q < fs[j + 1]; q++) {
-          const o = fo[q] + sk;
-          if (o > B) continue;
-          const v = fc[q] + c, at = base + o;
-          if (v < next[at]) { next[at] = v; par[at] = fat[q]; }
+        const sk = skip[t];
+        for (let a = a0; a <= a1; a++) {
+          const j = pj[t] * C + a - me, base = (i * C + a) * S;
+          for (let q = fs[j]; q < fs[j + 1]; q++) {
+            const o = Math.max(lo, fo[q] + sk);
+            if (o > B) break;                               // skips only rise from here
+            const v = fc[q] + c, at = base + o;
+            if (v < next[at]) { next[at] = v; par[at] = fat[q]; }
+          }
         }
       }
       // dominance: more skips at no lower cost is never worth keeping
-      let lo = next[base];
-      for (let o = 1; o <= B; o++) {
-        if (next[base + o] >= lo) next[base + o] = INF;
-        else lo = next[base + o];
+      for (let a = a0; a <= a1; a++) {
+        const base = (i * C + a) * S;
+        let low = next[base];
+        for (let o = 1; o <= B; o++) {
+          if (next[base + o] >= low) next[base + o] = INF;
+          else low = next[base + o];
+        }
       }
     }
     [cost, next] = [next, cost];
     compact(cost);
   }
   const trace = (at) => {
-    const path = [Math.floor(at / S)];
-    for (let k = n - 2; k >= 0; k--) { at = sc.par[k][at]; path.unshift(Math.floor(at / S)); }
+    const path = [Math.floor(at / RS)];
+    for (let k = n - 2; k >= 0; k--) { at = sc.par[k][at]; path.unshift(Math.floor(at / RS)); }
     return path;
   };
   const out = [];
@@ -163,10 +232,10 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null) {
   for (let i = 0; i < E; i++) {
     let iAt = -1, it = INF;
     for (let o = 0; o <= B; o++) {
-      const c = cost[i * S + o];
+      const at = i * RS + (C - 1) * S + o, c = cost[at];
       if (c === INF) continue;
       const total = c + d(ev[i].v, h);
-      if (total < it) { it = total; iAt = i * S + o; }
+      if (total < it) { it = total; iAt = at; }
     }
     if (iAt < 0) continue;
     if (all) out.push({ total: it, path: trace(iAt) });
@@ -180,7 +249,7 @@ function tripsFrom(h, ev, M, nv, n, weeks, style, all = true, scratch = null) {
 /* Buffers for tripsFrom, sized once per settings change and shared by every
    home: the DP layers, the parent pointers, the predecessor edges flattened
    into typed arrays, and the frontier. */
-function newScratch(ev, n, S) {
+function newScratch(ev, n, S, C = 1) {
   const E = ev.length;
   const off = new Int32Array(E + 1);
   for (let i = 0; i < E; i++) off[i + 1] = off[i] + ev[i].pred.length;
@@ -188,11 +257,11 @@ function newScratch(ev, n, S) {
   for (let i = 0; i < E; i++) {
     ev[i].pred.forEach((j, t) => { pj[off[i] + t] = j; skip[off[i] + t] = ev[i].dw[t] - 1; });
   }
-  const N = E * S;
+  const N = E * C * S;
   return { a: new Float64Array(N), b: new Float64Array(N),
            par: Array.from({ length: Math.max(0, n - 1) }, () => new Int32Array(N)),
-           edges: { off, pj, skip }, leg: new Float64Array(off[E]),
-           fo: new Int32Array(N), fc: new Float64Array(N), fat: new Int32Array(N), fs: new Int32Array(E + 1) };
+           edges: { off, pj, skip, isa: ev.map(isA), left: toursAfter(ev) }, leg: new Float64Array(off[E]),
+           fo: new Int32Array(N), fc: new Float64Array(N), fat: new Int32Array(N), fs: new Int32Array(E * C + 1) };
 }
 
 /* The season's span in weekends for this event set: the most a trip could
@@ -202,15 +271,28 @@ function seasonWeeks(ev) {
 }
 
 /* Clamp a request to what the calendar allows: weeks to the season's span,
-   n to the most events that fit in those weeks. Cheap (a few ms), so the page
-   runs it before asking the worker and can set its sliders straight away. */
+   n to the most events that fit in those weeks. Cheap (tens of ms at most), so
+   the page runs it before asking the worker and can set its sliders straight
+   away.
+
+   With both kinds of event in play (set "all") the request is `tour` and
+   `atiers`, and the tour events come first: as many as asked for and fit,
+   then A-tiers in the weekends they leave. */
 function clampQuery(b, q) {
   const ev = prepare(b, q.div, q.set, 52, q.likely);
+  const M = b.minutes, nv = b.venues.length;
   const span = seasonWeeks(ev);
   const weeks = Math.max(MIN_LEN, Math.min(q.weeks, span));
-  const fitMax = maxFit(ev, b.minutes, b.venues.length, weeks);
+  if (q.set === "all") {
+    const tourMax = maxFit(prepare(b, q.div, "tour", 52), M, nv, weeks);
+    const tour = Math.max(0, Math.min(q.tour, tourMax));
+    const atierMax = Math.max(0, maxFill(ev, M, nv, weeks, tour));
+    const atiers = Math.min(atierMax, Math.max(q.atiers, MIN_LEN - tour, 0));
+    return { ...q, weeks, tour, atiers, n: tour + atiers, span, tourMax, atierMax, ev };
+  }
+  const fitMax = maxFit(ev, M, nv, weeks);
   const n = Math.max(Math.min(q.n, fitMax, weeks), Math.min(MIN_LEN, fitMax));
-  return { ...q, weeks, n, span, fitMax, ev };
+  return { ...q, weeks, n, atiers: null, span, fitMax, ev };
 }
 
 /* Whether venue `h` is a home base for this query. A venue only likely
@@ -221,19 +303,19 @@ const isHome = (b, h, likely) => likely || !b.venues[h].est;
 /* Every home's cheapest trip, best first; the top TOP_HOMES come back. */
 function rank(b, q) {
   const c = clampQuery(b, q);
-  const { ev, n, weeks } = c;
+  const { ev, n, weeks, atiers } = c;
   const M = b.minutes, nv = b.venues.length;
   const homes = [];
   if (n >= 1 && ev.length) {
-    const sc = newScratch(ev, n, weeks - n + 1);
+    const sc = newScratch(ev, n, weeks - n + 1, (atiers ?? 0) + 1);
     for (let h = 0; h < nv; h++) {
       if (!isHome(b, h, q.likely)) continue;
-      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style, false, sc);
+      const [best] = tripsFrom(h, ev, M, nv, n, weeks, q.style, false, sc, atiers);
       if (best) homes.push({ h, total: best.total, path: best.path });
     }
   }
   homes.sort((x, y) => x.total - y.total);
-  return { n, weeks, span: c.span, fitMax: c.fitMax, count: homes.length, homes: homes.slice(0, TOP_HOMES) };
+  return { n, tour: c.tour, atiers, weeks, count: homes.length, homes: homes.slice(0, TOP_HOMES) };
 }
 
-export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFit, newScratch, prepare, rank, tripsFrom };
+export { DRIVE_HOURS_PER_DAY, MIN_LEN, clampQuery, dayNum, isHome, maxFill, maxFit, newScratch, prepare, rank, tripsFrom };

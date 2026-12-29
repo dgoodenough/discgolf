@@ -90,7 +90,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   slider move. The playoffs are not sliders — those are earned on points,
   which is half of what is being computed.
 - **Two trip planners.** The **Tour planner** finds where to base a driving
-  trip around the 2027 schedule, and which events to play. The **Am planner**
+  trip around the 2027 schedule, and which events to play: so many Elite
+  Series and Majors, and so many A-tiers around them. The **Am planner**
   (alpha) does the same for sanctioned amateur events, from your own home.
 
 ## The experimental tabs
