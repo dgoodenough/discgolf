@@ -37,6 +37,7 @@ import { km, loadAirports } from "./geo.js";
 import { finderHtml, pointLabel, wireFinder } from "./homefind.js";
 import { drawMap, resetView } from "./planmap.js";
 import { Stars, clashHtml, rowHtml, skipBtn, skipRowHtml, starBtn, wireSkips, wireStars, wireTaps } from "./planstars.js";
+import { Weekends, weeksRowHtml, wireWeeks } from "./planweeks.js";
 import { FLY, NO_ROAD, landAt, legHow, planes, quicker, rowHow, stops, travel } from "./tourplan-fly.js";
 import { DRIVE_HOURS_PER_DAY, MIN_LEN, fits, link, maxFit, pin, starsOf, tripsFrom } from "./tourplan-search.js";
 
@@ -82,7 +83,7 @@ const PROVINCES = Object.fromEntries(`AB Alberta,BC British Columbia,MB Manitoba
   NS Nova Scotia,ON Ontario,PE Prince Edward Island,QC Quebec,SK Saskatchewan,YT Yukon,NT Northwest Territories,NU Nunavut`
   .split(",").map((s) => [s.trim().slice(0, 2), s.trim().slice(3)]));
 const HOME_KEY = "amplan.home";
-const stars = new Stars("amplan.stars"), skips = new Stars("amplan.skips");
+const stars = new Stars("amplan.stars"), skips = new Stars("amplan.skips"), weekends = new Weekends("amplan.weekends");
 
 const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false,
   women: false, playing: "am", travel: "car", to: "" };
@@ -115,6 +116,8 @@ function whereIs(b, i) {
 /* Whether someone playing as this can enter: a Pro-Am event takes both, and a
    women's event only women. */
 const enters = (e) => e.cls !== (cfg.playing === "pro" ? 1 : -1) && (cfg.women || !e.women);
+/* Whether it is on a weekend the reader can travel. */
+const free = (e) => weekends.has(cfg.year, e.wk);
 const womenOnly = (b) => { const ids = new Set(b.women); return (id) => ids.has(id); };
 
 /* Estimated road minutes. Same town (under a km) is no drive at all, not the
@@ -169,7 +172,8 @@ function whyOut(s) {
   if (!e) return "no longer on the calendar";
   if (e.women && !cfg.women) return "women's only";
   if (!enters(e)) return cfg.playing === "pro" ? "amateurs only" : "pros only";
-  return cfg.home && !flying() && e.land !== homeLand(cfg.home, all) ? "needs Fly + rental" : "";
+  if (cfg.home && !flying() && e.land !== homeLand(cfg.home, all)) return "needs Fly + rental";
+  return free(e) ? "" : "not on your weekends";
 }
 const byKey = (key) => all.find((e) => e.key === key) || likely.find((e) => e.key === key);
 
@@ -208,7 +212,7 @@ const roadMin = (b, p, q) => (p.land === q.land ? driveMin(b, p.lat, p.lon, q.la
 let kept = null;
 function problem(b, all, home, likely = []) {
   const src = cfg.likely ? all.concat(likely) : all;
-  const key = JSON.stringify([cfg.year, cfg.playing, cfg.women, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear(), skips.list.map((s) => s.key)]);
+  const key = JSON.stringify([cfg.year, cfg.playing, cfg.women, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear(), skips.list.map((s) => s.key), weekends.out(cfg.year)]);
   if (!kept || kept.key !== key || kept.src !== all) kept = { key, src: all, ...near(b, src, all, home) };
   const { pool, close, ev, M, nv, flown, away, leg } = kept;
   const span = ev.length ? ev[ev.length - 1].wk - ev[0].wk + 1 : MIN_LEN;
@@ -219,9 +223,9 @@ function problem(b, all, home, likely = []) {
 
 function near(b, src, all, home) {
   const at = { ...home, land: homeLand(home, all) }, fly = flying(), skipped = new Set(skips.list.map((s) => s.key));
-  const pool = src.filter((e) => e.year === cfg.year && enters(e) && !skipped.has(e.key) && (!cfg.to || e.region === cfg.to) &&
+  const pool = src.filter((e) => e.year === cfg.year && enters(e) && free(e) && !skipped.has(e.key) && (!cfg.to || e.region === cfg.to) &&
     (fly || e.land === at.land) && tierGroups(e.tier).some((t) => cfg.tiers.has(t)));
-  const fixed = thisYear().map(byKey).filter((e) => e && enters(e) && (fly || e.land === at.land));
+  const fixed = thisYear().map(byKey).filter((e) => e && enters(e) && free(e) && (fly || e.land === at.land));
   const keys = new Set(fixed.map((e) => e.key));
   const byWk = new Map();
   const mins = (p, e) => { const road = roadMin(b, p, e); return fly ? quicker(fleet, p, e, road).min : road; };
@@ -294,7 +298,7 @@ function rangeHtml(id, label, unit, tip) {
    this year for this player. */
 function whereHtml() {
   const n = new Map();
-  for (const e of cfg.likely ? all.concat(likely) : all) if (e.year === cfg.year && enters(e)) n.set(e.region, (n.get(e.region) || 0) + 1);
+  for (const e of cfg.likely ? all.concat(likely) : all) if (e.year === cfg.year && enters(e) && free(e)) n.set(e.region, (n.get(e.region) || 0) + 1);
   if (cfg.to && !n.has(cfg.to)) n.set(cfg.to, 0);
   const name = (r) => STATES[r] || PROVINCES[r] || r;
   const group = (label, rs) => (rs.length ? `<optgroup label="${label}">${rs.sort((x, y) => name(x).localeCompare(name(y))).map((r) =>
@@ -325,6 +329,7 @@ function controlsHtml(b, all, likely) {
       <div class="tp-row"><label class="tp-label" for="am-to">Where to</label>
         <select id="am-to" class="am-to">${whereHtml()}</select></div>
       <div class="tp-row"><span class="tp-label">Style</span>${segHtml("style", STYLES, cfg.style)}</div>
+      ${weeksRowHtml("am-when")}
       ${rangeHtml("am-w", "On the road", "weekends",
         "How many weekends the trip spans, first event to last. Weekends in that span without an event are weekends off.")}
       ${rangeHtml("am-n", "Events", "played",
@@ -398,6 +403,9 @@ function notesHtml(b) {
         day.</li>
       <li>Events for women only are hidden unless you choose to show them. The PDGA's list doesn't mark them, so this goes by
         their names and can miss one.</li>
+      <li>Under <i>When</i>, pick the first and last weekend you can travel, or tap single weekends on and off. No trip has
+        an event on a weekend that is off. An event counts for the weekend nearest its last day, so a Tuesday one goes with the weekend
+        before. Your weekends stay on this device.</li>
       <li>An event under <i>Going to</i> is in every trip, whatever its tier. <i>Skip</i> one, because it doesn't offer your division
         say, and no trip plays it. Both lists stay on this device.</li>
       <li>Events are PDGA-sanctioned, not cancelled, not leagues, and listed as open to you: Am or Pro-Am for amateurs, Pro or
@@ -426,6 +434,16 @@ function syncSliders(span, weeks, n, fitMax, pinned) {
     `${off ? `up to ${plural(off, "weekend")} off` : "back-to-back"} · at most ${fitMax} events fit in ${weeks} weekends`;
 }
 
+/* The sliders and a new choice of weekends: see tourplan.js `refit`. */
+let wanted = { weeks: cfg.weeks, n: cfg.n };
+function refit(b) {
+  wanted ||= { weeks: cfg.weeks, n: cfg.n };
+  Object.assign(cfg, wanted);
+  if (!cfg.home || !cfg.tiers.size || !weekends.out(cfg.year).length) return;
+  const P = problem(b, all, cfg.home, likely);
+  if (P.ev.length && !P.pinned.clash && maxFit(P.ev, P.M, P.nv, Math.max(P.pinned.weeks, Math.min(cfg.weeks, P.span))) < cfg.n) cfg.weeks = Infinity;
+}
+
 function update(b, backToBack = false) {
   const el = $("#am-results");
   if (!cfg.home) {
@@ -442,23 +460,25 @@ function update(b, backToBack = false) {
     calNote.textContent = m ? `${n.toLocaleString()} sanctioned + ${m.toLocaleString()} likely in ${cfg.year}`
       : `no likely repeats for ${cfg.year}`;
   }
+  const picked = weekends.out(cfg.year).length > 0, days = weekends.on(cfg.year).length;
   let P, fitMax;
   for (let guard = 0; guard < 60; guard++) {
     P = problem(b, all, cfg.home, likely);
     if (!P.ev.length || P.pinned.clash) break;
     const weeks = Math.max(MIN_LEN, P.pinned.weeks, Math.min(cfg.weeks, P.span));
     fitMax = maxFit(P.ev, P.M, P.nv, weeks);
-    if (P.pinned.n && fitMax < MIN_LEN) break;
+    if ((P.pinned.n || picked) && fitMax < MIN_LEN) break;
     cfg.weeks = weeks;
     cfg.n = Math.max(Math.min(cfg.n, fitMax, cfg.weeks), Math.min(Math.max(MIN_LEN, P.pinned.n), fitMax));
     if (!(backToBack && cfg.n < cfg.weeks && cfg.n >= MIN_LEN)) break;
     cfg.weeks = cfg.n;
   }
   const there = cfg.to ? ` in ${STATES[cfg.to] || PROVINCES[cfg.to] || cfg.to}` : "";
-  if (!P.ev.length) {
+  const two = picked && days < MIN_LEN;             // the weekends are too few whatever else is set
+  if (!P.ev.length && !two) {
     // nothing to size the sliders by, so they keep what the reader set
     el.innerHTML = `<p class="pv-intro"><b>No matching ${cfg.year} events${esc(there)}${flying() ? "" : ` that you can drive to from ${esc(cfg.home.label)}`}.</b>
-      Try ${flying() ? "" : "Fly + rental, "}more tiers or another ${cfg.to ? "place" : "season"}.</p>`;
+      Try ${picked ? "more weekends, " : ""}${flying() ? "" : "Fly + rental, "}more tiers or another ${cfg.to ? "place" : "season"}.</p>`;
     el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
     return;
   }
@@ -468,6 +488,12 @@ function update(b, backToBack = false) {
       ? clashHtml(P.pinned.clash, (e) => dateRange(iso(e.s), iso(e.f)))
       : i > 0 ? `There isn't time to get from <b>${esc(L[i - 1].name)}</b> to <b>${esc(L[i].name)}</b>${flying() ? "" : " by car: try Fly + rental"}.`
         : "Nothing else connects with the event you're going to: try more tiers."}</p>`;
+    el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
+    return;
+  }
+  if (two || (picked && fitMax < MIN_LEN)) {
+    el.innerHTML = `<p class="pv-intro"><b>No trip fits.</b> ${two ? "Pick at least two weekends under <b>When</b>."
+      : `Fewer than two of these events connect on the ${days} weekends you can travel. Add weekends or tiers, or try Any spacing.`}</p>`;
     el.dataset.drawn = String(+(el.dataset.drawn || 0) + 1);
     return;
   }
@@ -565,6 +591,7 @@ async function renderAmPlan() {
     el.querySelector(`.am-tier[data-t="ES"]`).hidden = cfg.playing !== "pro";
     drawStars();
     drawSkips();
+    drawWeeks();
   };
   const every = [...all, ...likely].map(asStar);
   stars.follow(every);
@@ -574,6 +601,7 @@ async function renderAmPlan() {
     all: () => [...all, ...likely].filter((e) => e.year === cfg.year && enters(e)).map(asStar), why: whyOut, changed: () => starred(), skips,
   });
   const drawSkips = wireSkips(el, "am-skip", skips, { shown: (s) => s.year === cfg.year, changed: () => starred() });
+  const drawWeeks = wireWeeks(el, "am-when", weekends, { year: () => cfg.year, changed: () => { refit(b); refill(); go(); } });
   wireTaps($("#am-results"), stars, skips, (key) => asStar(byKey(key)), starred);
   refill();
 
@@ -587,6 +615,7 @@ async function renderAmPlan() {
       cfg[k] = k === "year" ? +btn.dataset.v : k === "likely" || k === "women" ? btn.dataset.v === "1" : btn.dataset.v;
       if (k === "women") saveWomen();
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === btn));
+      if (k === "year" && wanted) refit(b);         // each season has its own weekends
       refill();
       go();
     })));
@@ -598,12 +627,14 @@ async function renderAmPlan() {
   let frame = 0;
   for (const [id, key] of [["#am-w", "weeks"], ["#am-n", "n"]]) {
     el.querySelector(id).addEventListener("input", (e) => {
+      wanted = null;
       cfg[key] = +e.target.value;
       $(`${id}-out`).textContent = e.target.value;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => go());
     });
   }
+  el.querySelectorAll(".tp-fit button").forEach((x) => x.addEventListener("click", () => { wanted = null; }));
   el.querySelector("#am-b2b").addEventListener("click", () => { cfg.weeks = cfg.n; go(true); });
   el.querySelector("#am-any").addEventListener("click", () => { cfg.weeks = Infinity; go(); });
   el.querySelector("#am-fill").addEventListener("click", () => { cfg.n = Infinity; go(); });
@@ -617,6 +648,7 @@ async function renderAmPlan() {
       go();
     },
   });
+  if (wanted && weekends.out(cfg.year).length) refit(b);
   go();
 }
 
