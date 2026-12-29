@@ -5,14 +5,18 @@
    data/tourplan.json by dgpt/tourplan.py. Nothing is simulated: every number
    on the tab is a sum of drive legs a reader could check on a map.
 
-   The question has five knobs and one answer per home town:
+   The question has six knobs and one answer per home town:
 
      events     which slice of the calendar a player can enter — Elite Series
                 plus Majors (a tour card), that plus every A-tier, or A-tiers
                 only (no tour card)
      style      "home base": drive home after every event and out again to the
                 next; "road trip": event to event, home only at the end
-     played     how many events the trip plays
+     played     how many events the trip plays: Elite Series and Majors, or
+                A-tiers in the A-tiers-only slice
+     a-tiers    with everything in play, how many A-tiers to add to those.
+                The tour events come first when weekends run short, as they
+                do for a touring pro; the A-tiers fill the gaps
      on road    how many weekends the trip spans, first event to last. The
                 difference is the trip's weekends off, spent wherever the
                 calendar makes the driving cheapest; equal is back-to-back
@@ -57,9 +61,10 @@ const ALT_TRIPS = 5;
    come back well inside it and a flash of status text would be noise. */
 const BUSY_MS = 150;
 
-/* home: a venue index, or null for the best home base; custom: a home that
+/* n: the events played, less the A-tiers added to them (`atiers`, in play
+   only when the set is "all"). home: a venue index, or null for the best home base; custom: a home that
    is not a routed town ({ label, lat, lon }), which wins over `home`. */
-const cfg = { set: "all", style: "hub", n: 5, weeks: 6, home: null, custom: null, likely: false };
+const cfg = { set: "all", style: "hub", n: 4, atiers: 1, weeks: 6, home: null, custom: null, likely: false };
 const HOME_KEY = "tourplan.home";
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
@@ -72,6 +77,19 @@ async function loadTour() {
   }
   return bundle;
 }
+
+const mixed = () => cfg.set === "all";
+
+/* The settings as the search wants them. */
+const query = (div, over = {}) => {
+  const c = { ...cfg, ...over };
+  return { div, set: c.set, style: c.style, weeks: c.weeks, likely: c.likely,
+    ...(mixed() ? { tour: c.n, atiers: c.atiers } : { n: c.n }) };
+};
+
+/* "4 Elite + Majors and 1 A-tier", or "5 events" when only one kind is in play. */
+const played = (res) => (res.atiers == null ? `${res.n} events`
+  : [res.tour && `${res.tour} Elite + Majors`, res.atiers && plural(res.atiers, "A-tier")].filter(Boolean).join(" and "));
 
 const CAT = { elite: "Elite", major: "Major", a: "A" };
 const pdgaUrl = (id) => `https://www.pdga.com/tour/event/${id}`;
@@ -219,7 +237,7 @@ function segHtml(key, opts, cur) {
 }
 
 function rangeHtml(id, label, unit, tip) {
-  return `<div class="tp-row"><label class="tp-label" for="${id}">${label}
+  return `<div class="tp-row" id="${id}-row"><label class="tp-label" for="${id}"><span id="${id}-name">${label}</span>
       <span class="wi-of" ${tipAttrs(tip)}>?</span></label>
     <input class="wi-range tp-range" type="range" id="${id}" min="${MIN_LEN}" max="${MIN_LEN}" step="1"
       value="${MIN_LEN}" aria-describedby="${id}-out">
@@ -242,11 +260,13 @@ function controlsHtml(b, div) {
         "How many weekends the trip spans, from the first event to the last. Any weekend in that span without an event is a weekend off.")}
       ${rangeHtml("tp-n", "Events", "played",
         "How many events you play. It can't exceed the weekends on the road — one event a weekend — or the most this calendar fits in them.")}
+      ${rangeHtml("tp-a", "A-tiers", "added",
+        "How many A-tiers to play as well, in the weekends the Elite Series and Majors leave open.")}
       <div class="tp-row tp-fit"><span class="tp-label"></span>
         <span id="tp-fit-note" class="tp-unit"></span>
         <button type="button" class="tp-max" id="tp-b2b" ${tipAttrs("Shrink the weekends on the road to the events played: no weekends off")}>Back-to-back</button>
         <button type="button" class="tp-max" id="tp-any" ${tipAttrs("Open the weekends on the road to the whole season, so events can be spaced any distance apart")}>Any spacing</button>
-        <button type="button" class="tp-max" id="tp-fill" ${tipAttrs("Play as many events as fit in these weekends — with Any spacing, the whole season's worth")}>Fill</button></div>
+        <button type="button" class="tp-max" id="tp-fill" ${tipAttrs("Play as many events as fit in these weekends, Elite Series and Majors first — with Any spacing, the whole season's worth")}>Fill</button></div>
       <div class="tp-row tp-home-row-ctl"><label class="tp-label" for="tp-home">Your home</label>
         ${finderHtml("tp-home", homeValue, "ZIP, town or address; empty = the best home base")}
         <button type="button" class="tp-max" id="tp-best" ${homeValue ? "" : "hidden"}
@@ -277,7 +297,7 @@ function homesHtml(b, ev, res) {
       <td class="tp-trip t1">${tripCell(path, ev)}</td></tr>`;
   }).join("");
   return `<div class="pv-panel">
-    <div class="pv-head"><h2>Best home bases</h2><span class="pv-form">${res.n} events in ≤${res.weeks} weekends</span></div>
+    <div class="pv-head"><h2>Best home bases</h2><span class="pv-form">${played(res)} in ≤${res.weeks} weekends</span></div>
     <div class="pv-body">
       <p class="pv-lede">All ${res.count} towns that can make this trip, ranked by the total driving of each one's best
         trip; the top ${res.homes.length} are listed. Tap a town for its itinerary and runner-up trips${cfg.home == null ? "; the top town's is below" : ""}.${cfg.likely
@@ -305,7 +325,7 @@ function itineraryHtml(b, G, ev, res, alts) {
   if (!alts.length) {
     return `<div class="pv-panel" id="tp-itin"><div class="pv-head"><h2>From ${home}</h2></div>
       <div class="pv-body"><div class="pm-host" id="tp-map"></div>
-        <p class="pv-lede">No ${res.n}-event trip within ${res.weeks} weekends fits from here.</p></div></div>`;
+        <p class="pv-lede">No trip with ${played(res)} within ${res.weeks} weekends fits from here.</p></div></div>`;
   }
   const blocks = alts.map((t, k) => {
     const S = stops(t, h, ev, M, nv, cfg.style);
@@ -384,13 +404,15 @@ function notesHtml(b) {
   const lk = m.likely && m.likely.n ? m.likely : null;
   return `<p class="pv-intro">The DGPT's 2027 calendar and the PDGA's 2027 A-tiers, with <b>real road times</b> between venue towns. Pick
     the events you can enter, how you travel, how many weekends you'll be on the road and how many events you'll
-    play, and the planner finds the trip with the least driving from every town on the calendar.</p>
+    play of each kind, and the planner finds the trip with the least driving from every town on the calendar.</p>
     <details class="tp-notes"><summary>What this assumes</summary><ul>
       <li>Drive times are OpenStreetMap road routing (OSRM), routed ${m.routed || "recently"}. They run
         long: interstate legs come out about 20% longer than Google Maps quotes, so use the totals for ranking,
         not for planning fuel stops.</li>
       <li>A leg must fit between one event's last day and the next event's first at ${DRIVE_HOURS_PER_DAY} hours of
         driving a day. In <i>Home base</i> style that includes the detour home.</li>
+      <li>With A-tiers in play you choose how many of each kind to play. When weekends run short, Elite Series and
+        Majors keep their places and A-tiers give way.</li>
       <li>Weekends off fall wherever they make the driving cheapest. In <i>Road trip</i> style you stay out
         through them; the planner doesn't send you home for an empty weekend.</li>
       <li>Home bases are the ${b.venues.filter((v) => !v.est).length} towns that host a drivable event, dense enough that the nearest
@@ -409,35 +431,50 @@ function notesHtml(b) {
     </ul></details>`;
 }
 
-/* Put both sliders on the clamped settings: weekends up to the season's
-   span, events up to the most that fit in those weekends. */
+/* Put the sliders on the clamped settings: weekends up to the season's span,
+   events up to the most that fit in those weekends, A-tiers up to the most
+   that fit around those events. */
 function syncSliders(c) {
   const w = $("#tp-w"), n = $("#tp-n");
   if (!w || !n) return;
   w.max = String(Math.max(MIN_LEN, c.span));
   w.value = String(c.weeks);
   $("#tp-w-out").textContent = String(c.weeks);
-  n.max = String(Math.max(MIN_LEN, c.fitMax));
-  n.value = String(c.n);
-  n.disabled = c.fitMax <= MIN_LEN;
-  $("#tp-n-out").textContent = String(c.n);
+  const set = (el, min, max, v) => {
+    el.min = String(min);
+    el.max = String(Math.max(min, max));
+    el.value = String(v);
+    el.disabled = max <= min;
+    $(`#${el.id}-out`).textContent = String(v);
+  };
+  const mix = mixed();
+  $("#tp-n-name").textContent = { all: "Elite + Majors", tour: "Elite + Majors", atier: "A-tiers" }[cfg.set];
+  $("#tp-a-row").hidden = !mix;
+  if (mix) {
+    set(n, 0, c.tourMax, c.tour);
+    set($("#tp-a"), Math.max(0, MIN_LEN - c.tour), c.atierMax, c.atiers);
+  } else set(n, MIN_LEN, c.fitMax, c.n);
   const off = c.weeks - c.n;
-  $("#tp-fit-note").textContent =
-    `${off ? `up to ${plural(off, "weekend")} off` : "back-to-back"} · at most ${c.fitMax} events fit in ${c.weeks} weekends`;
+  $("#tp-fit-note").textContent = `${off > 0 ? `up to ${plural(off, "weekend")} off` : "back-to-back"} · ` + (mix
+    ? `at most ${c.tourMax} Elite + Majors fit in ${c.weeks} weekends, and ${plural(c.atierMax, "A-tier")} beside your ${c.tour}`
+    : `at most ${c.fitMax} events fit in ${c.weeks} weekends`);
 }
 
 /* A settings change: clamp on the page (cheap) so the sliders answer at
    once, then rank in the worker and draw when the answer comes back. */
 function update(b, div, backToBack = false) {
-  const likely = cfg.likely;
-  let c = clampQuery(b, { div, set: cfg.set, style: cfg.style, n: cfg.n, weeks: cfg.weeks, likely });
+  let c = clampQuery(b, query(div));
   // Back-to-back pins weekends to events; when the calendar can't fit that
   // many in a row, the event count clamps down and the weekends follow it.
+  // Tour events that don't fit are replaced by A-tiers, where those are in play.
   while (backToBack && c.n < c.weeks && c.n >= MIN_LEN) {
-    c = clampQuery(b, { div, set: cfg.set, style: cfg.style, n: c.n, weeks: c.n, likely });
+    const filled = mixed() ? clampQuery(b, query(div, { n: c.tour, atiers: c.weeks - c.tour, weeks: c.weeks })) : c;
+    if (filled.n > c.n) { c = filled; continue; }
+    c = clampQuery(b, query(div, { n: mixed() ? c.tour : c.n, atiers: c.atiers, weeks: c.n }));
   }
   cfg.weeks = c.weeks;
-  cfg.n = c.n;
+  cfg.n = mixed() ? c.tour : c.n;
+  if (mixed()) cfg.atiers = c.atiers;
   syncSliders(c);
   const el = $("#tp-results");
   if (c.n < MIN_LEN) {
@@ -451,7 +488,7 @@ function update(b, div, backToBack = false) {
     el.classList.remove("tp-busy");
     draw(b, div, c.ev, res);
   };
-  requestRank({ div, set: cfg.set, style: cfg.style, n: c.n, weeks: c.weeks, likely });
+  requestRank(query(div));
 }
 
 let last = null;  // the last ranking drawn, so picking a home doesn't re-rank
@@ -463,12 +500,12 @@ function draw(b, div, ev, res) {
   if (!res.homes.length) {
     el.innerHTML = `<div class="pv-panel"><div class="pv-body"><p class="pv-lede"><b>No trip fits.</b>
       ${cfg.style === "hub"
-        ? "No home base can fit these events in these weekends with a drive home between each — try Road trip, more weekends or fewer events."
+        ? `No home base can fit these events in these weekends with a drive home between each — try Road trip, more weekends or fewer ${cfg.atiers && mixed() ? "A-tiers" : "events"}.`
         : "Try more weekends or fewer events."}</p></div></div>`;
     return;
   }
   const G = homeGeom(b, res);
-  const alts = alternatives(tripsFrom(G.h, ev, G.M, G.nv, res.n, res.weeks, cfg.style), ev);
+  const alts = alternatives(tripsFrom(G.h, ev, G.M, G.nv, res.n, res.weeks, cfg.style, true, null, res.atiers), ev);
   el.innerHTML = homesHtml(b, ev, res) + itineraryHtml(b, G, ev, res, alts);
   mapTrip(b, div, G, ev, res, alts, 0);
   el.querySelectorAll(".tp-trip-block").forEach((d, k) => d.addEventListener("toggle", () => {
@@ -515,7 +552,7 @@ function mount(b, div) {
   // a drag fires input on every step; coalesce to one update per frame, and
   // the worker drops whatever a newer step superseded
   let frame = 0;
-  for (const [id, key] of [["#tp-w", "weeks"], ["#tp-n", "n"]]) {
+  for (const [id, key] of [["#tp-w", "weeks"], ["#tp-n", "n"], ["#tp-a", "atiers"]]) {
     el.querySelector(id).addEventListener("input", (e) => {
       cfg[key] = +e.target.value;
       $(`${id}-out`).textContent = e.target.value;
@@ -523,9 +560,12 @@ function mount(b, div) {
       frame = requestAnimationFrame(() => update(b, div));
     });
   }
-  el.querySelector("#tp-b2b").addEventListener("click", () => { cfg.weeks = cfg.n; update(b, div, true); });
+  el.querySelector("#tp-b2b").addEventListener("click", () => {
+    cfg.weeks = cfg.n + (mixed() ? cfg.atiers : 0);
+    update(b, div, true);
+  });
   el.querySelector("#tp-any").addEventListener("click", () => { cfg.weeks = Infinity; update(b, div); });
-  el.querySelector("#tp-fill").addEventListener("click", () => { cfg.n = Infinity; update(b, div); });
+  el.querySelector("#tp-fill").addEventListener("click", () => { cfg.n = Infinity; if (mixed()) cfg.atiers = Infinity; update(b, div); });
   update(b, div);
 }
 

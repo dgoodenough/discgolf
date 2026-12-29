@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { DOCS, bundle, seed } from "./bundles.mjs";
-import { DRIVE_HOURS_PER_DAY, clampQuery, maxFit, prepare, rank, tripsFrom } from "../../docs/js/tourplan-search.js";
+import { DRIVE_HOURS_PER_DAY, clampQuery, maxFill, maxFit, prepare, rank, tripsFrom } from "../../docs/js/tourplan-search.js";
 import { albers, km, loadTowns, loadZips, search } from "../../docs/js/geo.js";
 
 /* A small made-up season: towns on a line of drives, events on nearby weekends. */
@@ -18,17 +18,21 @@ function madeUp() {
   return { minutes, venues: Array.from({ length: towns }, () => ({})),
     events: Array.from({ length: events }, () => {
       const wk = pick(6), starts = pick(2);
-      return { v: pick(towns), wk, start: day(7 * wk + starts), end: day(7 * wk + 2), cat: "elite", mpo: true };
+      return { v: pick(towns), wk, start: day(7 * wk + starts), end: day(7 * wk + 2), cat: pick(2) ? "elite" : "a", mpo: true };
     }) };
 }
 
-/* Every trip of `n` events in `weeks` weekends from home h, the slow way. */
-function tryEverything(ev, M, nv, h, n, weeks, style) {
+/* Every trip of `n` events in `weeks` weekends from home h, the slow way;
+   with `atiers`, only those with exactly that many A-tiers. */
+function tryEverything(ev, M, nv, h, n, weeks, style, atiers = null) {
   let best = Infinity;
   const leg = (p, e) => (style === "hub" ? M[p.v * nv + h] + M[h * nv + e.v] : M[p.v * nv + e.v]);
   const go = (path, cost) => {
     const last = path.at(-1);
-    if (path.length === n) { best = Math.min(best, cost + M[last.v * nv + h]); return; }
+    if (path.length === n) {
+      if (atiers == null || path.filter((e) => e.cat === "a").length === atiers) best = Math.min(best, cost + M[last.v * nv + h]);
+      return;
+    }
     for (const e of ev) {
       if (e.wk <= last.wk || e.s <= last.f || e.wk - path[0].wk + 1 > weeks) continue;
       const c = leg(last, e);
@@ -59,6 +63,51 @@ test("the trip search finds what trying every trip finds", () => {
     }
   }
   assert.ok(found > 500, "too few trips to mean anything");
+});
+
+test("a trip with so many tour events and so many A-tiers is the cheapest such trip", () => {
+  seed(4);
+  let found = 0;
+  for (let k = 0; k < 40; k++) {
+    const b = madeUp(), nv = b.venues.length, ev = prepare(b, "mpo", "all", 52);
+    for (const weeks of [3, 6]) for (let tour = 0; tour <= weeks; tour++) {
+      let most = -1;
+      for (let atiers = 0; tour + atiers <= weeks; atiers++) {
+        if (tour + atiers === 0) continue;
+        for (const style of ["road", "hub"]) for (const h of [0, 3]) {
+          const want = tryEverything(ev, b.minutes, nv, h, tour + atiers, weeks, style, atiers);
+          const [got] = tripsFrom(h, ev, b.minutes, nv, tour + atiers, weeks, style, true, null, atiers);
+          assert.equal(got?.total ?? Infinity, want, `season ${k}: ${tour} + ${atiers} in ${weeks} weekends, ${style}`);
+          if (!got) continue;
+          assert.equal(got.path.filter((i) => ev[i].cat === "a").length, atiers);
+          found++;
+          if (style === "road") most = atiers;
+        }
+      }
+      if (tour) assert.equal(maxFill(ev, b.minutes, nv, weeks, tour), most, `season ${k}: most A-tiers beside ${tour} in ${weeks}`);
+    }
+  }
+  assert.ok(found > 500, "too few trips to mean anything");
+});
+
+test("tour events keep their places when weekends run short, and A-tiers give way", () => {
+  const b = bundle("preseason/tourplan.json");
+  const ask = (q) => clampQuery(b, { div: "mpo", set: "all", style: "road", likely: false, ...q });
+  const season = ask({ weeks: Infinity, tour: Infinity, atiers: Infinity });
+  assert.equal(season.tour, season.tourMax);
+  assert.ok(season.atiers > 0 && season.atiers === season.atierMax);
+  let before = 0;
+  for (const weeks of [4, 8, 12, season.weeks]) {
+    const c = ask({ weeks, tour: Infinity, atiers: 3 });
+    assert.equal(c.tour, clampQuery(b, { div: "mpo", set: "tour", weeks, n: 99 }).fitMax);
+    assert.ok(c.tour >= before && c.atiers <= 3 && c.n <= c.weeks);
+    before = c.tour;
+    const r = rank(b, c);
+    assert.ok(r.homes.length > 0 && r.homes.every((h) => h.path.filter((i) => c.ev[i].cat === "a").length === c.atiers));
+  }
+  // adding A-tiers never costs a tour event
+  for (const atiers of [0, 2, 20]) assert.equal(ask({ weeks: 12, tour: 6, atiers }).tour, 6);
+  assert.equal(ask({ weeks: 6, tour: 0, atiers: 0 }).atiers, 2);
 });
 
 test("the real calendar: homes come back cheapest first, and a request is cut to what fits", () => {

@@ -32,7 +32,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
 | `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json`; the "+ Likely repeats" mode plays its `likely` events |
 | `amplan.js` | the Am planner tab (alpha): every sanctioned amateur event, one home at a time, estimated drive times; reuses `tourplan-search`; the "+ Likely repeats" mode adds its `likely` rows |
-| `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js` |
+| `tourplan-search.js` | the planner's search (events played within weekends on the road, per home town); no imports, so it also runs in `tourplan-worker.js`. With A-tiers in play a trip has exact counts of tour events and A-tiers, and `clampQuery` gives the tour events the weekends first |
 | `geo.js` | the projection the planners' map is drawn in and the offline look-up behind the home finder (ZIP codes, towns, addresses read for their ZIP or "Town, ST"), over `geo/*.json`; no imports, no DOM |
 | `homefind.js` | the home finder both planners share: one combobox for a ZIP, town or address, plus "Use my location" |
 | `planmap.js` | the planners' SVG map: home, the open trip as a numbered route, the events in play, the Tour planner's home bases; "Set home on map" |
@@ -276,7 +276,7 @@ Chrome. That is the tests' only dependency; the site still has none.
 | `site.test.mjs` | every tab, both divisions, desktop and phone, live season and 2026 archive: no errors, no `undefined` / `NaN` on the page, no sideways scroll, no request to another site. Then what readers do: search, sort, Back, old links, the row's what-if, sliders, planner, theme, offline |
 | `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
 | `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
-| `planner.test.mjs` | the trip search against trying every trip; the home finder |
+| `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart too; the home finder |
 | `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
 
 A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:
