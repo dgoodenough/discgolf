@@ -94,6 +94,8 @@ def _keep(moment: str) -> None:
     events += [{**ev, "tournament_id": "200", "tournament_name": "Pro Stop", "class": "Pro", "tier": "ES", "city": "Emporia",
                 "state_prov": "KS", "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 18),
                 "end_date": w27._day(22 + 7 * 18)}]
+    events += [{**ev, "tournament_id": "201", "tournament_name": "Emporia Ladies Open", "city": "Emporia", "state_prov": "KS",
+                "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 19), "end_date": w27._day(20 + 7 * 19)}]
     (export.DOCS_DATA / "amplan.json").write_text(json.dumps(amplan.bundle(events, [year, year + 1])))
     to = Path(OUT) / moment
     shutil.rmtree(to, ignore_errors=True)

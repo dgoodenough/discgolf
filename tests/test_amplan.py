@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from dgpt import amplan, config, repeats
+from dgpt import amplan, config, repeats, womens
 
 
 def ev(**kw):
@@ -135,3 +135,32 @@ def test_build_pulls_missing_history_once(paths, monkeypatch):
     amplan.build([2026, 2027], today=dt.date(2026, 12, 28))
     assert calls == [[2026, 2027], [2025], [2026, 2027]]   # 2025 cached after the first run
     assert (paths / "events_2025.json").exists()
+
+
+@pytest.mark.parametrize("name,want", [
+    ("8th Annual Emporia Ladies Open presented by Dynamic Discs", True),
+    ("Oregon Women’s Series #3- Heyday at Hornings presented by All Day Disc Golf", True),
+    ("WGE - The Dogwood Open", True), ("Bucks and Does (WGE)", True), ("2026 Crocus Crush CWE & WGE", True),
+    ("CDGC + WGE Queens of the Chains (CEP Charity - Rated)", True), ("Femme Flex", True),
+    ("Buffalo Mountain Throw Pink Takeover - Women's Singles", True),
+    ("2026 PDGA United States Women's Disc Golf Championships", True),
+    # open events run beside a women's one, for it, or with women's as one division
+    ("Grandview Classic +WGE", False), ("Vivian Arend presents Crush the Kootenays, Series 2: Creston +CWE", False),
+    ("The Maine State Championships - USDGC & Throw Pink Q", False),
+    ("Wayne County Open - MA1, MA3, Am Women", False), ("The Sanford Open - MA2, MA4, MPO, FPO", False),
+    ("Dayton Disc Golf Women’s Global Fundraiser Flex", False), ("Kings and Queens Classic Vol.III", False),
+    ("MX Disc Golf presents: Throw Together in support of International Women’s Day 2026", False),
+    # and names that only look like it
+    ("Queen City Classic Flex - Kilborne", False), ("Clash At The Dam", False), ("Five Sisters Fall Open 2026", False),
+    ("Luke I am your Father's Day Flex presented by Chicks Chasing Chains", False),
+    ("Prodigy Star Series VI Sponsored by Chick-fil-A - #2 Westside", False),
+    ("Spring Open presented by Lady Luck Discs", False), ("Another Round Dallas Open", False),
+])
+def test_womens_only_by_name(name, want):
+    assert womens.only(name) is want
+
+
+def test_bundle_lists_the_womens_events():
+    b = amplan.bundle([ev(), ev(tournament_id="2", tournament_name="Emporia Ladies Open"),
+                       ev(tournament_id="3", tournament_name="WGE Oslo", country="Norway")], [2026, 2027])
+    assert b["women"] == [2, 3] and len(b["events"]) == 2      # listed, not dropped: the page asks

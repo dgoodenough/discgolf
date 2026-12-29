@@ -121,6 +121,11 @@ island until added.
 `tourscan.py` is the prototype scan that measured all of this (run by
 `.github/workflows/tourscan.yml`, read-only).
 
+`womens.py` says which of those are for women only, by name, because the feed
+has no divisions. The bundle lists their ids as `women` and the page hides
+them unless asked. Unsure means no: a name that also mentions a men's
+division, or adds the event on ("+ WGE"), stays in.
+
 `repeats.py` is both planners' "+ Likely repeats" mode: events held each of
 the two previous years (matched year to year by name, place and weekend; its
 docstring has the bands and how they measured) that have no listing in the

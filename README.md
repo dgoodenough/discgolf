@@ -95,7 +95,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   way, or fly and rent a car, which puts the European stops in reach. The **Am planner**
   (alpha) does the same from your own home for every event the PDGA sanctions,
   anywhere in the world, for amateurs and pros. Flights are estimates of
-  time, not fares.
+  time, not fares. Star the events you are definitely going to, in either, and
+  every trip is planned around them.
 
 ## The experimental tabs
 

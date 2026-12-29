@@ -41,7 +41,7 @@ import datetime as dt
 import json
 import pathlib
 
-from . import config, lands
+from . import config, lands, womens
 
 BUNDLE = config.REPO_ROOT / "docs" / "data" / "amplan.json"
 CACHE = config.CACHE_DIR / "amplan_events.json"
@@ -124,6 +124,9 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
     meta.likely_fields: the id is the last edition's (the page links it), the
     dates are projected, and `held` lists the years it was held.
 
+    `women` lists the ids of events for women only, as far as their names say
+    (dgpt/womens.py): the page leaves those out unless asked.
+
     `lands` gives the land (dgpt/lands.py) of every place that isn't on the
     North American mainland, by place index.
     """
@@ -191,6 +194,7 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
         "more": more,
         "more_likely": more_likely,
         "lands": off,
+        "women": sorted({r[0] for r in [*rows, *more, *likely_rows, *more_likely] if womens.only(r[1])}),
     }
 
 

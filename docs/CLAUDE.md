@@ -154,6 +154,12 @@ would rank. A pick within 1 km of a routed town *is* that town.
 loader and cache for both projection bundles (`2027_<div>`, which only the
 what-if reads, and `et_<div>`, the EuroTour tab's).
 
+The site has two sides, the pro tour forecast and the trip planners, chosen in
+`#side-nav` across the top (`app.js` `sideOf`). A tab belongs to one side and
+shows only there; the season dropdown and the forecast's footer lines
+(`.pro-only`) go with the forecast. A new tool that is not about the pro
+season goes on the planners' side.
+
 On a phone the tabs marked `class="more"` in `index.html` sit behind the
 `#view-more` button (`app.js` `syncViewSeg`), which keeps the first players on
 the first screen. It has no `data-view`: select tabs with `VIEW_BTNS`.

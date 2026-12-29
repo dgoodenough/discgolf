@@ -5,6 +5,17 @@
 html, body { margin: 0; }
 #app { max-width: 1080px; margin: 0 auto; padding: 0 16px 32px; }
 
+/* the two halves of the site, and the theme (app.js sideOf) */
+#top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px;
+  border-bottom: 2px solid var(--grid-strong); }
+#side-nav { display: flex; align-self: stretch; }
+#side-nav button { font: inherit; font-weight: 700; padding: 8px 14px; margin-bottom: -2px; cursor: pointer; color: var(--ink-2);
+  background: none; border: 0; border-bottom: 4px solid transparent; }
+#side-nav button:hover { color: var(--ink); }
+#side-nav button.active { color: var(--ink); border-bottom-color: var(--accent); }
+#top-bar .seg { margin-bottom: 6px; font-size: var(--fs-small); }
+.pro-only[hidden], .season-pick[hidden], .seg[hidden] { display: none; }
+
 /* header */
 #top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; padding: 16px 0 10px; }
 #top .kicker { margin: 0 0 2px; color: var(--ink-3); font-size: var(--fs-caption); text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; }
@@ -840,6 +851,8 @@ td.sw-cell { width: 128px; padding-top: 2px; padding-bottom: 2px; }
   #view-seg.open #view-more::after { content: " \25B4"; }
   #view-seg:not(.open) .more { display: none; }
   .season-lbl { display: none; }
+  #side-nav button { padding: 8px 7px; font-size: var(--fs-small); }
+  #top-bar .seg button { padding: 5px 7px; }
 }
 
 /* explainer / static pages */

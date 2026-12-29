@@ -55,6 +55,10 @@ const STYLES = [
   ["hub", "Home base", "Home after every event, and out again to the next"],
   ["road", "Road trip", "Event to event; home only at the start and the end"],
 ];
+const WOMEN = [
+  ["0", "Hide", "Leave out events that are for women only"],
+  ["1", "Show", "Include events that are for women only"],
+];
 const PLAYING = [
   ["am", "Amateur", "Events open to amateurs: Am and Pro-Am"],
   ["pro", "Pro", "Events open to pros: Pro and Pro-Am"],
@@ -81,7 +85,7 @@ const HOME_KEY = "amplan.home";
 const stars = new Stars("amplan.stars");
 
 const cfg = { year: null, tiers: new Set(["A", "B", "C"]), style: "hub", n: 5, weeks: 6, home: null, likely: false,
-  playing: "am", travel: "car", to: "" };
+  women: false, playing: "am", travel: "car", to: "" };
 let bundle;  // undefined = not fetched yet, null = fetch failed
 
 async function loadAm() {
@@ -108,8 +112,10 @@ function whereIs(b, i) {
   return { place, land, region: land !== "NA" || STATES[last] || PROVINCES[last] ? last : "Mexico" };
 }
 
-/* Whether someone playing as this can enter: a Pro-Am event takes both. */
-const enters = (e) => e.cls !== (cfg.playing === "pro" ? 1 : -1);
+/* Whether someone playing as this can enter: a Pro-Am event takes both, and a
+   women's event only women. */
+const enters = (e) => e.cls !== (cfg.playing === "pro" ? 1 : -1) && (cfg.women || !e.women);
+const womenOnly = (b) => { const ids = new Set(b.women); return (id) => ids.has(id); };
 
 /* Estimated road minutes. Same town (under a km) is no drive at all, not the
    fit's intercept — two events at one park shouldn't cost an hour. */
@@ -120,7 +126,9 @@ function driveMin(b, lat1, lon1, lat2, lon2) {
 
 function rows(b) {
   const F = Object.fromEntries(b.meta.fields.map((f, i) => [f, i]));
+  const women = womenOnly(b);
   return b.events.concat(b.more || []).map((r) => ({
+    women: women(r[F.id]),
     key: String(r[F.id]), id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
     reg: r[F.reg],
@@ -132,7 +140,9 @@ function rows(b) {
 function likelyRows(b) {
   if (!b.likely || !b.meta.likely_fields) return [];
   const F = Object.fromEntries(b.meta.likely_fields.map((f, i) => [f, i]));
+  const women = womenOnly(b);
   return b.likely.concat(b.more_likely || []).map((r) => ({
+    women: women(r[F.id]),
     key: `likely ${r[F.id]}`, id: r[F.id], name: r[F.name], tier: r[F.tier], cls: r[F.am_only], ...whereIs(b, r[F.place]),
     s: r[F.start], f: r[F.end], wk: r[F.wk], lat: r[F.lat], lon: r[F.lon],
     reg: "", held: r[F.held], likely: true,
@@ -157,6 +167,7 @@ function whyOut(s) {
   if (s.year !== cfg.year) return `${s.year} season`;
   const e = byKey(s.key);
   if (!e) return "no longer on the calendar";
+  if (e.women && !cfg.women) return "women's only";
   if (!enters(e)) return cfg.playing === "pro" ? "amateurs only" : "pros only";
   return cfg.home && !flying() && e.land !== homeLand(cfg.home, all) ? "needs Fly + rental" : "";
 }
@@ -197,7 +208,7 @@ const roadMin = (b, p, q) => (p.land === q.land ? driveMin(b, p.lat, p.lon, q.la
 let kept = null;
 function problem(b, all, home, likely = []) {
   const src = cfg.likely ? all.concat(likely) : all;
-  const key = JSON.stringify([cfg.year, cfg.playing, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear()]);
+  const key = JSON.stringify([cfg.year, cfg.playing, cfg.women, cfg.to, cfg.likely, flying(), [...cfg.tiers], home.lat, home.lon, thisYear()]);
   if (!kept || kept.key !== key || kept.src !== all) kept = { key, src: all, ...near(b, src, all, home) };
   const { pool, close, ev, M, nv, flown, away, leg } = kept;
   const span = ev.length ? ev[ev.length - 1].wk - ev[0].wk + 1 : MIN_LEN;
@@ -256,6 +267,13 @@ function loadHome() {
   try { return JSON.parse(localStorage.getItem(HOME_KEY) || "null"); } catch { return null; }
 }
 
+/* Asked once: remembered like the home, on this device. */
+const WOMEN_KEY = "amplan.women";
+function saveWomen() {
+  try { localStorage.setItem(WOMEN_KEY, cfg.women ? "1" : ""); } catch { /* private mode etc. */ }
+}
+try { cfg.women = !!localStorage.getItem(WOMEN_KEY); } catch { /* the same */ }
+
 /* ---------- rendering ---------- */
 
 function segHtml(key, opts, cur) {
@@ -297,6 +315,7 @@ function controlsHtml(b, all, likely) {
       <div class="tp-row tp-home-row-ctl"><label class="tp-label" for="am-home">Home</label>
         ${finderHtml("am-home", cfg.home ? cfg.home.label : "", "ZIP code, town or address: 66801, Emporia KS")}</div>
       ${b.more ? `<div class="tp-row"><span class="tp-label">Playing</span>${segHtml("playing", PLAYING, cfg.playing)}</div>` : ""}
+      ${(b.women || []).length ? `<div class="tp-row"><span class="tp-label">Women's only</span>${segHtml("women", WOMEN, cfg.women ? "1" : "0")}</div>` : ""}
       <div class="tp-row"><span class="tp-label">Season</span>${segHtml("year", years, cfg.year)}</div>
       ${likely.length ? `<div class="tp-row"><span class="tp-label">Calendar</span>${segHtml("likely", CALS, cfg.likely ? "1" : "0")}
         <span id="am-cal-note" class="tp-unit"></span></div>` : ""}
@@ -377,6 +396,8 @@ function notesHtml(b) {
         same best trip as searching everything, for every home tested.</li>
       <li>A leg must fit between one event's last day and the next one's first at ${DRIVE_HOURS_PER_DAY} hours of driving a
         day.</li>
+      <li>Events for women only are hidden unless you choose to show them. The PDGA's list doesn't mark them, so this goes by
+        their names and can miss one.</li>
       <li>An event under <i>Going to</i> is in every trip, whatever its tier. Your stars stay on this device.</li>
       <li>Events are PDGA-sanctioned, not cancelled, not leagues, and listed as open to you: Am or Pro-Am for amateurs, Pro or
         Pro-Am for pros. Divisions, invitations and qualifying aren't checked: an event listed Pro-Am may not offer
@@ -558,7 +579,8 @@ async function renderAmPlan() {
         $("#am-fit-note").textContent = "The airport list didn't load: try Fly + rental again.";
         return;
       }
-      cfg[k] = k === "year" ? +btn.dataset.v : k === "likely" ? btn.dataset.v === "1" : btn.dataset.v;
+      cfg[k] = k === "year" ? +btn.dataset.v : k === "likely" || k === "women" ? btn.dataset.v === "1" : btn.dataset.v;
+      if (k === "women") saveWomen();
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === btn));
       refill();
       go();

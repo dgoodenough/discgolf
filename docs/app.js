@@ -1,10 +1,11 @@
 /* DGPT Standings Forecast — the shell.
 
-   Eight tabs over six rendering paths: three views of the season bundle, the
+   Two sides: the pro tour forecast and the trip planners (`sideOf`), chosen in
+   the bar across the top. Eight tabs over six rendering paths: three views of the season bundle, the
    scorecard, the EuroTour table off its projection bundle, the what-if, which
    reads the 2027 projection but renders one invented player rather than the
    field, and the tour planner and its amateur sibling, which read their own
-   bundles. On a phone the last five sit behind "More". Exactly one
+   bundles. On a phone the forecast's last three tabs sit behind "More". Exactly one
    section is visible at a time. This module owns the page header, the
    freshness flag, the season dropdown and the tab wiring; the views
    themselves live in js/. The season on screen is the live one or an archived
@@ -37,6 +38,10 @@ const VIEW_SECTIONS = [
   ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
   ["scorecard", "#view-scorecard"],
 ];
+/* The site's two halves. They share a header, but nothing a reader of one is
+   there for is in the other: a tab shows only on its own side. */
+const PLAN_VIEWS = ["tour", "am"];
+const sideOf = (view) => (PLAN_VIEWS.includes(view) ? "plan" : "pro");
 const VIEWS = new Set(VIEW_SECTIONS.map(([key]) => key));
 
 /* ---------- the season ----------
@@ -332,9 +337,19 @@ async function render() {
    or Back), so they are synced from it rather than from the last click. */
 function syncControls() {
   $("#season-sel").value = season ? String(season.season) : "live";
-  const allowed = viewsFor(season);
+  const allowed = viewsFor(season), side = sideOf(state.view);
   document.querySelectorAll(VIEW_BTNS)
-    .forEach((x) => { x.hidden = !allowed.has(x.dataset.view); });
+    .forEach((x) => { x.hidden = !allowed.has(x.dataset.view) || sideOf(x.dataset.view) !== side; });
+  document.querySelectorAll("#side-nav button").forEach((x) => {
+    const on = x.dataset.side === side;
+    x.classList.toggle("active", on);
+    if (on) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current");
+  });
+  // the planners are about the season to come, and have no seasons to pick
+  $(".season-pick").hidden = side === "plan";
+  $("#how-link").textContent = side === "plan" ? "how this works" : "how the points system works";
+  $("#names-line").hidden = state.view === "am";
+  document.querySelectorAll(".pro-only").forEach((x) => { x.hidden = side === "plan"; });
   document.querySelectorAll("#division-seg button")
     .forEach((x) => x.classList.toggle("active", x.dataset.div === state.div));
   syncViewSeg();
@@ -344,6 +359,24 @@ document.querySelectorAll("#division-seg button").forEach((b) => {
   b.addEventListener("click", () => {
     if (state.div === b.dataset.div) return;
     state.div = b.dataset.div;
+    writeHash({ push: true });
+    syncControls();
+    render();
+  });
+});
+
+/* Crossing over goes back to the tab last open on that side. From an archived
+   season the planners are the live site's. */
+const lastOn = { pro: "forecast", plan: "tour" };
+document.querySelectorAll("#side-nav button").forEach((b) => {
+  b.addEventListener("click", () => {
+    const was = sideOf(state.view);
+    if (b.dataset.side === was) return;
+    lastOn[was] = state.view;
+    state.view = lastOn[b.dataset.side];
+    if (season && b.dataset.side === "plan") season = applySeason(null);
+    state.permalink = null;
+    viewChosen = true;
     writeHash({ push: true });
     syncControls();
     render();

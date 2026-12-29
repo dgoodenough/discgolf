@@ -29,6 +29,8 @@ const shown = (page, view) => page.waitForFunction((v) => {
 }, view);
 
 async function go(page, view) {
+  const side = page.locator(`#side-nav [data-side=${view === "tour" || view === "am" ? "plan" : "pro"}]`);
+  if (!(await side.getAttribute("aria-current"))) await side.click();
   const button = page.locator(`#view-seg [data-view=${view}]`);
   if (!(await button.isVisible())) await page.locator("#view-more").click();
   await button.click();
@@ -400,6 +402,55 @@ visit("a starred event is in every trip, in both planners, and stays starred", "
   await page.click(`#am-results .tp-trip-block[open] [data-star="${extra}"]`);
   await page.waitForFunction(() => document.querySelectorAll("#am-star-stars .ps-chip").length === 1);
   await look(page, "a star in the Am planner");
+});
+
+visit("the forecast and the planners are two sides, each with its own tabs", "preseason", NARROW, async (page, url) => {
+  const tabs = () => page.evaluate(() => [...document.querySelectorAll("#view-seg [data-view]:not([hidden])")].map((b) => b.dataset.view));
+  await page.goto(url);
+  await shown(page, "forecast");
+  const pro = ["forecast", "possible", "race", "scorecard", "whatif", "euro"];
+  assert.deepEqual(await tabs(), pro);
+  await go(page, "race");
+  await page.click("[data-side=plan]");
+  await shown(page, "tour");
+  assert.deepEqual(await tabs(), ["tour", "am"]);
+  assert.equal(await page.isVisible("#view-more"), false);
+  assert.equal(await page.isVisible("#season-sel"), false);
+  assert.ok(await page.isVisible("#division-seg"));
+  await go(page, "am");
+  assert.equal(await page.isVisible("#division-seg"), false);     // amateurs have no MPO and FPO
+  await go(page, "tour");
+  await page.click("[data-side=pro]");                 // back to the tab that was open
+  await shown(page, "race");
+  assert.deepEqual(await tabs(), pro);
+  await page.goBack();
+  await shown(page, "tour");
+  assert.deepEqual(await tabs(), ["tour", "am"]);
+  // from an archived season, the planners are the live site's
+  await page.goto(`${url}#2026/mpo/forecast`);
+  await page.reload();
+  await shown(page, "forecast");
+  await page.click("[data-side=plan]");
+  await shown(page, "tour");
+  assert.ok(!/2026/.test(new URL(page.url()).hash));
+  assert.equal(await page.isVisible("#archive-note"), false);
+});
+
+visit("women's-only events wait to be asked for", "preseason", NARROW, async (page, url) => {
+  await page.addInitScript(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  await page.goto(`${url}#mpo/am`);
+  await page.locator("[data-key=year] button").last().click();
+  const kansas = () => page.innerText("#am-to option[value=KS]");
+  const before = await kansas();
+  await page.fill("#am-star", "Ladies");
+  await page.waitForSelector("#am-star-list .hf-hint");
+  await page.click("[data-key=women] [data-v='1']");
+  assert.notEqual(await kansas(), before);
+  await page.fill("#am-star", "Ladies ");
+  await page.waitForSelector("#am-star-list [role=option]");
+  await page.reload();
+  await page.waitForSelector("[data-key=women] .active");
+  assert.equal(await page.innerText("[data-key=women] .active"), "Show");
 });
 
 visit("the theme is kept", "preseason", DESKTOP, async (page, url) => {
