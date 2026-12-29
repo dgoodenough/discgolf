@@ -4,6 +4,8 @@
   "description": "The browser driver for the site tests. The site itself has no dependencies.",
   "type": "module",
   "devDependencies": {
+    "acorn": "8.19.2",
+    "eslint-scope": "9.1.3",
     "playwright-core": "1.63.0"
   }
 }

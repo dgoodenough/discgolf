@@ -67,20 +67,6 @@ try { var t = localStorage.getItem("theme");
     </div>
   </div>
   <header id="top">
-    <div class="title">
-      <p class="kicker" id="kicker">DGPT Season Forecast</p>
-      <h1 id="headline">Who makes the Powerball Cup?</h1>
-      <p id="stakes-line" class="stakes"></p>
-      <p class="sub"><span id="sub-lede">Cup odds from 100,000 simulated seasons</span> ·
-        <span id="meta-line"></span> ·
-        <a id="how-link" href="how-it-works.html">how the points system works</a></p>
-      <p id="archive-note" role="status" hidden></p>
-      <p class="names-line" id="names-line">The <b>Disc Golf Pro Tour</b> (DGPT) runs two divisions,
-        <b>MPO</b> (Mixed Pro Open) and <b>FPO</b> (Female Pro Open), on results and ratings
-        from the <b>PDGA</b>, the Professional Disc Golf Association.</p>
-      <p id="live-note" hidden></p>
-      <p id="conn-note" role="status" hidden></p>
-    </div>
     <div class="controls">
       <label class="season-pick"><span class="season-lbl">Season</span>
         <select id="season-sel" aria-label="Season: the live forecast or an archived year">
@@ -101,6 +87,20 @@ try { var t = localStorage.getItem("theme");
         <button data-div="mpo" class="active">MPO</button>
         <button data-div="fpo">FPO</button>
       </div>
+    </div>
+    <div class="title">
+      <p class="kicker" id="kicker">DGPT Season Forecast</p>
+      <h1 id="headline">Who makes the Powerball Cup?</h1>
+      <p id="stakes-line" class="stakes"></p>
+      <p class="sub"><span id="sub-lede">Cup odds from 100,000 simulated seasons</span> ·
+        <span id="meta-line"></span> ·
+        <a id="how-link" href="how-it-works.html">how the points system works</a></p>
+      <p id="archive-note" role="status" hidden></p>
+      <p class="names-line" id="names-line">The <b>Disc Golf Pro Tour</b> (DGPT) runs two divisions,
+        <b>MPO</b> (Mixed Pro Open) and <b>FPO</b> (Female Pro Open), on results and ratings
+        from the <b>PDGA</b>, the Professional Disc Golf Association.</p>
+      <p id="live-note" hidden></p>
+      <p id="conn-note" role="status" hidden></p>
     </div>
   </header>
 

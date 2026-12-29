@@ -163,6 +163,8 @@ shows only there; the season dropdown and the forecast's footer lines
 (`.pro-only`) go with the forecast. A new tool that is not about the pro
 season goes on the planners' side.
 
+The tabs sit above the title, so nothing a view writes in the header moves them.
+
 On a phone the tabs marked `class="more"` in `index.html` sit behind the
 `#view-more` button (`app.js` `syncViewSeg`), which keeps the first players on
 the first screen. It has no `data-view`: select tabs with `VIEW_BTNS`.
@@ -318,7 +320,8 @@ node --test tests/js/*.test.mjs
 
 Node 22.7 or later. The browser tests need Playwright: an installed one, or
 `npm ci --prefix tests/js` with `BROWSER_CHANNEL=chrome` to drive your own
-Chrome. That is the tests' only dependency; the site still has none.
+Chrome. `structure.test.mjs` needs that install too, for its two parsing
+packages. The site itself still has no dependencies.
 
 | file | holds |
 |---|---|
@@ -326,7 +329,7 @@ Chrome. That is the tests' only dependency; the site still has none.
 | `sim.test.mjs` | `sim.js` against `dgpt/scoremodel.py`, and its what-ifs against the forecast's own odds |
 | `core.test.mjs` | number formats, the URL hash, the split bundle, counting caps |
 | `planner.test.mjs` | the trip search against trying every trip, A-tiers counted apart and stays overseas too; flight estimates; starred and skipped events; the home finder |
-| `structure.test.mjs` | the import graph, exports and the `modulepreload` list |
+| `structure.test.mjs` | the import graph, exports, the `modulepreload` list, and that no module uses a name nothing defines (`acorn` + `eslint-scope`) |
 
 A new tab goes in `VIEWS` in `site.test.mjs`. A new table column needs nothing:
 "no column is empty" reads the headers, and wants a reason in `SAME` for one

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { parse } from "acorn";
+import { analyze } from "eslint-scope";
 import { DOCS } from "./bundles.mjs";
 
 const read = (f) => readFileSync(path.join(DOCS, f), "utf8");
@@ -23,6 +25,23 @@ test("every import exists and is exported", () => {
     const out = new Set([...src.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap((m) => m[1].split(",").map((s) => s.trim())));
     for (const m of src.matchAll(/^export\s+(?:async\s+)?(?:const|function|let|class)\s+(\w+)/gm)) out.add(m[1]);
     for (const n of names) assert.ok(out.has(n), `${file} imports ${n}, which ${from} does not export`);
+  }
+});
+
+/* A name nothing defines is only an error when its line runs, which may be a
+   setting no test tries: a home in the Tour planner once was. */
+const BROWSER = new Set(`AbortController Blob Event Response Error Headers Request URL Worker addEventListener caches
+  cancelAnimationFrame clearInterval clearTimeout console customElements devicePixelRatio dispatchEvent document fetch
+  getComputedStyle history innerWidth innerHeight localStorage location matchMedia navigator performance
+  requestAnimationFrame scrollTo scrollX scrollY self sessionStorage setInterval setTimeout window CustomEvent
+  IntersectionObserver ResizeObserver MutationObserver DOMParser TextDecoder TextEncoder structuredClone
+  queueMicrotask`.split(/\s+/));
+test("no module uses a name nothing defines", () => {
+  for (const file of [...seen.keys(), "js/theme.js", "js/tourplan-worker.js", "sw.js"]) {
+    const tree = parse(read(file), { ecmaVersion: 2024, sourceType: "module", locations: true, ranges: true });
+    const { globalScope } = analyze(tree, { ecmaVersion: 2024, sourceType: "module" });
+    const loose = globalScope.through.map((r) => r.identifier).filter((x) => !BROWSER.has(x.name) && !(x.name in globalThis));
+    assert.deepEqual(loose.map((x) => `${file}:${x.loc.start.line} ${x.name}`), []);
   }
 });
 
