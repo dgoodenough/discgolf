@@ -7,8 +7,9 @@ import path from "node:path";
 import { test } from "node:test";
 import { DOCS, bundle, seed } from "./bundles.mjs";
 import { NO_ROAD, landAt, planes, travel } from "../../docs/js/tourplan-fly.js";
-import { DRIVE_HOURS_PER_DAY, clampQuery, maxFill, maxFit, prepare, rank, starsOf, tripsFrom } from "../../docs/js/tourplan-search.js";
+import { DRIVE_HOURS_PER_DAY, clampQuery, dayNum, maxFill, maxFit, prepare, rank, starsOf, tripsFrom } from "../../docs/js/tourplan-search.js";
 import { albers, around, km, loadTowns, loadZips, search } from "../../docs/js/geo.js";
+import { Weekends, weekendOf, weekendsOf } from "../../docs/js/planweeks.js";
 
 /* A small made-up season: towns on a line of drives, events on nearby weekends. */
 function madeUp() {
@@ -235,4 +236,41 @@ test("a home is found by town, ZIP or address, on the reader's own device", asyn
   assert.equal(search("00000")[0].kind, "hint");
   assert.match(search("V6B 1A1")[0].label, /Canadian/);
   assert.ok(asked.every((u) => u.startsWith("geo/")), `asked for ${asked}`);
+});
+
+test("weekends are counted as the pipeline counts them, and a trip keeps to the ones that are on", () => {
+  const am = bundle("preseason/amplan.json"), F = am.meta.fields, tour = bundle("preseason/tourplan.json");
+  for (const r of [...am.events, ...(am.more || [])]) assert.equal(weekendOf(r[F.indexOf("end")]), r[F.indexOf("wk")]);
+  const zero = new Set(tour.events.map((e) => weekendOf(dayNum(e.end)) - e.wk));
+  assert.equal(zero.size, 1);
+  assert.equal(weekendsOf(2027)[0], [...zero][0]);                    // both start with New Year's weekend
+  for (const y of [2026, 2027, 2028, 2032]) assert.ok([52, 53].includes(weekendsOf(y).length));
+
+  const w = new Weekends("test"), all = weekendsOf(2027), y = 2027;
+  assert.deepEqual(w.on(y), all);
+  w.from(y, all[10]); w.to(y, all[20]);
+  assert.deepEqual(w.on(y), all.slice(10, 21));
+  w.set(y, w.on(y).filter((x) => x !== all[15]));
+  w.from(y, all[8]);                                                  // opens up two, and leaves the gap
+  assert.deepEqual(w.on(y), all.slice(8, 21).filter((x) => x !== all[15]));
+  w.from(y, all[30]);                                                 // past the old end: to the season's
+  assert.deepEqual(w.on(y), all.slice(30));
+  w.to(y, all[5]);
+  assert.deepEqual(w.on(y), all.slice(0, 6));
+  w.set(y, []);
+  w.from(y, all[40]);
+  assert.deepEqual(w.on(y), all.slice(40));
+  assert.deepEqual(w.on(2026), weekendsOf(2026));                     // another season is another list
+
+  seed(9);
+  for (let k = 0; k < 40; k++) {
+    const b = madeUp(), off = [1, 4].map((i) => b.events[i].wk);
+    b.events.forEach((e, i) => { e.name = `E${i}`; });
+    const less = { ...b, events: b.events.filter((e) => !off.includes(e.wk)) };
+    const stars = ["E1", "E2"], q = { div: "mpo", set: "all", weeks: 6, tour: 2, atiers: 1 };
+    const on = stars.filter((n) => less.events.some((e) => e.name === n));
+    const [got, want] = [clampQuery(b, { ...q, stars, off }), clampQuery(less, { ...q, stars: on })];
+    for (const key of ["weeks", "tour", "atiers", "n", "span", "tourMax", "atierMax"]) assert.equal(got[key], want[key], key);
+    assert.deepEqual(got.ev.map((e) => e.name), want.ev.map((e) => e.name));
+  }
 });

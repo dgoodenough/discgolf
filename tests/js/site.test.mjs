@@ -449,6 +449,74 @@ visit("a skipped event is in no trip, in either planner, until it is let back in
   }
 });
 
+visit("trips keep to the weekends that are on, in both planners", "preseason", NARROW, async (page, url) => {
+  await page.addInitScript(() => localStorage.setItem("amplan.home", JSON.stringify({ label: "Emporia, KS", lat: 38.4, lon: -96.18 })));
+  for (const [tab, id, months, count, later] of [["tour", "tp", ["Jun", "Jul"], 9, 27], ["am", "am", ["Feb", "Mar"], 8, 9]]) {
+    const load = async () => {
+      await page.reload();
+      if (tab === "am") await page.locator("[data-key=year] button").last().click();
+      await page.waitForSelector(`#${id}-when-grid .pw-w`, { state: "attached" });
+    };
+    const on = () => page.evaluate((i) => [...document.querySelectorAll(`#${i}-when-grid .pw-w[aria-pressed=true]`)].map((x) => x.dataset.w), id);
+    // the weekend of each event of the trips on the page, by its Saturday
+    const played = () => page.evaluate((i) => [...document.querySelectorAll(`#${i}-results .tp-trip-block[open] tr:has([data-star]) .tp-when`)]
+      .map((x) => x.textContent), id);
+    const settled = async (tap) => {
+      const drawn = () => page.evaluate((i) => +document.querySelector(`#${i}-results`).dataset.drawn, id);
+      const was = await drawn();
+      await tap();
+      await page.waitForFunction(([i, n]) => +document.querySelector(`#${i}-results`).dataset.drawn > n, [id, was]);
+    };
+    await page.goto(`${url}#mpo/${tab}`);
+    await load();
+    await page.waitForSelector(`#${id}-results .tp-trip-block`);
+    assert.match(await page.innerText(`#${id}-when-sum`), /all season/);
+    const before = await played(), n = await page.inputValue(`#${id}-n`);
+    assert.ok(before.length >= 2);
+
+    // from none, one at a time: as many events as there are weekends for
+    await page.click(`#${id}-when-pick`);
+    await settled(() => page.click(`#${id}-when-grid [data-pw=none]`));
+    assert.match(await page.innerText(`#${id}-results`), /Pick at least two weekends/);
+    await look(page, `${tab}, no weekends`);
+    for (const month of months) await settled(() => page.click(`#${id}-when-grid [aria-label="All of ${month}"]`));
+    assert.equal((await on()).length, count);
+    assert.equal(await page.innerText(`#${id}-when-sum`), `${count} of 53 weekends`);
+    await page.waitForSelector(`#${id}-results .tp-trip-block`);
+    for (const when of await played()) assert.match(when, new RegExp(months.join("|")));
+    // all that the two months have room for, not the two the first weekends had
+    const [now, most] = await page.evaluate((i) => [+document.querySelector(`#${i}-n`).value, +document.querySelector(`#${i}-n`).max], id);
+    assert.equal(now, Math.min(+n, most), "the events played did not come back");
+    await look(page, `${tab}, two months`);
+
+    // one of the trip's own weekends goes off, and stays off
+    const gone = (await played())[0], [, mon, day] = gone.match(/([A-Z][a-z]+) (?:\d+–)?(\d+)$/);
+    const w = Math.round((Date.parse(`${mon} ${day} 2027 UTC`) / 864e5 - 3) / 7);
+    await settled(() => page.click(`#${id}-when-grid .pw-w[data-w="${w}"]`));
+    assert.ok(!(await played()).includes(gone));
+    await load();
+    await page.waitForSelector(`#${id}-results .tp-trip-block`);
+    assert.equal(await page.innerText(`#${id}-when-sum`), `${count - 1} of 53 weekends`);
+    assert.ok(!(await played()).includes(gone));
+
+    // a start later on, from the menu; a star outside it says why it is out
+    const name = tab === "tour" ? "Big Easy Open" : null;
+    await settled(() => page.selectOption(`#${id}-when-from`, { index: later }));
+    for (const when of await played()) assert.match(when, new RegExp(months[1]));
+    if (name) {
+      await page.fill("#tp-star", name);
+      await page.locator("#tp-star-list [role=option]").first().click();
+      assert.match(await page.innerText("#tp-star-stars"), /not on your weekends/);
+      assert.ok(await page.locator("#tp-results .tp-trip-block").count());
+    }
+    await page.click(`#${id}-when-pick`);
+    if (name) await page.click("#tp-star-stars [data-unstar]");
+    await settled(() => page.click(`#${id}-when-grid [data-pw=all]`));
+    await page.waitForFunction(([i, k]) => document.querySelectorAll(`#${i}-results .tp-trip-block[open] [data-star]`).length === k, [id, before.length]);
+    assert.equal(await page.inputValue(`#${id}-n`), n);
+  }
+});
+
 visit("the Tour planner plans from the reader's own home, however they travel", "preseason", NARROW, async (page, url) => {
   const results = () => page.innerText("#tp-results");
   for (const [home, say] of [["Worcester, MA", /would rank #\d+|is outside the top/], ["Honolulu, HI", /Your best trip takes ~/]]) {
