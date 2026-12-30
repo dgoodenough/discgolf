@@ -50,7 +50,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (985 tests, ~45s) for the pipeline, and
+- Tests: `python -m pytest tests -q` (987 tests, ~50s) for the pipeline, and
   `tests/js/` for the site, in a browser (`docs/CLAUDE.md`, "Tests"). CI runs
   both on every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
@@ -75,7 +75,7 @@ one when you are working in the area it covers:
 | `notes/LAB_TAILS.md` | changing the shape of the draw (normal, skewed, fat-tailed), or judging longshots' win odds (`python -m dgpt.lab.tails`; read with MODEL_IDEAS §15) |
 | `notes/LAB_LIVETAILS.md` | changing the shape of the draw over the holes left in a live event (`python -m dgpt.lab.livetails`; read with MODEL_IDEAS §15 and §13) |
 | `notes/LAB_LIVESPREAD.md` | changing how uncertain the holes left in a live event are (`python -m dgpt.lab.livespread`; read with MODEL_IDEAS §13) |
-| `notes/LAB_FACTORS.md` | adding to or trimming the score model: what each part adds beside all the others, on seasons its fit never saw, for scores, event winners and Cup odds (`python -m dgpt.lab.factors`, ~6 min; read with MODEL_IDEAS §16) |
+| `notes/LAB_FACTORS.md` | adding to or trimming the score model: what each part adds beside all the others, on seasons its fit never saw, for scores, event winners and Cup odds (`python -m dgpt.lab.factors`, ~9 min; read with MODEL_IDEAS §16 and §17) |
 | `notes/LAB_SEASON.md` | changing how much of the spread lasts all season, long absences, players who do not come back, or anything else that ties a player's events together: whole seasons, graded (`python -m dgpt.lab.season`; read with MODEL_IDEAS §7) |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |

@@ -569,11 +569,12 @@ def _name(p: str) -> str:
 
 def verdict(got: dict[str, dict]) -> list[str]:
     """The rule, applied: both divisions run the same parts."""
-    adds = {p: [_pooled(g["res"], "left out", *last_in(p)) for g in got.values()] for p in PARTS}
+    adds = {p: [_pooled(g["res"], "left out", *last_in(p)) for g in got.values()] for p in PARTS if p != "stroke"}
     say = lambda some: ", ".join(f"{_name(p)} ({' / '.join(f'{x:+.4f}' for x in adds[p])})" for p in some) or "none"
-    nothing = [p for p in PARTS if max(adds[p]) < BAR]
+    nothing = [p for p in adds if max(adds[p]) < BAR]
     return ["", "## What to keep", "", f"Both divisions run the same parts, so one goes only when it adds less than {BAR} last in "
-            f"in both, left out, every distance together ({' / '.join(got)}).", "",
+            f"in both, left out, every distance together ({' / '.join(got)}). What a stroke is worth is not on trial: "
+            "the model needs one either way.", "",
             f"- In the model and adding nothing in either: {say(p for p in nothing if p in FACTORS)}.",
             f"- Retired and still adding nothing in either: {say(p for p in nothing if p not in FACTORS)}.",
             f"- Retired and worth putting back: {say(p for p in signals.RETIRED if p not in nothing)}."]

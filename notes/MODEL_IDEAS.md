@@ -1086,6 +1086,7 @@ worse: the pull is what makes them safe to use.
 
 Refit after each block of 2027 events, and regrade before trusting a new weight.
 **Refitted on five seasons in §8**, which also tested these weights on 2022-24.
+**par4 and style came out in §17.**
 
 ## 7. What lasts all season: wrong ratings and long absences (2026-12-28)
 
@@ -1538,7 +1539,8 @@ Gannon Buhr 46.6% / 52.1%, Eveliina Salonen 23.7% / 25.3%, and everyone under 1%
 
 ## 16. Every part beside the others (2026-12-30)
 
-**Status:** studied; the trimming it points to is not made. The owner's question: with this much added, is anything
+**Status:** studied; trimmed by the owner's rule in §17. The numbers here are the study as first run, with
+throws for 2025 and 2026 only; the report is since rerun. The owner's question: with this much added, is anything
 counted twice or fitted to noise? [LAB_FACTORS.md](LAB_FACTORS.md), `python -m dgpt.lab.factors`: every number refitted
 from nothing without the season it is graded on, each part alone and last in, beside 200 random traits put
 through the same fit.
@@ -1569,6 +1571,33 @@ through the same fit.
 
 The spread by rating is the one part with a mark against it: it gains clearly on scores in both divisions and slightly
 hurts MPO's Cup cut (-2.5 [-5.6, -0.4]), one interval in some thirty, so watched rather than changed.
+
+## 17. Two parts out, and what a retest needs (2026-12-30)
+
+**Status:** live for 2027 (owner's call). The rule: **both divisions run the same parts, each at its own weights, and
+a part goes only when it adds nothing in either.** §16's per-division trims are not made.
+
+- **Out:** the long game against putting (`style`) and the par-4 record (`par4`). The other weights hardly move when
+  refitted without them (no more than 0.02).
+- **Checked on a third season first.** `style` had been judged on throws from 2025 and 2026. PDGA Live still serves
+  2024's, now in the archive; with them it is no better: alone, at or below zero at every distance in both divisions
+  (LAB_SIGNALS.md); last in beside the rest, -0.0001 MPO and -0.0006 FPO, and the par-4 record -0.0002 and -0.0001
+  (LAB_FACTORS.md). Nothing is served for 2022 or 2023.
+- **Nothing else qualifies.** Each of the ten that stay adds something in at least one division.
+- **What moved** on the 2027 forecast: MPO next to nothing (Gannon Buhr 52% to win the Cup before and after). FPO
+  Cup chances by 3 points at most, Eveliina Salonen's Win Cup from 25% to 22%.
+- **Not one structure yet:** the narrower live spread (§13) is MPO only. FPO missed its bar on winners.
+
+**The retest.** `signals.RETIRED` are still measured and graded whenever `python -m dgpt.lab.signals` or
+`python -m dgpt.lab.factors` runs, the second ending in the rule applied to every part, in or out. What that needs, and
+who keeps it:
+
+- cards, layouts, at-event ratings: the refresh (`archive.record`), as before;
+- throws: collected by hand until now, so 2027 would have had none. The daily workflow reads the new events' after
+  the publish, four event-divisions a day;
+- ages: files kept by hand, all tracked;
+- `python -m dgpt.archive --check`, last in the daily run, is red when an event over two weeks old is missing any of the
+  first two. All of 2024 to 2026 passes.
 
 ## Backlog (unfleshed — one-liners to expand later)
 
