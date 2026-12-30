@@ -33,7 +33,7 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   the last six months, since PDGA ratings lag, or against a rating that has
   since caught up, and a little for eight smaller
   things a rating leaves out: its six-month trend, how new the player's PDGA
-  number is, age, long game against putting, how much of a high MPO rating has been
+  number is, age, long game against putting, how much of a high rating has been
   shown at tour events, and, where the course is known,
   their record on par 4s and long holes and how hard it is
   (`notes/LAB_SIGNALS.md`). All were graded walking
