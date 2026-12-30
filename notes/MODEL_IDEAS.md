@@ -1626,8 +1626,8 @@ factor other sports models have and this one does not. The measures and the bar 
   season-divisions. The owner's bar was final points, and those are no closer: for players
   forecast 100 points or more, the average miss changes by -0.01% in MPO [-0.24%, +0.20%] and +0.20% in FPO [-0.06%, +0.47%].
   The Cup cut is no better either, a hair worse in both. A player who skips the far swing plays more of the near one, and the total comes out the same.
-- **The owner's hunch, that contenders go further afield, holds in MPO:** the pull of distance eases by 0.13 of its 0.80
-  for every 10 rating points above 1010 [0.03, 0.22]; FPO leans the same way (0.09 of 0.63 [-0.51, 0.14]). Letting it
+- **The owner's hunch, that contenders go further afield, holds in both divisions:** the pull of distance eases by 0.13 of its 0.80
+  for every 10 rating points above 1010 [0.03, 0.22], and in FPO by 0.09 of its 0.63 for every 10 above 935 [0.02, 0.14]. Letting it
   ease with rating does not rescue final points: -0.10% [-0.28%, +0.07%] and +0.12% [-0.10%, +0.34%].
 - **On the 2027 forecast** it moves chances of making the Cup by 0.4 points MPO and 0.5 FPO on average, where a second seed moves
   them 0.3, and by 2.2 at most (Joel Freeman, Mason Ford, Lisa Fajkus down, Simon Lizotte up 2.0). Win Cup odds do not move. (This
