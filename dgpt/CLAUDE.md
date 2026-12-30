@@ -373,7 +373,7 @@ rating every score is drawn at (`players[].model_rating`); the shown rating
 stays official. `python -m dgpt.record` lists every player's components.
 
 `signals.py` is the live model's small signals (`ScoreModel.signals`,
-`signals.WEIGHT`; notes/LAB_SIGNALS.md). Four are about the player and move the
+`signals.WEIGHT`; notes/LAB_SIGNALS.md). Five are about the player and move the
 model rating with the lag. Three are about the player at a course, so
 `ScoreModel.at_event` gives each event its own ratings
 (`players[].course_shift` in the bundle); the course comes from the season file's

@@ -31,7 +31,7 @@ import numpy as np
 
 from .. import scoremodel, signals
 from ..liereplay import win_odds
-from . import backtest, data, holes, lag
+from . import backtest, data, lag
 
 DISTANCES = (("at the event", 0, 0), ("2-4 months", 60, 120), ("5-8 months", 150, 240), ("9-12 months", 270, 365))
 PULL = 0.1
@@ -39,7 +39,7 @@ NOISE = 20.0                  # variance of a round beyond the rating, strokes s
 WARMUP = 3
 MIN_PLAYERS = 8
 BOOT = 2000
-SETS = (("All seven", PULL, signals.NAMES), ("All, pulled twice as hard", PULL / 2, signals.NAMES),
+SETS = (("All together", PULL, signals.NAMES), ("All, pulled twice as hard", PULL / 2, signals.NAMES),
         ("All, pulled half as hard", PULL * 2, signals.NAMES), ("All, no pull", None, signals.NAMES),
         ("Player signals only", PULL, signals.PLAYER),
         *((f"Only {n}", PULL, (n,)) for n in signals.NAMES))
@@ -51,7 +51,7 @@ def add_known(events) -> None:
     book, ages = lag.ledger(events), signals.load_ages()
     for e in events:
         rows = [signals.player_values([x for x in book.get((e.division, int(p)), []) if x.start <= e.start],
-                                      int(p), e.start, float(r), holes.HOLE_SLOPE[e.division], s, ages)
+                                      int(p), e.start, float(r), e.division, s, ages)
                 for p, r, s in zip(e.pdga, e.rating, e.record["style"])]
         e.signals = dict(zip(signals.PLAYER, np.array(rows, dtype=float).T))
         for n in ("par4", "length"):
@@ -107,9 +107,13 @@ def rows_for(events, div: str) -> list[Row]:
 
 
 def ranges(rows: list[Row]) -> np.ndarray:
-    """(signals, 3): the average, and the 1st and 99th percentiles."""
+    """(signals, 3): the average, and the 1st and 99th percentiles (the most seen, for signals.WHOLE_RANGE)."""
     X = np.vstack([r.values for r in rows])
-    return np.column_stack([np.nanmean(X, axis=0), *np.nanpercentile(X, [1, 99], axis=0)])
+    out = np.column_stack([np.nanmean(X, axis=0), *np.nanpercentile(X, [1, 99], axis=0)])
+    for n in signals.WHOLE_RANGE:
+        i = signals.NAMES.index(n)
+        out[i, 2] = np.nanmax(X[:, i])
+    return out
 
 
 def _use(X: np.ndarray, lim: np.ndarray) -> np.ndarray:
@@ -184,7 +188,7 @@ def report(events) -> str:
         cell = lambda v, d: f"{v[0]:+.{d}f} [{v[1]:+.{d}f}, {v[2]:+.{d}f}]"
         for label, *_ in SETS:
             out.append(f"| {label} | " + " | ".join(cell(s[label, d]["log"], 4) for d in range(len(DISTANCES))) + " |")
-        out += ["", "| all seven | events | explained, points | winner |", "|---|---|---|---|"]
+        out += ["", "| all together | events | explained, points | winner |", "|---|---|---|---|"]
         for d, (name, *_) in enumerate(DISTANCES):
             v = s[SETS[0][0], d]
             out.append(f"| {name} | {len(graded[SETS[0][0], d])} | {cell(v['explained'], 2)} | {cell(v['winner'], 3)} |")

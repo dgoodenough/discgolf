@@ -1426,3 +1426,37 @@ _Add new hunches here as they come up; promote to a full section when we dig in.
   predictability: a waitlist move or a withdrawal can't be modelled, so it gets
   reported; a player drifting across a qualification cutline is already in the
   forecast and would be double-counted as news.
+
+## 14. Untested ratings (2026-12-30)
+
+**Status:** built (owner's idea). `signals.untested`; grades in [LAB_SIGNALS.md](LAB_SIGNALS.md).
+
+The owner's "paper tiger": a high rating earned on local courses that does not hold up at
+tour events. It is real in MPO. Strokes a round worse than the rating (2023-26, players
+resampled), by tour rounds in the year before:
+
+| rating | under 6 | 6-15 | 15 or more |
+|---|---|---|---|
+| 1020 and up | +2.35 [+1.46, +3.39] | +0.83 [+0.42, +1.22] | +0.03 [-0.04, +0.10] |
+| 1010-1020 | +0.47 [+0.11, +0.91] | +0.49 [+0.18, +0.86] | -0.18 [-0.35, -0.04] |
+
+The signal is the rating's points over 1000, per 10, divided by (1 + tour rounds in the
+last year / 6), worth 0.50 strokes a round. A 1040 with no tour golf is drawn 12 points
+lower; with 18 rounds, 3 lower. Over the other signals, graded walking forward: +0.0032
+[+0.0018, +0.0049] log score at the event, +0.0013, +0.0010 (not clear of zero) and +0.0019
+further out. Winners are not picked better. Halving at 3 or 12 rounds instead gives the same.
+
+- **It still falls short of the truth** (miss at 1010 and up with under 15 rounds goes from
+  +0.52 to +0.25 strokes a round), because the fit is pulled toward zero.
+- **Few rounds alone say nothing**; it takes a high rating too. The player's own two-year
+  tour record adds nothing beside it.
+- **Proven players after a light year fall short as well** (1025 and up, 40 or more earlier tour
+  rounds, 6-24 in the last year: +0.48, the signal says +0.42), so they get no exception. At
+  1035 and up that rests on 8 players (+0.23 against +0.52): Paul McBeth's Cup chance drops 6
+  points on it. Watch this one.
+- **Europeans** at 1015 and up fall short by what it says (+0.69 against +0.67). Players from
+  Asia and Oceania fall much further short (+2.8 at 985 and up), but that is 13 players, two of
+  them about half of it, so there is no term for where a player is from.
+- **FPO has none:** those players do as well as their ratings, and it made the next event worse.
+- Not capped at the 99th percentile like the others: the players it is for are past it, and
+  miss by more than even the uncapped signal says.
