@@ -1371,7 +1371,7 @@ lengths and pars, or the wind effect shrinks to 1.2.
 
 ## 13. The holes left in a live event (2026-12-30)
 
-**Status:** studied, not built. A replay of 202 event-divisions (2022-26) on the live model's own
+**Status:** the spread is built for MPO, switched off (below); the field's level (1) is not. A replay of 202 event-divisions (2022-26) on the live model's own
 ratings, edge and spread, fitted on earlier events only. Minus log of the winner's chance; lower is better.
 
 | what the live model assumes | what happened | worth, MPO | FPO |
@@ -1388,7 +1388,7 @@ The two together, MPO: -1.8% (-0.0296 [-0.0431, -0.0162]), calibration slope 1.2
 zero). Both facts hold in FPO, so start from both divisions and leave FPO out only if it gets worse. The biggest move at a moment is 2.5 points at the median,
 over 5 in 12% of moments.
 
-**If built,** in `ScoreModel.remaining`: (1) add the field's strokes to par per hole so far, net of
+**The plan was,** in `ScoreModel.remaining`: (1) add the field's strokes to par per hole so far, net of
 ratings and pulled toward the tour average with 200 holes' weight, times the holes left; (2) variance
 = one round's times (luck x r + week x r^2), equal to today's at three rounds, so nothing jumps
 when an event starts. Leave `spread_level` alone: every forecast before an event uses it.
@@ -1396,6 +1396,31 @@ when an event starts. Leave `spread_level` alone: every forecast before an event
 **Take care:** 22 variants were tried, and this one was picked after seeing earlier results. The one
 chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
 tested: shotgun starts, OB, doubles, withdrawals.
+
+**The spread, built and off (2026-12-30).** `ScoreModel.live_spread`; to turn it on, add
+`live_spread=LIVE_SPREAD` to `scoremodel.LIVE`. `python -m dgpt.lab.livespread`;
+[LAB_LIVESPREAD.md](LAB_LIVESPREAD.md): §15's replay, 108 events a division. One number, 0.74: the
+variance over the last round as a share of today's. Three rounds or more left are untouched and doubles
+never change. The bars were set before the first run.
+
+| MPO, over the live model | score (higher is better) | winner (lower is better) |
+|---|---|---|
+| narrower spread | +0.0105 [+0.0037, +0.0172] | -0.0255 [-0.0384, -0.0116], 2.0% |
+| skewed draw (§15) | +0.0206 [+0.0180, +0.0233] | -0.0197 [-0.0309, -0.0076], 1.5% |
+| both | +0.0325 [+0.0270, +0.0381] | -0.0339 [-0.0582, -0.0073], 2.7% |
+
+- **Not quite the plan's shape.** The plan kept narrowing inside the last round, to 0.77 of the spread on the last
+  hole; the misses there are 0.92. Level from one round in fits scores better (+0.0025 [+0.0014, +0.0035]) and
+  picks winners no worse. That was the rule for choosing, also set beforehand.
+- **They add up in scores, partly in winners.** Over the skewed draw alone it is worth +0.0120 [+0.0064, +0.0175]
+  in score and -0.0142 [-0.0281, +0.0010] in winners. The fit is 0.74 with either draw.
+- **Players under 1%** won 2.0 events; the live model expects 4.3, narrower 3.0, both 1.7. Those at 40-70%
+  won 23.0 against 19.3, 20.9 and 21.9.
+- **2026 shows little:** scores level (0.0000), winners -0.008 [-0.038, +0.024]. 2022 and 2024 carry it.
+- **How far it moves odds:** the biggest change to anyone at a moment is 3.4 points at the median (8.3 at the 95th
+  percentile); both together, 5.8 (12.1).
+- **FPO stays as it is.** Its spread is too wide too (0.64), and scores gain +0.0231, but winners do not (-0.0057
+  [-0.0240, +0.0145]) and go the wrong way in the last round.
 
 ## 14. Untested ratings (2026-12-30)
 
@@ -1495,7 +1520,7 @@ before the last round or in it.
 
 - **Holes left lean as much as events or more:** a separate fit wants 0.7 in both, more as holes run out. Growing
   the amount as independent rounds would does no better on scores. Keep the one number.
-- **Most of the winner gain is §13's.** The live spread is too wide late on, and narrowing it alone picks MPO
+- **Most of the winner gain is §13's,** now built too, for MPO. The live spread is too wide late on, and narrowing it alone picks MPO
   winners as well as the lean does (-0.0265). With the spread right on both sides, the lean still improves
   scores (+0.0217 MPO, +0.0082 FPO) but not winners (-0.006 and +0.008, neither clear of zero).
 - **Checks, run after:** at the shipped 0.6 / 0.5 winners improve 0.0199 / 0.0060, both clear of zero; scores

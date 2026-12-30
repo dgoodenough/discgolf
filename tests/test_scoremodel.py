@@ -149,6 +149,52 @@ def test_a_doubles_event_nobody_has_paired_does_not_lean():
     assert (draw(on, "elite") != draw(scoremodel.MODEL_2026, "elite")).all()
 
 
+def test_the_narrower_live_spread_ships_switched_off():
+    from tests.conftest import SHIPPED_MODEL
+    assert SHIPPED_MODEL.live_spread is None and "live event" not in SHIPPED_MODEL.signature()
+    on = replace(SHIPPED_MODEL, live_spread=scoremodel.LIVE_SPREAD)
+    assert "live event's last round MPO 0.74" in on.signature()
+    assert on.bundle("MPO") == SHIPPED_MODEL.bundle("MPO")      # the browser draws nothing live
+
+
+def test_the_narrower_live_spread_is_only_what_is_left_of_an_mpo_event():
+    off = scoremodel.MODEL_2026
+    on = replace(off, live_spread={"MPO": 0.74})
+    rated, left = np.full(7, 1010.0), np.array([4.0, 3.0, 2.0, 1.0, 0.5, 1 / 18, 0.0])
+    ask = lambda m, div: m.remaining(div, rated, 1000.0, left)
+    (mean, sd), (was_mean, was) = ask(on, "MPO"), ask(off, "MPO")
+    assert (mean == was_mean).all() and sd[-1] == 0
+    np.testing.assert_allclose((sd[:-1] / was[:-1]) ** 2, [1, 1, 0.87, 0.74, 0.74, 0.74])
+    np.testing.assert_array_equal(ask(on, "FPO"), ask(off, "FPO"))
+    np.testing.assert_array_equal(on.spread("MPO", rated, 1.0), off.spread("MPO", rated, 1.0))   # not started
+
+
+def test_the_narrower_live_spread_moves_only_the_event_in_progress(tiny_world, monkeypatch):
+    seen, real = {}, scoremodel.scores
+
+    def watched(rng, shape, expected, spread, *a, **k):
+        seen.setdefault(sys._getframe(1).f_code.co_name, []).append(np.array(spread, float))
+        return real(rng, shape, expected, spread, *a, **k)
+    monkeypatch.setattr(scoremodel, "scores", watched)
+    _use(monkeypatch)
+    off, was = _sim(tiny_world), seen.copy()
+    seen.clear()
+    _use(monkeypatch, live_spread={"MPO": 0.74})
+    on = _sim(tiny_world)
+    assert was.keys() == seen.keys()
+    for name in was:
+        same = all((a == b).all() for a, b in zip(was[name], seen[name]))
+        assert same == (name != "_draw_singles"), name
+    leader = lambda res: max(p["win"] for p in res.live_stats[tiny_world.live_tid].values())
+    assert leader(on) > leader(off)
+
+
+def test_with_a_lie_known_the_rest_of_the_round_is_narrower_too():
+    standing = scoremodel.Standing.of(1, {0: (0.4, 0.3, 0.5)})
+    ask = lambda **k: replace(scoremodel.MODEL_2026, lies=True, **k).remaining("MPO", np.array([1000.0]), 1000.0, np.array([0.5]), standing)[1][0] ** 2
+    assert (ask(live_spread={"MPO": 0.74}) - 0.3) / (ask() - 0.3) == pytest.approx(0.74)
+
+
 def test_a_skew_of_nothing_changes_nothing(tiny_world, world, monkeypatch):  # noqa: F811
     _use(monkeypatch, skew={"MPO": 0.0, "FPO": 0.0})
     assert _sim_digest(_sim(tiny_world)) == GOLDEN_SIM

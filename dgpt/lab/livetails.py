@@ -39,7 +39,7 @@ from __future__ import annotations
 import argparse
 import math
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -87,11 +87,12 @@ def frames_of(e: formreplay.Replay) -> Event:
     n, d = len(e.ratings), e.done
     to_par, holes = np.bincount(e.who, e.score - e.par, minlength=n), np.bincount(e.who, minlength=n)
     truth, out = to_par[d] - to_par[d].mean(), []
+    model = replace(scoremodel.LIVE, live_spread=None)      # what the draws here are held against, switched on or not
     for s, at in [(0, 0), *formreplay.moments(e)]:
         seen = (e.rnd < s) | ((e.rnd == s) & (e.minute <= at * PACE + 1e-6)) if at else np.zeros(len(e.who), bool)
         cur = np.bincount(e.who[seen], (e.score - e.par)[seen], minlength=n)
         rem = (holes - np.bincount(e.who[seen], minlength=n)) / 18
-        left, sd = scoremodel.LIVE.remaining(e.division, e.ratings, e.ratings[d].mean(), rem)
+        left, sd = model.remaining(e.division, e.ratings, e.ratings[d].mean(), rem)
         mean = (cur + left)[d]
         out.append(Frame(s, at, mean, np.broadcast_to(sd, n)[d], rem[d], truth - (mean - mean.mean())))
     return Event(e.tid, e.division, e.start, e.end, e.rounds, e.won[d], [f for f in out if (f.rounds > 0).any()])
@@ -175,9 +176,9 @@ def grade(job) -> tuple[np.ndarray, list, np.ndarray]:
     return np.array(out), odds, np.array([win_odds(e.frames[0], a) for a in (0.0, m["whole"])])
 
 
-def compare(graded, way: str, keep=lambda e, f: True, base: str = "live", seed: int = 5) -> np.ndarray:
+def compare(graded, way: str, keep=lambda e, f: True, base: str = "live", seed: int = 5, ways=WAYS) -> np.ndarray:
     """(score, winner, brier) x (change, low, high), events resampled."""
-    a, b, rows = WAYS.index(way), WAYS.index(base), []
+    a, b, rows = ways.index(way), ways.index(base), []
     for e, g in graded:
         m = [i for i, f in enumerate(e.frames[1:]) if keep(e, f)]
         if m:
