@@ -240,11 +240,38 @@ jobs:
           # script for why it waits on a slow deploy rather than re-triggering.
           .github/pages-build.sh
 
+      # The throws of newly archived events, for the model lab (dgpt/throws.py):
+      # one request a card, a minute or two an event-division, so a few a day.
+      # After the site is out, with its own time limit and its own commit, so a slow
+      # or broken feed costs the forecast nothing. An event is written whole or
+      # not at all, so a run cut short resumes tomorrow.
+      - name: Collect throws for the research archive
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          # the limit is on the reading, so what was read is always committed
+          timeout 8m python -m dgpt.throws --limit 4 || echo "::warning::some throws not read; retried tomorrow"
+          git add data/archive
+          if git diff --cached --quiet; then
+            echo "No new throws."
+          else
+            git commit -m "Research archive: throws ($(date -u +%F))"
+            git push || { git pull --rebase --autostash && git push; }
+          fi
+
       # Last steps: a failure here fails the run (owner gets notified) after
       # the data commit and deploy have already gone out. Runs weekly rather
       # than in the live cron because StatMando can lag right after events.
       - name: Validate standings against StatMando
         run: python -m dgpt.validate
+
+      # Red if an event over two weeks old has not left its cards, at-event ratings,
+      # layouts and throws in data/archive/: the season cannot be refitted or a
+      # retired factor retested without them (notes/MODEL_IDEAS.md section 17).
+      - name: Check the research archive is complete
+        if: ${{ !cancelled() }}
+        run: python -m dgpt.archive --check
 
       # The refresh wrote data/cache/invariant_violations.txt (empty = clean);
       # see dgpt/invariants.py. Live events rarely overlap this schedule, so

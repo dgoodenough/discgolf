@@ -32,11 +32,11 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   at a *model rating*: their rating,
   moved by part of how far they have beaten or trailed it at tour events in
   the last six months, since PDGA ratings lag, or against a rating that has
-  since caught up, and a little for eight smaller
+  since caught up, and a little for six smaller
   things a rating leaves out: its six-month trend, how new the player's PDGA
-  number is, age, long game against putting, how much of a high rating has been
+  number is, age, how much of a high rating has been
   shown at tour events, and, where the course is known,
-  their record on par 4s and long holes and how hard it is
+  their record on long holes and how hard it is
   (`notes/LAB_SIGNALS.md`). All were graded walking
   forward over those five seasons, or on seasons they were not fitted on
   (`notes/MODEL_IDEAS.md` §3, §8); the ratings shown stay official.

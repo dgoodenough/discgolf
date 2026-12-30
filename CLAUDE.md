@@ -70,7 +70,7 @@ one when you are working in the area it covers:
 | `notes/LAB_HORIZON.md` | judging rating drift or anything about forecasting months ahead: the same grades from 3, 6 and 9-12 months out (`python -m dgpt.lab.horizon`; read with MODEL_IDEAS §2) |
 | `notes/LAB_HOLES.md` | collecting hole attributes, or judging a hole-type skill: how big one must be to matter (`python -m dgpt.lab.holeaudit`; read with MODEL_IDEAS §3) |
 | `notes/LAB_THROWS.md` | judging throw data, or how a player scores (driving, putting): which parts repeat and whether they help (`python -m dgpt.lab.throwtest`; read with MODEL_IDEAS §3) |
-| `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, long game against putting, par 4s, long holes, course difficulty), or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
+| `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, untested ratings, long holes, course difficulty), or the retired ones, or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
 | `notes/LAB_CORE.md` | refitting what a stroke is worth in rating points, the tour premium or the rating lag, or checking the spread (`python -m dgpt.lab.core`; read with MODEL_IDEAS §8) |
 | `notes/LAB_TAILS.md` | changing the shape of the draw (normal, skewed, fat-tailed), or judging longshots' win odds (`python -m dgpt.lab.tails`; read with MODEL_IDEAS §15) |
 | `notes/LAB_LIVETAILS.md` | changing the shape of the draw over the holes left in a live event (`python -m dgpt.lab.livetails`; read with MODEL_IDEAS §15 and §13) |

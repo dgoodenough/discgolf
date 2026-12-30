@@ -11,6 +11,10 @@ the way it was first fitted, on some seasons and graded on another:
     last in   the full model, less the full model refitted without this part. What
               only this part knows: anything it shares, the rest have picked up
 
+Parts that were taken out (signals.RETIRED) are measured the same way, last in being what
+putting one back would add to the full model. That is the retest: nothing to switch on.
+Both divisions run the same parts, so one goes only when it adds nothing in either.
+
 A part that gains alone and nothing last in is a duplicate. Three seasons-apart
 fits say whether it is noise:
 
@@ -42,13 +46,14 @@ import numpy as np
 
 from .. import availability, scoremodel, signals
 from . import data, lag, season, tails
-from .signals import DISTANCES, MIN_PLAYERS, NOISE, PULL
+from .signals import ALL, DISTANCES, MIN_PLAYERS, NOISE, PULL
 
 RECORD = lag.RECORD_FEATURES
-COLUMNS = ("rating", *RECORD, *signals.NAMES)
-MOVES = {"premium": ("premium",), "lag": ("lag_0_60", "lag_60_180"), **{n: (n,) for n in signals.NAMES}}
+COLUMNS = ("rating", *RECORD, *ALL)
+MOVES = {"premium": ("premium",), "lag": ("lag_0_60", "lag_60_180"), **{n: (n,) for n in ALL}}
 SWITCHES = ("stroke", "shape", "skew")          # refit the stroke's worth; spread by rating; the lean
-FACTORS = (*SWITCHES, *MOVES)
+FACTORS = tuple(p for p in (*SWITCHES, *MOVES) if p not in signals.RETIRED)     # the full model
+PARTS = (*FACTORS, *signals.RETIRED)            # everything graded
 WORDS = {"stroke": "what a stroke is worth, refitted", "shape": "spread by rating", "skew": "skewed draw",
          "premium": "tour premium", "lag": "rating lag", "trend": "rating's six-month trend", "number": "PDGA number",
          "age": "age", "style": "long game against putting", "untested": "untested rating", "par4": "par-4 record",
@@ -77,9 +82,9 @@ def known(o, i: int, e, j: int, div: str) -> list[float]:
     """COLUMNS for player j of event `e`, from what stood at their event `o` (its player i)."""
     gap = e.rating[j] - signals.CENTRE[div]
     scale = e.signals["course"][j] / gap if gap else 0.0
-    return [-o.rating[i], *(o.record[n][i] for n in RECORD), *(o.signals[n][i] for n in signals.PLAYER),
-            o.skill["par4"][i] * e.exposure["par4"][j], o.skill["length"][i] * e.exposure["length"][j],
-            (o.rating[i] - signals.CENTRE[div]) * scale]
+    had = {**{n: o.signals[n][i] for n in (*signals.PLAYER, "style")}, "course": (o.rating[i] - signals.CENTRE[div]) * scale,
+           **{n: o.skill[n][i] * e.exposure[n][j] for n in ("par4", "length")}}
+    return [-o.rating[i], *(o.record[n][i] for n in RECORD), *(had[n] for n in ALL)]
 
 
 def rows_for(events, div: str) -> list[Row]:
@@ -224,10 +229,16 @@ def grade(r: Row, f: Fit, winner: bool = True) -> tuple[float, ...]:
 def variants() -> dict[str, tuple]:
     out = {"full": FACTORS, "bare": ()}
     out.update({f"less {f}": tuple(x for x in FACTORS if x != f) for f in FACTORS})
-    out.update({f"only {f}": (f,) for f in FACTORS})
+    out.update({f"plus {f}": (*FACTORS, f) for f in signals.RETIRED})
+    out.update({f"only {f}": (f,) for f in PARTS})
     out["less signals"] = tuple(x for x in FACTORS if x not in signals.NAMES)
     out["less record"] = tuple(x for x in FACTORS if x not in ("premium", "lag"))
     return out
+
+
+def last_in(part: str) -> tuple[str, str]:
+    """The two variants whose difference is what `part` adds beside the rest."""
+    return (f"plus {part}", "full") if part in signals.RETIRED else ("full", f"less {part}")
 
 
 def folds(years) -> dict[str, list[tuple[int, list[int]]]]:
@@ -260,7 +271,7 @@ def run(rows: list[Row], div: str, winner: bool = True) -> dict:
         key = tuple(z for z in years if z != y)
         fits[key, "2026"] = Fit(old, stacks[key].lim, (sd, 0.0, sd, sd), 0.0, 0.0)
     out["left out", "2026"] = np.array([grade(r, fits[key, "2026"], winner) for r in order["left out"]])
-    alone = {y: fit(stack([r for r in rows if r.event.start.year == y]), FACTORS, div) for y in years}
+    alone = {y: fit(stack([r for r in rows if r.event.start.year == y]), PARTS, div) for y in years}
     return {"graded": out, "order": order, "fits": fits, "years": years, "alone": alone}
 
 
@@ -295,9 +306,9 @@ def live_fit(rows: list[Row], div: str) -> Fit:
     """The numbers the forecast runs, in this module's terms."""
     m, s = scoremodel.LIVE, scoremodel.SHAPE_2026[div]
     k = 1 / m.points_per_stroke[div]
-    b = np.array([k, *(m.lag[div][n] for n in RECORD), *(m.signals[div][n] for n in signals.NAMES)])
+    b = np.array([k, *(m.lag[div][n] for n in RECORD), *(m.signals[div].get(n, 0.0) for n in ALL)])
     free = [(0.0, -np.inf, np.inf)] * (1 + len(RECORD))
-    lim = np.array([*free, *(signals.RANGE[div][n] for n in signals.NAMES)])
+    lim = np.array([*free, *(signals.RANGE[div].get(n, (0.0, -np.inf, np.inf)) for n in ALL)])
     return Fit(b, lim, tuple(m.spread_level * np.array([s["a"], s["b"], s["lo"], s["hi"]])), s["center"], m.skew[div])
 
 
@@ -486,13 +497,13 @@ def section(div: str, got: dict) -> list[str]:
           + ", ".join(WORDS[p] for p in FACTORS if all(p in res["kept"][y] for y in res["years"])) + ".",
           "", "### Each part", "", "| part | alone, at the event | last in, at the event | alone, months ahead | last in, months ahead | "
           "winner, at the event | winner, months ahead | Cup cut, log loss saved |", "|---|---|---|---|---|---|---|---|"]
-    for p in FACTORS:
-        line = []
+    for p in PARTS:
+        line, (a, b) = [], last_in(p)
         for near in (True, False):
             line += [_cell(gain(res, "left out", f"only {p}", "bare", near)["score"]),
-                     _cell(gain(res, "left out", "full", f"less {p}", near)["score"])]
-        win = [_cell(gain(res, "left out", "full", f"less {p}", near)["winner"], 3) for near in (True, False)]
-        L.append(f"| {WORDS[p]} | " + " | ".join(line + win) + f" | {_cell(cup_gain(c, 'full', f'less {p}'), 1)} |")
+                     _cell(gain(res, "left out", a, b, near)["score"])]
+        win = [_cell(gain(res, "left out", a, b, near)["winner"], 3) for near in (True, False)]
+        L.append(f"| {_name(p)} | " + " | ".join(line + win) + f" | {_cell(cup_gain(c, a, b), 1)} |")
     L.append(f"| {WORDS['share']} | | | | | | | {_cell(cup_gain(c, 'full', 'less share'), 1)} |")
     L += ["", f"The Cup column's own noise: the full model drawn a second time differs by {cup_gain(c, 'full', 'full, drawn again')[0]:+.1f}. "
           f"The full model's total is {c['full'].sum():.1f}, the bare one's {c['bare'].sum():.1f}.",
@@ -508,11 +519,11 @@ def section(div: str, got: dict) -> list[str]:
           "|---|---|---|---|---|" + "---|" * len(res["years"])]
     s = stack(rows)
     size = s.X.std(axis=0)
-    whole = res["fits"][tuple(res["years"]), "full"]
     pooled = lambda how, a, b: _pooled(res, how, a, b)
-    for p in FACTORS:
-        cells = [f"{pooled(how, 'full', f'less {p}'):+.4f}" for how in ("seen", "left out", "forward")]
-        L.append(f"| {WORDS[p]} | " + " | ".join(cells) + " | "
+    for p in PARTS:
+        cells = [f"{pooled(how, *last_in(p)):+.4f}" for how in ("seen", "left out", "forward")]
+        whole = res["fits"][tuple(res["years"]), f"plus {p}" if p in signals.RETIRED else "full"]
+        L.append(f"| {_name(p)} | " + " | ".join(cells) + " | "
                  + " | ".join(_weight(p, f, size) for f in (whole, *res["alone"].values())) + " |")
     L.append("| **full over bare** | " + " | ".join(f"{pooled(h, 'full', 'bare'):+.4f}" for h in ("seen", "left out", "forward"))
              + " | |" + " |" * len(res["years"]))
@@ -552,6 +563,22 @@ def _weight(p: str, f: Fit, size: np.ndarray) -> str:
     return " / ".join(f"{f.b[COLUMNS.index(c)] * size[COLUMNS.index(c)]:+.2f}" for c in MOVES[p])
 
 
+def _name(p: str) -> str:
+    return WORDS[p] + (" (retired)" if p in signals.RETIRED else "")
+
+
+def verdict(got: dict[str, dict]) -> list[str]:
+    """The rule, applied: both divisions run the same parts."""
+    adds = {p: [_pooled(g["res"], "left out", *last_in(p)) for g in got.values()] for p in PARTS}
+    say = lambda some: ", ".join(f"{_name(p)} ({' / '.join(f'{x:+.4f}' for x in adds[p])})" for p in some) or "none"
+    nothing = [p for p in PARTS if max(adds[p]) < BAR]
+    return ["", "## What to keep", "", f"Both divisions run the same parts, so one goes only when it adds less than {BAR} last in "
+            f"in both, left out, every distance together ({' / '.join(got)}).", "",
+            f"- In the model and adding nothing in either: {say(p for p in nothing if p in FACTORS)}.",
+            f"- Retired and still adding nothing in either: {say(p for p in nothing if p not in FACTORS)}.",
+            f"- Retired and worth putting back: {say(p for p in signals.RETIRED if p not in nothing)}."]
+
+
 def report(got: dict[str, dict]) -> str:
     L = ["# Every part of the score model, beside the others", "",
          "Generated by `python -m dgpt.lab.factors`, which says how. Gains are over the model without the part, refitted;",
@@ -559,6 +586,7 @@ def report(got: dict[str, dict]) -> str:
          "resampling events (players, for the Cup cut); one that includes zero is not a finding. \"Months ahead\" is the",
          "average of 2-4, 5-8 and 9-12 months. Weights are strokes a round for one typical step, points a stroke, the",
          "spread's change per 100 rating points, or the lean."]
+    L += verdict(got)
     for div, g in got.items():
         L += section(div, g)
     return "\n".join(L) + "\n"

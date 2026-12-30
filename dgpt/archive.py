@@ -518,6 +518,51 @@ def discover(year: int) -> list[dict]:
     return rows
 
 
+# ------------------------------------------------------------ is it all here?
+
+GRACE = 14                    # days after an event ends for its records to arrive
+
+
+def gaps(year: int, today: str, ctx=None) -> list[str]:
+    """What a finished event should have left in the archive and has not: its cards,
+    the rating each player held, par and length for each layout, and the throws. The lab
+    refits and retests every part of the score model from these
+    (notes/MODEL_IDEAS.md §17), and a season nobody noticed was missing cannot always be
+    read back later."""
+    folder, out = season_dir(year), []
+    of = lambda name: {(int(r["tournament_id"]), r["division"]) for r in _read(folder / name)}
+    held, rated, thrown = {(int(e["tournament_id"]), e["division"]): e for e in _read(folder / "events.csv")}, \
+        of("event_ratings.csv"), of("throws.csv")
+    laid_out: dict[int, set[str]] = {}
+    for x in _read(folder / "layouts.csv"):
+        if x["hole_pars"] and x["hole_lengths"]:
+            laid_out.setdefault(int(x["tournament_id"]), set()).add(x["layout_id"])
+    played: dict[tuple[int, str], set[str]] = {}
+    for r in _read(folder / "rounds.csv"):
+        if r["status"] == "scored":
+            played.setdefault((int(r["tournament_id"]), r["division"]), set()).add(r["layout_id"])
+    before = (dt.date.fromisoformat(today) - dt.timedelta(days=GRACE)).isoformat()
+    for r in season_events(year, ctx):
+        if not r.get("completed") or r.get("placeholder") or r["end_date"] > before:
+            continue
+        for d in ("MPO", "FPO"):
+            key = int(r["tournament_id"]), d
+            if not r.get(d.lower()):
+                continue
+            if key not in held:
+                out.append(f"{key[0]} {d} {r['name']}: not archived")
+                continue
+            if key not in played:                       # no such division there
+                continue
+            lost = [what for what, gone in (
+                ("at-event ratings", held[key]["cls"] != "doubles" and key not in rated),
+                ("throws", key not in thrown),
+                ("pars or lengths", not played[key] <= laid_out.get(key[0], set()))) if gone]
+            if lost:
+                out.append(f"{key[0]} {d} {r['name']}: no {', '.join(lost)}")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Archive banked events' round sheets.")
     ap.add_argument("--season", type=int, default=config.SEASON,
@@ -526,7 +571,17 @@ def main() -> None:
                     help="stop after this many event-divisions (default: all)")
     ap.add_argument("--discover", action="store_true",
                     help="first build the season's event list from PDGA's public search")
+    ap.add_argument("--check", action="store_true",
+                    help="only say what finished events are missing; exit 1 if anything is")
     args = ap.parse_args()
+    if args.check:
+        missing = gaps(args.season, dt.date.today().isoformat())
+        for line in missing:
+            print(f"::error::research archive: {line}")
+        if missing:
+            raise SystemExit(1)
+        print(f"research archive: nothing missing for {args.season}")
+        return
     if args.discover:
         found = discover(args.season)
         print(f"discovered {len(found)} events -> {season_dir(args.season) / 'schedule.csv'}")

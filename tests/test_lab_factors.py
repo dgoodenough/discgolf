@@ -31,7 +31,7 @@ def _rows(events=45, n=50, rounds=3, twin=False, seed=0, **truth):
 
 
 def test_the_fit_finds_what_made_the_scores():
-    f = F.fit(F.stack(_rows(events=200, n=80, premium=0.3, age=0.5)), F.FACTORS, "MPO")
+    f = F.fit(F.stack(_rows(events=200, n=80, premium=0.3, age=0.5)), F.PARTS, "MPO")
     got = dict(zip(F.COLUMNS, f.b))
     assert 1 / got["rating"] == pytest.approx(6.0, abs=0.2)
     assert got["premium"] == pytest.approx(0.3, abs=0.08) and got["age"] == pytest.approx(0.5, abs=0.12)
@@ -49,9 +49,18 @@ def test_a_duplicate_gains_alone_and_not_last_in():
     alone = F.gain(res, "left out", "only age", "bare", True)["score"]
     last = F.gain(res, "left out", "full", "less age", True)["score"]
     assert alone[1] > 0.005 and abs(last[0]) < alone[0] / 4   # two of them are pulled toward zero half as hard
-    assert F.gain(res, "left out", "full", "less style", True)["score"][0] < 0.001
+    assert F.gain(res, "left out", *F.last_in("style"), True)["score"][0] < 0.001
     _, inflation = F.overlap(rows)
     assert inflation[F.COLUMNS.index("age")] > 5 > inflation[F.COLUMNS.index("style")]
+
+
+def test_a_retired_part_is_still_measured_and_can_earn_its_way_back():
+    assert not set(signals.RETIRED) & set(F.FACTORS) and set(signals.RETIRED) < set(F.PARTS)
+    got = {}
+    for div, truth in (("MPO", {"style": 0.6}), ("FPO", {})):          # one division is enough
+        got[div] = {"res": F.run(_rows(events=30, **truth), div, winner=False)}
+    lines = F.verdict(got)
+    assert "long game against putting (retired)" in lines[-1] and "par-4 record (retired)" in lines[-2]
 
 
 def test_a_season_is_graded_by_fits_that_never_saw_it():

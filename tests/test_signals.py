@@ -80,11 +80,12 @@ def test_todays_values_match_what_the_lab_would_say(season_2027, monkeypatch):
     got = signals.today("MPO", e.pdga, e.rating, e.start)
     skill = signals._today(e.start)["MPO"].skill
     signals._today.cache_clear()
+    assert set(got) == set(signals.PLAYER)
     for n in signals.PLAYER:
-        # the lab prices a throw from each zone on the whole archive, the forecast on what it has so far
-        np.testing.assert_allclose(got[n], e.signals[n], atol=0.02 if n == "style" else 1e-9, err_msg=n)
-    for n in ("par4", "length"):
-        np.testing.assert_allclose([skill[n].get(int(p), 0.0) for p in e.pdga] * e.exposure[n], e.signals[n], atol=1e-9)
+        np.testing.assert_allclose(got[n], e.signals[n], atol=1e-9, err_msg=n)
+    np.testing.assert_allclose([skill.get(int(p), 0.0) for p in e.pdga] * e.exposure["length"], e.signals["length"], atol=1e-9)
+    # retired from the model, not from the lab
+    assert all(np.any(e.signals[n]) and n not in signals.WEIGHT[div] for n in signals.RETIRED for div in signals.WEIGHT)
 
 
 def test_a_high_rating_with_little_tour_golf_behind_it_is_marked_down():
@@ -104,8 +105,7 @@ def test_a_high_rating_with_little_tour_golf_behind_it_is_marked_down():
 
 def test_a_course_is_found_by_calendar_or_tournament_id(season_2027, monkeypatch):
     monkeypatch.setattr(signals, "_calendar_ids", lambda year: {555001: 270022})
-    know = SimpleNamespace(skill={"par4": {1: 0.1}, "length": {1: -0.5}},
-                           venues={270022: {"par4": 1.0, "length": 2.0, "course": 0.1}})
+    know = SimpleNamespace(skill={1: -0.5}, venues={270022: {"length": 2.0, "course": 0.1}})
     monkeypatch.setattr(signals, "_today", lambda when: {"MPO": know})
     a = signals.at_course("MPO", [1, 2], [1010.0, 1000.0], 270022)
     b = signals.at_course("MPO", [1, 2], [1010.0, 1000.0], 555001)
@@ -147,7 +147,7 @@ def _rows(effect, n_events=30, players=60, seed=1):
     out = []
     for k in range(n_events):
         start = dt.date(2026, 1, 1) + dt.timedelta(days=7 * k)
-        values = rng.normal(0, 1, (players, len(signals.NAMES)))
+        values = rng.normal(0, 1, (players, len(lab.ALL)))
         beyond = effect * values[:, 0] + rng.normal(0, 2.5, players)
         rating = np.full(players, 1000.0)
         out.append(lab.Row(SimpleNamespace(tid=k, division="MPO", rounds=3, start=start, end=start + dt.timedelta(days=2)),

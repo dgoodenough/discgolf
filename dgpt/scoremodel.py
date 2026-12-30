@@ -313,8 +313,8 @@ class ScoreModel:
                        "(the rating catching up). The rating shown is the official one.")
         if self.signals is not None:
             out.append("The model rating also moves a little for the rating's six-month trend, how new a "
-                       "player's PDGA number is, age, and long game against putting; and, at events whose "
-                       "course we know, for their record on par 4s and long holes and how hard the course is.")
+                       "player's PDGA number is, age, and how much of a high rating has been shown on tour; and, at "
+                       "events whose course we know, for their record on long holes and how hard the course is.")
         if self.season_share is not None:
             out.append("Today's ratings are all a forecast has for events months away: each simulated season "
                        "makes every player a little better or worse than today's rating throughout.")

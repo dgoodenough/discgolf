@@ -39,21 +39,34 @@ NOISE = 20.0                  # variance of a round beyond the rating, strokes s
 WARMUP = 3
 MIN_PLAYERS = 8
 BOOT = 2000
+ALL = signals.NAMES + signals.RETIRED      # what the lab measures; the live model draws with signals.NAMES
 SETS = (("All together", PULL, signals.NAMES), ("All, pulled twice as hard", PULL / 2, signals.NAMES),
         ("All, pulled half as hard", PULL * 2, signals.NAMES), ("All, no pull", None, signals.NAMES),
-        ("Player signals only", PULL, signals.PLAYER),
-        *((f"Only {n}", PULL, (n,)) for n in signals.NAMES))
+        ("Player signals only", PULL, signals.PLAYER), ("All, and the retired ones", PULL, ALL),
+        *((f"Only {n}" + " (retired)" * (n in signals.RETIRED), PULL, (n,)) for n in ALL))
+
+
+def add_style(events, only=None) -> None:
+    """Fill e.record["style"] from the throws of every event before each one."""
+    from .. import archive
+    from . import throwtest
+    years = [y for y in sorted({e.start.year for e in events}) if (archive.season_dir(y) / "throws.csv").exists()]
+    throwtest.split(events, throwtest._cards(years))
+    throwtest.add_history(events, window=None, only=only)
+    for e in events if only is None else only:
+        e.record["style"] = e.record["t_long_game"] - e.record["t_putting"]
 
 
 def add_known(events) -> None:
     """Fill e.signals with every signal as it stood the day before each event."""
-    signals.add_style(events)
+    add_style(events)
     book, ages = lag.ledger(events), signals.load_ages()
     for e in events:
         rows = [signals.player_values([x for x in book.get((e.division, int(p)), []) if x.start <= e.start],
-                                      int(p), e.start, float(r), e.division, s, ages)
-                for p, r, s in zip(e.pdga, e.rating, e.record["style"])]
+                                      int(p), e.start, float(r), e.division, ages)
+                for p, r in zip(e.pdga, e.rating)]
         e.signals = dict(zip(signals.PLAYER, np.array(rows, dtype=float).T))
+        e.signals["style"] = e.record["style"]
         for n in ("par4", "length"):
             e.signals[n] = e.skill[n] * e.exposure[n]
         past = [b for b in events if b.division == e.division and b.end < e.start]
@@ -65,7 +78,7 @@ class Row:
     """One event seen from one distance."""
     event: data.Event
     distance: int
-    values: np.ndarray        # (n, signals)
+    values: np.ndarray        # (n, ALL)
     rating: np.ndarray        # the live model's, without signals
     actual: np.ndarray        # strokes a round against the field
     beyond: np.ndarray        # the same, less what `rating` expects
@@ -86,11 +99,12 @@ def rows_for(events, div: str) -> list[Row]:
                 if not seen:
                     continue
                 o, i = at[int(p), seen[-1].start]
-                skill = [o.skill[n][i] * e.exposure[n][j] for n in ("par4", "length")]
                 centre = signals.CENTRE[div]
                 gap = e.rating[j] - centre
                 scale = e.signals["course"][j] / gap if gap else 0.0
-                values.append([*(o.signals[n][i] for n in signals.PLAYER), *skill, (o.rating[i] - centre) * scale])
+                had = {**{n: o.signals[n][i] for n in (*signals.PLAYER, "style")}, "course": (o.rating[i] - centre) * scale,
+                       **{n: o.skill[n][i] * e.exposure[n][j] for n in ("par4", "length")}}
+                values.append([had[n] for n in ALL])
                 for n in lag.RECORD_FEATURES:
                     parts[n].append(o.record[n][i])
                 rating.append(o.rating[i])
@@ -111,7 +125,7 @@ def ranges(rows: list[Row]) -> np.ndarray:
     X = np.vstack([r.values for r in rows])
     out = np.column_stack([np.nanmean(X, axis=0), *np.nanpercentile(X, [1, 99], axis=0)])
     for n in signals.WHOLE_RANGE:
-        i = signals.NAMES.index(n)
+        i = ALL.index(n)
         out[i, 2] = np.nanmax(X[:, i])
     return out
 
@@ -121,8 +135,8 @@ def _use(X: np.ndarray, lim: np.ndarray) -> np.ndarray:
 
 
 def fit(rows: list[Row], names=signals.NAMES, pull: float | None = PULL) -> tuple[np.ndarray, np.ndarray]:
-    """(weights for every signal, 0 where not in `names`; ranges)"""
-    lim, cols = ranges(rows), [signals.NAMES.index(n) for n in names]
+    """(weights for ALL, 0 where not in `names`; ranges)"""
+    lim, cols = ranges(rows), [ALL.index(n) for n in names]
     X = np.vstack([(lambda u: u - u.mean(0))(_use(r.values, lim)[:, cols]) for r in rows])
     y = np.concatenate([r.beyond for r in rows])
     w = np.concatenate([np.full(len(r.beyond), r.event.rounds / len(DISTANCES)) for r in rows])
@@ -130,7 +144,7 @@ def fit(rows: list[Row], names=signals.NAMES, pull: float | None = PULL) -> tupl
     size[size == 0] = 1.0
     Z = X / size
     lam = NOISE / pull ** 2 if pull else 1e-6
-    out = np.zeros(len(signals.NAMES))
+    out = np.zeros(len(ALL))
     out[cols] = np.linalg.solve((Z.T * w) @ Z + lam * np.eye(len(cols)), (Z.T * w) @ y) / size
     return out, lim
 
@@ -192,12 +206,13 @@ def report(events) -> str:
         for d, (name, *_) in enumerate(DISTANCES):
             v = s[SETS[0][0], d]
             out.append(f"| {name} | {len(graded[SETS[0][0], d])} | {cell(v['explained'], 2)} | {cell(v['winner'], 3)} |")
-        weights, lim = fit(rows)
+        names = signals.NAMES
+        weights, lim = fit(rows, names)
         size = np.concatenate([_use(r.values, lim) - _use(r.values, lim).mean(0) for r in rows]).std(0)
-        code["WEIGHT"][div] = {n: round(float(w), 3) for n, w in zip(signals.NAMES, weights)}
-        code["RANGE"][div] = {n: tuple(round(float(x), 3) for x in l) for n, l in zip(signals.NAMES, lim)}
+        code["WEIGHT"][div] = {n: round(float(w), 3) for n, w in zip(ALL, weights) if n in names}
+        code["RANGE"][div] = {n: tuple(round(float(x), 3) for x in l) for n, l in zip(ALL, lim) if n in names}
         out += ["", "Fitted on every event, strokes a round for one typical step (negative is better): "
-                + ", ".join(f"{n} {w * z:+.3f}" for n, w, z in zip(signals.NAMES, weights, size)) + "."]
+                + ", ".join(f"{n} {w * z:+.3f}" for n, w, z in zip(ALL, weights, size) if n in names) + "."]
     out += ["", "## For dgpt/signals.py", "", "```python", *(f"{k} = {v}" for k, v in code.items()), "```", ""]
     return "\n".join(out)
 

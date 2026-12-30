@@ -83,10 +83,11 @@ def misses_by_distance(events, division: str) -> list[tuple[str, float]]:
     from . import signals as lab
     size = {}
     for r in lab.rows_for(events, division):
+        at = [lab.ALL.index(n) for n in signals.NAMES]
         w = np.array([signals.WEIGHT[division][n] for n in signals.NAMES])
         lim = np.array([signals.RANGE[division][n] for n in signals.NAMES])
         live, R = scoremodel.LIVE, r.event.rounds
-        rating = r.rating - live.points_per_stroke[division] * (lab._use(r.values, lim) @ w)
+        rating = r.rating - live.points_per_stroke[division] * (lab._use(r.values[:, at], lim) @ w)
         z = (r.actual * R - live.expected(division, rating, rating.mean(), R)) / live.spread(division, rating, R)
         a = size.setdefault(r.distance, [0.0, 0])
         a[0] += float((z ** 2).sum())
