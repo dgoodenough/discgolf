@@ -14,7 +14,7 @@ About the player, the same at every event (ScoreModel.ratings):
                a player with none counts as average
     style      strokes a round their long game loses to their rating, less what
                their putting does, over every archived throw
-    untested   MPO: rating points over 1000, per 10, while few of the rounds behind
+    untested   rating points over CENTRE, per 10, while few of the rounds behind
                them were at tour events. All of it with none in the last year, half
                with UNTESTED_HALF, a quarter with three times that. A high rating
                earned on local courses does not travel (notes/MODEL_IDEAS.md §14)
@@ -50,8 +50,7 @@ import numpy as np
 PLAYER = ("trend", "number", "age", "style", "untested")
 EVENT = ("par4", "length", "course")
 NAMES = PLAYER + EVENT
-CENTRE = {"MPO": 1000.0, "FPO": 930.0}     # a middling tour rating, where `course` moves nobody
-UNTESTED_FROM = {"MPO": 1000.0}            # FPO's do as well as their ratings say, so it has none
+CENTRE = {"MPO": 1000.0, "FPO": 930.0}     # a middling tour rating, where `course` and `untested` start
 UNTESTED_HALF = 6.0                        # tour rounds in the last year
 WHOLE_RANGE = ("untested",)                # held to the most seen, not the 99th percentile: the few it is for are past that
 
@@ -62,25 +61,23 @@ WHOLE_RANGE = ("untested",)                # held to the most seen, not the 99th
 WEIGHT = {
     "MPO": {"trend": 0.38, "number": -0.032, "age": 0.422, "style": -0.022, "untested": 0.504,
             "par4": 0.276, "length": 0.77, "course": -0.718},
-    "FPO": {"trend": 0.052, "number": -0.321, "age": 0.104, "style": 0.055, "untested": 0.0,
-            "par4": 0.096, "length": 0.717, "course": -1.013},
+    "FPO": {"trend": 0.051, "number": -0.318, "age": 0.099, "style": 0.056, "untested": 0.154,
+            "par4": 0.128, "length": 0.729, "course": -0.942},
 }
 RANGE = {
     "MPO": {"trend": (0.125, -1.2, 2.0), "number": (-0.448, -1.833, 2.036), "age": (-0.336, -1.2, 1.12), "style": (-0.024, -2.678, 1.976),
             "untested": (0.34, 0.0, 5.6),
             "par4": (-0.001, -0.294, 0.239), "length": (-0.005, -0.782, 0.837), "course": (0.057, -0.511, 0.832)},
     "FPO": {"trend": (0.401, -1.4, 4.3), "number": (-0.013, -1.693, 2.752), "age": (-0.144, -1.34, 1.64), "style": (-0.044, -4.1, 2.935),
-            "untested": (0.0, 0.0, 0.0),
+            "untested": (0.243, 0.0, 4.8),
             "par4": (0.001, -0.223, 0.234), "length": (-0.007, -0.645, 0.611), "course": (-0.073, -0.991, 1.012)},
 }
 
 
 def untested(entries, when: dt.date, rating: float, division: str) -> float:
     """How much of a rating is high and not yet shown at tour events."""
-    if division not in UNTESTED_FROM:
-        return 0.0
     rounds = sum(x.holes for x in entries if x.end < when and (when - x.end).days <= 365) / 18
-    return max(rating - UNTESTED_FROM[division], 0.0) / 10 / (1 + rounds / UNTESTED_HALF)
+    return max(rating - CENTRE[division], 0.0) / 10 / (1 + rounds / UNTESTED_HALF)
 
 
 def player_values(entries, pdga: int, when: dt.date, rating: float, division: str, style: float, ages) -> list[float]:

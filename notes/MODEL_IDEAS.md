@@ -1384,7 +1384,8 @@ ratings, edge and spread, fitted on earlier events only. Minus log of the winner
 | leaders don't fold | they don't (-0.06 strokes on 16-18) | | |
 
 The two together, MPO: -1.8% (-0.0296 [-0.0431, -0.0162]), calibration slope 1.20 to 1.10. FPO:
-+0.2%, unclear, and slightly overconfident late, so MPO only. The biggest move at a moment is 2.5 points at the median,
++0.2%, unclear, and slightly overconfident late, though its final scores are predicted better (-0.0168, clear of
+zero). Both facts hold in FPO, so start from both divisions and leave FPO out only if it gets worse. The biggest move at a moment is 2.5 points at the median,
 over 5 in 12% of moments.
 
 **If built,** in `ScoreModel.remaining`: (1) add the field's strokes to par per hole so far, net of
@@ -1395,6 +1396,49 @@ when an event starts. Leave `spread_level` alone: every forecast before an event
 **Take care:** 22 variants were tried, and this one was picked after seeing earlier results. The one
 chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
 tested: shotgun starts, OB, doubles, withdrawals.
+
+## 14. Untested ratings (2026-12-30)
+
+**Status:** live (owner's idea). `signals.untested`; grades in [LAB_SIGNALS.md](LAB_SIGNALS.md).
+
+The owner's "paper tiger": a high rating earned on local courses that does not hold up at
+tour events. It is real in MPO. Strokes a round worse than the rating (2023-26, players
+resampled), by tour rounds in the year before:
+
+| rating | under 6 | 6-15 | 15 or more |
+|---|---|---|---|
+| 1020 and up | +2.35 [+1.46, +3.39] | +0.83 [+0.42, +1.22] | +0.03 [-0.04, +0.10] |
+| 1010-1020 | +0.47 [+0.11, +0.91] | +0.49 [+0.18, +0.86] | -0.18 [-0.35, -0.04] |
+
+The signal is the rating's points over 1000, per 10, divided by (1 + tour rounds in the
+last year / 6), worth 0.50 strokes a round. A 1040 with no tour golf is drawn 12 points
+lower; with 18 rounds, 3 lower. Over the other signals, graded walking forward: +0.0032
+[+0.0018, +0.0049] log score at the event, +0.0013, +0.0010 (not clear of zero) and +0.0019
+further out. Winners are not picked better. Halving at 3 or 12 rounds instead gives the same.
+
+- **It still falls short of the truth** (miss at 1010 and up with under 15 rounds goes from
+  +0.52 to +0.25 strokes a round), because the fit is pulled toward zero.
+- **Few rounds alone say nothing**; it takes a high rating too. The player's own two-year
+  tour record adds nothing beside it.
+- **Proven players after a light year fall short as well** (1025 and up, 40 or more earlier tour
+  rounds, 6-24 in the last year: +0.48, the signal says +0.42), so they get no exception. At
+  1035 and up that rests on 8 players (+0.23 against +0.52): Paul McBeth's Cup chance drops 6
+  points on it. Watch this one.
+- **Europeans** at 1015 and up fall short by what it says (+0.69 against +0.67). Players from
+  Asia and Oceania fall much further short (+2.8 at 985 and up), but that is 13 players, two of
+  them about half of it, so there is no term for where a player is from.
+- **FPO has it at its own weight** (owner's call), measured from 930. The effect has not shown there,
+  and the smaller sample is not why: MPO cut to FPO's number of player-events, whole players at a time,
+  200 times, was clear of zero every time and never as low. With no pull, and FPO read at the same place in
+  the field and per the same share of its spread, MPO is +0.59 [+0.45, +0.75] and FPO +0.07 [-0.23, +0.33].
+  Shallower fields may be the reason, so it is fitted and not fixed at zero, to grow if results show it.
+  Beside the other signals it neither helps nor hurts FPO today. Alone it helps from two months out
+  (+0.0040 to +0.0058, clear of zero): `course` already carries most of what it knows.
+- **FPO is not better for borrowing from MPO.** Pulling its weights toward MPO's instead of toward zero:
+  -0.0022 [-0.0038, -0.0006] log score at the event, unclear further out. MPO's age weight used outright is worse
+  at every distance: an older woman falls short of her rating by about a quarter of what an older man does.
+- Not capped at the 99th percentile like the others: the players it is for are past it, and
+  miss by more than even the uncapped signal says.
 
 ## Backlog (unfleshed — one-liners to expand later)
 
@@ -1426,37 +1470,3 @@ _Add new hunches here as they come up; promote to a full section when we dig in.
   predictability: a waitlist move or a withdrawal can't be modelled, so it gets
   reported; a player drifting across a qualification cutline is already in the
   forecast and would be double-counted as news.
-
-## 14. Untested ratings (2026-12-30)
-
-**Status:** built (owner's idea). `signals.untested`; grades in [LAB_SIGNALS.md](LAB_SIGNALS.md).
-
-The owner's "paper tiger": a high rating earned on local courses that does not hold up at
-tour events. It is real in MPO. Strokes a round worse than the rating (2023-26, players
-resampled), by tour rounds in the year before:
-
-| rating | under 6 | 6-15 | 15 or more |
-|---|---|---|---|
-| 1020 and up | +2.35 [+1.46, +3.39] | +0.83 [+0.42, +1.22] | +0.03 [-0.04, +0.10] |
-| 1010-1020 | +0.47 [+0.11, +0.91] | +0.49 [+0.18, +0.86] | -0.18 [-0.35, -0.04] |
-
-The signal is the rating's points over 1000, per 10, divided by (1 + tour rounds in the
-last year / 6), worth 0.50 strokes a round. A 1040 with no tour golf is drawn 12 points
-lower; with 18 rounds, 3 lower. Over the other signals, graded walking forward: +0.0032
-[+0.0018, +0.0049] log score at the event, +0.0013, +0.0010 (not clear of zero) and +0.0019
-further out. Winners are not picked better. Halving at 3 or 12 rounds instead gives the same.
-
-- **It still falls short of the truth** (miss at 1010 and up with under 15 rounds goes from
-  +0.52 to +0.25 strokes a round), because the fit is pulled toward zero.
-- **Few rounds alone say nothing**; it takes a high rating too. The player's own two-year
-  tour record adds nothing beside it.
-- **Proven players after a light year fall short as well** (1025 and up, 40 or more earlier tour
-  rounds, 6-24 in the last year: +0.48, the signal says +0.42), so they get no exception. At
-  1035 and up that rests on 8 players (+0.23 against +0.52): Paul McBeth's Cup chance drops 6
-  points on it. Watch this one.
-- **Europeans** at 1015 and up fall short by what it says (+0.69 against +0.67). Players from
-  Asia and Oceania fall much further short (+2.8 at 985 and up), but that is 13 players, two of
-  them about half of it, so there is no term for where a player is from.
-- **FPO has none:** those players do as well as their ratings, and it made the next event worse.
-- Not capped at the 99th percentile like the others: the players it is for are past it, and
-  miss by more than even the uncapped signal says.
