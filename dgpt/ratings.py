@@ -25,7 +25,7 @@ import hashlib
 import json
 import time
 
-from . import config, pool
+from . import config, poolnames
 
 RATINGS_FILE = config.DATA_DIR / "current_ratings.json"
 FETCH_STAMP = config.CACHE_DIR / "ratings_fetch_stamp"
@@ -78,14 +78,14 @@ def _stamp_age() -> float:
 
 
 def _sweep(client, year: int, div: str, people: dict[int, tuple[str, str]] | None = None) -> dict[str, int]:
-    """{pdga: rating}; names and countries land in `people` (dgpt/pool.py)."""
+    """{pdga: rating}; names and countries land in `people` (dgpt/poolnames.py)."""
     m: dict[str, int] = {}
     for rec in client.player_statistics(year=year, division_code=div):
         kv = _extract(rec)
         if kv:
             m[str(kv[0])] = kv[1]
-            if people is not None and kv[1] >= pool.KEEP[div]:
-                people[kv[0]] = pool.profile(rec)
+            if people is not None and kv[1] >= poolnames.KEEP[div]:
+                people[kv[0]] = poolnames.profile(rec)
     return m
 
 
@@ -100,7 +100,7 @@ def refresh_if_stale() -> dict:
         return _memo
     data = _load_file()
     # the pool's names come off the same sweep, so one that never had them is stale
-    if _stamp_age() < TTL_SECONDS and pool.PROFILES.exists():
+    if _stamp_age() < TTL_SECONDS and poolnames.PATH.exists():
         _memo = data
         return data
     try:
@@ -129,7 +129,7 @@ def refresh_if_stale() -> dict:
             RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
             RATINGS_FILE.write_text(json.dumps(fresh, separators=(",", ":"), sort_keys=True), encoding="utf-8")
             data = fresh
-        print(f"  {pool.save_profiles(people)}")
+        print(f"  {poolnames.save(people)}")
     except Exception as e:  # no creds / API down / partial payload: serve the snapshot
         print(f"  current-ratings fetch skipped ({e})")
     _memo = data
