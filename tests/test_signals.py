@@ -95,12 +95,11 @@ def test_a_high_rating_with_little_tour_golf_behind_it_is_marked_down():
     assert of(book, 1030.0) == pytest.approx(1.5)        # six rounds inside a year, and three outside it
     assert of(book + [lag.Entry(day, day, 1030.0, 0.0, 72)], 1030.0) == pytest.approx(1.5)       # not this one
     assert of([], 990.0) == 0.0
-    assert of([], 990.0, "FPO") == 0.0
+    assert of([], 960.0, "FPO") == pytest.approx(3.0)     # from its own middling rating
     # worth strokes, and more of them the higher the rating
-    w = signals.WEIGHT["MPO"]["untested"]
-    cost = signals.strokes("MPO", {"untested": np.array([0.0, 1.0, 3.0])}, {"untested": w})
-    assert np.all(np.diff(cost) > 0)
-    assert signals.WEIGHT["FPO"]["untested"] == 0.0
+    for div in scoremodel.DIVISIONS:
+        cost = signals.strokes(div, {"untested": np.array([0.0, 1.0, 3.0])}, {"untested": signals.WEIGHT[div]["untested"]})
+        assert np.all(np.diff(cost) > 0)
 
 
 def test_a_course_is_found_by_calendar_or_tournament_id(season_2027, monkeypatch):
