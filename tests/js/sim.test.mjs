@@ -4,7 +4,7 @@ import "./globals.mjs";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { bundle, seed } from "./bundles.mjs";
-import { DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, roundSd, seasonPart } from "../../docs/js/sim.js";
+import { cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, roundSd, seasonPart } from "../../docs/js/sim.js";
 
 beforeEach(() => seed(7));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} against ${b}`);
@@ -68,6 +68,58 @@ test("playing one more event never hurts", () => {
     const none = replay(d, p, new Set()), every = replay(d, p, all);
     assert.ok(every.pCut > none.pCut && every.meanPts > none.meanPts, p.name);
   }
+});
+
+/* The EuroTour rows' what-if, before anyone clicks, against the forecast. */
+for (const div of ["mpo", "fpo"]) {
+  test(`${div}: a EuroTour row starts from about the forecast's odds`, () => {
+    const d = bundle(`preseason/et_${div}.json`);
+    const racing = d.players.filter((p) => p.p_any > 0.05 && p.p_any < 0.95).filter((_, i) => i % 3 === 0);
+    assert.ok(racing.length >= 5);
+    let bias = 0;
+    for (const p of racing) {
+      const r = cardOdds(cardSeason(d, p));
+      near(r.any, p.p_any, 0.15, `${p.name} a card`);
+      near(r.mean_pts / p.mean_pts, 1, 0.1, `${p.name} points`);
+      assert.ok(r.first <= r.full && r.full <= r.any, p.name);
+      bias += (r.any - p.p_any) / racing.length;
+    }
+    near(bias, 0, 0.05, "all of them together");
+  });
+
+  test(`${div}: a click in a EuroTour row does what the full simulation does`, () => {
+    const d = bundle(`preseason/et_${div}.json`);
+    for (const t of bundle("cards.json")[div]) {
+      const p = d.players.find((q) => q.pdga === t.pdga), season = cardSeason(d, p);
+      const was = cardOdds(season), now = cardOdds(season, t.settled);
+      const at = `${p.name} ${JSON.stringify(t.settled)}`;
+      assert.ok(Math.abs(t.p_any - p.p_any) > 0.08, `${at}: too small a change to test`);
+      near(cardMove(p.p_any, was.any, now.any), t.p_any, 0.08, `a card, ${at}`);
+      near(cardMove(p.p_full, was.full, now.full), t.p_full, 0.06, `Full Tour Card, ${at}`);
+      assert.deepEqual(cardOdds(season, t.settled), now, "the same clicks, the same answer");
+    }
+  });
+
+  test(`${div}: somebody wins every EuroTour event, once`, () => {
+    const d = bundle(`preseason/et_${div}.json`), won = d.schedule.map(() => 0);
+    for (const p of d.players) {
+      const season = cardSeason(d, p);
+      d.schedule.forEach((e) => { won[e.ei] += p.att[e.ei] * cardEvent(season, e.ei).win; });
+    }
+    d.schedule.forEach((e) => {
+      if (e.cls === "et_nat") near(won[e.ei], new Set(d.players.map((p) => p.nat)).size, 0.12, e.short);
+      else if (e.outside) assert.ok(won[e.ei] < 1.06, `${e.short}: ${won[e.ei]}`);
+      else near(won[e.ei], 1, 0.06, e.short);
+    });
+  });
+}
+
+test("a click moves the forecast's odds and never past 0 or 1", () => {
+  assert.equal(cardMove(0.4, 0.3, 0.3), 0.4);
+  assert.equal(cardMove(0.4, 0.3, 1), 1);
+  assert.equal(cardMove(0.4, 0.3, 0), 0);
+  assert.equal(cardMove(0, 0, 0), 0);
+  assert.equal(cardMove(1, 1, 1), 1);
 });
 
 /* The What-if tab: an invented player with a real one's rating and starts

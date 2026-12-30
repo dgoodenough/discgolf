@@ -293,6 +293,28 @@ visit("a phone: players on the first screen, tabs behind More, tips on a tap", "
   assert.ok((await page.innerText("#spark-tip")).length > 10);
 });
 
+visit("a EuroTour row plays what-if", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#mpo/euro`);
+  const p = bundle("preseason/et_mpo.json").players.find((q) => q.p_any < 0.6);
+  await page.click(`#proj-euro-table tr[data-pdga="${p.pdga}"] td >> nth=0`);
+  const odds = async () => parseFloat((await page.innerText("[data-odds=any]")).replace(/[<>%]/g, ""));
+  const model = await odds();
+  assert.ok(Math.abs(model - 100 * p.p_any) < 1, `starts at ${model}, not the forecast's`);
+  assert.equal(await page.locator(".wf-box").count(), p.att.length);
+  await page.click("[data-wf=all]");
+  assert.equal(await page.locator(".wf-box:checked").count(), p.att.length);
+  assert.ok(await odds() > model + 5, "playing everything gained them nothing");
+  assert.match(await page.innerText("[data-swing=any]"), /▲/);
+  await page.click("[data-wf=reset]");
+  assert.equal(await odds(), model);
+  // the event they are likeliest to play, clicked until it says they don't
+  const ei = p.att.indexOf(Math.max(...p.att)), plays = page.locator(".wf-plays").nth(ei);
+  assert.match(await plays.innerText(), /%/);
+  for (let i = 0; i < 2 && await plays.innerText() !== "no"; i++) await page.click(`.wf-box[data-ei="${ei}"]`);
+  assert.equal(await plays.innerText(), "no");
+  assert.ok(await odds() < model, "staying home cost them nothing");
+});
+
 visit("What if follows its sliders", "preseason", DESKTOP, async (page, url) => {
   await page.goto(`${url}#mpo/whatif`);
   const cup = page.locator('.wi-tile[data-key="p_cup_win"] .wi-tile-v');

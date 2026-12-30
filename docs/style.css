@@ -373,7 +373,7 @@ td[data-tip], .doorbar[data-tip] { text-decoration: none; }
 .detail-grid { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
 .detail-grid > div { flex: 1; min-width: 300px; max-width: 100%; overflow-x: auto; }
 /* the 7-column what-if table scrolls inside its panel on phones */
-.detail-grid > div:nth-child(2) .detail-tbl { min-width: 520px; }
+.detail-grid > div:nth-child(2) .detail-tbl, .wf-tbl { min-width: 520px; }
 @media (max-width: 700px) {
   /* cap the panels to the screen so their tables scroll internally instead
      of stretching the whole forecast table */
@@ -413,6 +413,8 @@ tr.dropped td { color: var(--ink-3); text-decoration: line-through; text-decorat
 .wf-swing.pos { color: var(--pos); }
 .wf-swing.neg { color: var(--neg); }
 .wf-scenario .btn { margin-left: auto; }
+.wf-scenario .btn + .btn { margin-left: 0; }
+.wf-tbl .ev-date { white-space: nowrap; }
 
 /* rank histogram (expanded detail) */
 .bighist-wrap { margin-top: 14px; }

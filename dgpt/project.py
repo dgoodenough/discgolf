@@ -106,6 +106,11 @@ class ProjResult:
     kit: dict | None = None
     # the ratings drawn at, when the score model moves them; else None
     model_ratings: np.ndarray | None = None
+    # What the EuroTour's row what-if plays a player's season against.
+    lines: _Lines | None = None
+    course_shift: np.ndarray | None = None   # (events, n) rating points more at each course
+    groups: list[np.ndarray] | None = None   # who shares a national championship
+    gone: np.ndarray | None = None           # P(out all season)
 
 
 # ----------------------------------------------------------------- roster
@@ -219,6 +224,7 @@ class _Outside:
     at: dict[int, np.ndarray]                      # event index -> ratings at its course
     levels: scoremodel.Levels | None = None
     out: dict[int, np.ndarray] = field(default_factory=dict)
+    count: dict[int, np.ndarray] = field(default_factory=dict)   # event index -> starts so far
 
 
 def _outside_fields(spec: season2027.TourSpec, evs: list[season2027.Event],
@@ -363,6 +369,7 @@ class _Drawer:
             plays_o = self.rng.random((c, rtg_o.size)) < out.prob
             if ei in out.out:
                 plays_o &= ~out.out[ei]
+            out.count[ei] = out.count.get(ei, 0) + plays_o.sum(axis=0)
             fsum = (plays * rtg).sum(axis=1) + (plays_o * rtg_o).sum(axis=1)
             fcnt = plays.sum(axis=1) + plays_o.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
@@ -484,11 +491,12 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     cut = post.standings_cut if post else cards["card_through"]
     acc = _Accumulators(n, n_sims, post, _hist_depth(cut, n))
     # The drop-in kit summarises the postseason ladder, so it only exists for
-    # a tour that has one. The EuroTour tab has no what-if and ships none.
+    # a tour that has one. The EuroTour ships `_Lines` instead.
     kit = whatif.Kit(
         whatif.ladder_ranks(acc.depth, n), season2027.FIELD_SIZE[division],
         (post.fill1, post.cut2 + post.perf2),
     ) if post else None
+    lines = _Lines({"first": 1, "full": cards["full"], "any": cards["card_through"]}, n) if spec.cards else None
 
     dates = [(i, e.start_date) for i, e in enumerate(evs)]
     dates += [(availability.CUP, e.start_date) for e in all_evs if e.cls == "championship"][:1]
@@ -508,11 +516,14 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
         if outside:
             outside.levels = drawer.model.season_levels(level_rng_o, division, outside.rtg, c)
             outside.out = absences_o.draw(out_rng_o, c) if absences_o else {}
-        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out)
+        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out, lines)
         done += c
 
-    return _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
-                   drawer, events_meta, kit)
+    res = _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
+                  drawer, events_meta, kit, lines)
+    if lines and absences:
+        res.gone = absences.gone
+    return res
 
 
 # ------------------------------------------------------------ postseason
@@ -605,7 +616,34 @@ class _KitAdapter:
         self.kit.perf(f"play{k + 1}", place, elig, chosen)
 
 
-def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None, out=None) -> None:
+class _Lines:
+    """The points each card band took, season by season.
+
+    Per band, the total at its last place and at the next one down, as the
+    quantiles whatif.py ships: which of the two a player has to beat depends on
+    whether they hold one of the places themselves (replay() in docs/js/sim.js
+    has the same pair in `cutline` and `cutline2`).
+    """
+
+    def __init__(self, bands: dict[str, int], n: int) -> None:
+        self.bands = bands
+        self.n = n
+        self._at: list[np.ndarray] = []
+
+    def add(self, totals: np.ndarray) -> None:
+        ranked = -np.sort(-totals, axis=1)
+        ranked = np.concatenate([ranked, np.zeros((len(ranked), 1))], axis=1)   # past the table: no points
+        at = [min(k - 1 + i, self.n) for k in self.bands.values() for i in (0, 1)]
+        self._at.append(ranked[:, at])
+
+    def build(self) -> dict[str, list[list[float]]]:
+        at = np.concatenate(self._at)
+        return {band: [whatif._quantiles(at[:, 2 * i + j]) for j in (0, 1)]
+                for i, band in enumerate(self.bands)}
+
+
+def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None, out=None,
+               lines=None) -> None:
     out = out or {}
     pre = post.pre if post else list(range(len(drawer.evs)))
     cols: dict[str, list[np.ndarray]] = {}
@@ -626,6 +664,8 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     base = _pool_total(cols, spec, c, n)
     if post is None:
         _rank_and_record(base, acc, rows_ix, n)
+        if lines:
+            lines.add(base)
         return
 
     # -- the playoffs, on the engine the live forecast uses (dgpt.postseason):
@@ -750,13 +790,18 @@ def _drop_in_kit(kit, spec, division, drawer, att_probs, events_meta) -> dict:
 
 
 def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
-            drawer, events_meta, kit=None) -> ProjResult:
+            drawer, events_meta, kit=None, lines=None) -> ProjResult:
     n = len(roster)
     zeros = np.zeros(n)
     att_probs = drawer.att_count / n_sims
     # Ahead of the constructor because it also writes each event's rating
     # bands onto events_meta, and that is easier to follow as a statement.
     kit_out = _drop_in_kit(kit, spec, division, drawer, att_probs, events_meta) if kit else None
+    if lines and drawer.outside:
+        for ei, starts in drawer.outside.count.items():
+            events_meta[ei]["outside"] = {
+                "n": round(float(starts.sum()) / n_sims, 1),
+                "rq": whatif.field_bands(drawer.outside.at[ei], starts)}
     cards = season2027.ET_CARDS.get(division, {"full": 0, "card_through": 0})
     full_to = cards["full"]
     card_to = cards["card_through"]
@@ -804,6 +849,9 @@ def _finish(spec, division, roster, countries, rtg, n_sims, acc, post,
         stroke_values=post.stroke_values if post else (),
         p_full=p_full, p_card=p_card,
         kit=kit_out,
+        lines=lines,
+        course_shift=np.array([at - drawer.rtg for at in drawer.at]) if lines else None,
+        groups=drawer.groups if lines else None,
     )
 
 
@@ -853,6 +901,12 @@ def export(res: ProjResult) -> None:
             })
         if res.model_ratings is not None:
             p["model_rating"] = round(float(res.model_ratings[i]), 1)
+        if res.course_shift is not None and np.any(np.abs(res.course_shift[:, i]) >= 0.05):
+            p["course_shift"] = [round(float(x), 1) for x in res.course_shift[:, i]]
+        if (nat := next((g for g, ix in enumerate(res.groups or ()) if i in ix), None)) is not None:
+            p["nat"] = nat
+        if res.gone is not None and res.gone[i] >= 0.0005:
+            p["p_gone"] = round(float(res.gone[i]), 3)
         players.append(p)
 
     key = "p_champ" if spec.championship else "p_any" if spec.cards else "mean_pts"
@@ -916,6 +970,14 @@ def export(res: ProjResult) -> None:
                            "mult": round(season2027.et_multiplier(res.division, cat), 4)}
                 for cat, c in season2027.ET_CATEGORY.items()
             },
+            # for the row what-if (sim.js cardSeason): points by place in each
+            # category, and what each card band took
+            "curves": {
+                str(e.et_cat): [round(float(x), 2) for x in
+                                _curve_vector(res.division, e, spec.tour, whatif.CURVE_DEPTH)[1:-1]]
+                for e in season2027.load() if e.on(spec.tour) and e.plays(res.division)
+            },
+            "lines": res.lines.build(),
         })
 
     bundle = {

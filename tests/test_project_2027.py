@@ -623,3 +623,31 @@ def test_every_european_on_file_counts_as_one():
     europe = lands.GROUPS["EU"] | lands.GROUPS["BALTIC"] | {"FI", "GB", "IE", "IS"}
     on_file = set(fields.load_countries().values())
     assert "RS" in on_file and on_file & europe <= fields.EU_COUNTRIES
+
+
+def test_the_eurotour_bundle_carries_the_row_what_if(world):
+    """What sim.js cardSeason() plays a season against, and nothing of it on
+    the DGPT bundle, which has the drop-in's kit instead."""
+    _table, _sched, countries, out_dir = world
+    res = _run(season2027.EUROTOUR, world)
+    project.export(res)
+    bundle = json.loads((out_dir / "et_mpo.json").read_text())
+    meta, players = bundle["meta"], bundle["players"]
+    for band, (last, below) in meta["lines"].items():
+        assert last == sorted(last) and all(a >= b for a, b in zip(last, below)), band
+    first, full, card = (np.mean(meta["lines"][b][0]) for b in ("first", "full", "any"))
+    assert first > full > card
+    # a win pays the published number
+    assert {c: v[0] for c, v in meta["curves"].items()} == {c: v["win"] for c, v in meta["categories"].items()}
+    for e in bundle["schedule"]:
+        assert ("outside" in e) == (e["tour"] == "both"), e["short"]
+        if "outside" in e:
+            assert e["outside"]["n"] == pytest.approx(e["field_size"] - e["field_listed"], abs=2.5)
+    # one championship each, and compatriots share theirs
+    nat = {}
+    for p in players:
+        nat.setdefault(p["country"], set()).add(p["nat"])
+    assert all(len(v) == 1 for v in nat.values())
+    project.export(_run(season2027.DGPT, world))
+    dgpt = json.loads((out_dir / "2027_mpo.json").read_text())
+    assert "lines" not in dgpt["meta"] and "nat" not in dgpt["players"][0]

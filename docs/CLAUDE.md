@@ -20,14 +20,14 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), the season store (`setSeason`, `src`), `playoffNames`, and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
-| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the score model moves ratings), else `rating`, plus `players[].course_shift[event]` when present, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one, else `meta.round_sd`, and `expected()` for the strokes: the browser's one copy of `dgpt/scoremodel.py`. `meta.season_share` of that spread lasts all season (`seasonPart`): `samplePoints` returns draws ordered by the player's season, so take one season's events with one `seasonIndex(n)`, never independent picks |
+| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, the EuroTour rows' what-if (`cardSeason`, `cardOdds`), and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the score model moves ratings), else `rating`, plus `players[].course_shift[event]` when present, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one, else `meta.round_sd`, and `expected()` for the strokes: the browser's one copy of `dgpt/scoremodel.py`. `meta.season_share` of that spread lasts all season (`seasonPart`): `samplePoints` returns draws ordered by the player's season, so take one season's events with one `seasonIndex(n)`, never independent picks |
 | `movers.js` | the biggest-movers panel |
 | `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
 | `theme.js` | the Dark / Light control (standalone; see above) |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
 | `race.js` | the event-odds chart and table, and the dropdown of the season's events: `data/odds/index.json` says which have recorded odds, `data/odds/<tid>-<div>.json` is each one's race (`dgpt/pastodds.py`), fetched when picked |
 | `swings.js` | the biggest single-hole swings panel on the event-odds tab (this event / season), over its own `data/swings.json` |
-| `projection.js` | the two experimental tables (2027, EuroTour) |
+| `projection.js` | the EuroTour table and its rows' what-if. A click settles one event and the rest keep the forecast's chance, unlike the forecast tab's, whose events are mostly settled by registration |
 | `scorecard.js` | the Scorecard tab: the reliability curve (its own market dropdown and MPO / FPO checkboxes, pooled in the browser) and Brier-by-day per market, over `data/scorecard.json` (`dgpt/scorecard.py`); writes its own header |
 | `whatif.js` | the What-if tab: sliders for an invented player, dropped into the 2027 field |
 | `tourplan.js` | the Tour planner tab: controls, worker plumbing and rendering, over `data/tourplan.json`; the "+ Likely repeats" mode plays its `likely` events |

@@ -1,6 +1,6 @@
 /* The client-side Monte Carlo: the cutline replay behind the row expander's
-   what-if, the per-event points draws the leverage grid reuses, and the 2027
-   drop-in behind the What-if tab.
+   what-if, the per-event points draws the leverage grid reuses, the EuroTour
+   rows' what-if, and the 2027 drop-in behind the What-if tab.
 
    This is the only JavaScript on the site that simulates anything. It exists
    because `replay()` has to answer in under 100ms inside a table row and
@@ -96,10 +96,19 @@ function eventField(d, e, selfPdga) {
     }
     return out;
   }
+  // a national championship is your own country's players
+  const own = e.cls === "et_nat" ? d.players.find((q) => q.pdga === selfPdga)?.nat : undefined;
   for (const q of d.players) {
+    if (e.cls === "et_nat" && q.nat !== own) continue;
     if (q.pdga !== selfPdga && q.rating && q.att[ei] > 0.001) {
       const r = ratingAt(q, ei);
       out.push({ r, a: q.att[ei], s: roundSd(d.meta, r) });
+    }
+  }
+  if (e.outside) {                 // entrants with no row: how many, and how good
+    const { n, rq } = e.outside, each = Math.ceil(n / rq.length);
+    for (const r of rq) {
+      for (let i = 0; i < each; i++) out.push({ r, a: n / rq.length / each, s: roundSd(d.meta, r) });
     }
   }
   return out;
@@ -209,6 +218,11 @@ function seasonTotal(pools, meta) {
    event is the same kind of year, so a simulated season takes all its events
    from one place in the list (`seasonIndex`). */
 function samplePoints(d, p, e, n) {
+  return samplePlaces(d, p, e, n).map((place) => pointsFor(e, place));
+}
+const pointsFor = (e, place) => (place <= e.curve.length ? e.curve[place - 1] : 0);
+
+function samplePlaces(d, p, e, n) {
   const rating = e.tid === d.meta.dbl_tid && p.dbl ? p.dbl.team_rating : ratingAt(p, eventNo(d, e));
   const field = eventField(d, e, p.pdga);
   const mySd = selfSd(d, p, e, rating);
@@ -226,7 +240,7 @@ function samplePoints(d, p, e, n) {
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
-    arr[i] = place <= e.curve.length ? e.curve[place - 1] : 0;
+    arr[i] = place;
   }
   return arr;
 }
@@ -299,6 +313,96 @@ function replay(d, p, attendSet) {
     sumPts += total;
   }
   return { pCut: (w * qLo + (1 - w) * qHi) / n, meanPts: sumPts / n };
+}
+
+/* ---------- the EuroTour rows' what-if ---------- */
+
+const CARD_SAMPLES = 2000, CARD_SEASONS = 8000;
+
+/* One player's EuroTour season, drawn once when their row opens: a finish at
+   every event if they play it (`events`, by event number), and the luck that
+   decides whether they do. Every click then counts up the same seasons, so
+   unticking a box and ticking it again gives the first answer back. */
+function cardSeason(d, p) {
+  const m = d.meta;
+  const events = d.schedule.filter((e) => e.ei != null).sort((a, b) => a.ei - b.ei).map((e) => ({
+    ...e, tid: e.id,
+    // nobody to play against: no championship of theirs to win
+    curve: e.cls === "et_nat" && p.nat == null ? [] : m.curves[e.et_cat],
+  }));
+  const world = { meta: m, events, players: d.players };
+  const drawn = events.map((e) => {
+    const places = samplePlaces(world, p, e, CARD_SAMPLES);
+    return { pts: places.map((x) => pointsFor(e, x)), places, pick: new Int32Array(CARD_SEASONS),
+      luck: Float64Array.from({ length: CARD_SEASONS }, Math.random) };
+  });
+  for (let i = 0; i < CARD_SEASONS; i++) {
+    const pick = seasonIndex(CARD_SAMPLES);
+    for (const x of drawn) x.pick[i] = pick();
+  }
+  // the seasons they sit out from start to finish
+  const gone = Uint8Array.from({ length: CARD_SEASONS }, () => Math.random() < (p.p_gone || 0));
+  return { meta: m, p, events, drawn, gone };
+}
+
+/* What event `ei` is worth to them: places and points at the 10th, 50th and
+   90th percentile, and the chance of winning it. */
+function cardEvent(season, ei) {
+  const { pts, places } = season.drawn[ei];
+  const at = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(f * arr.length))];
+  const a = pts.slice().sort(), b = places.slice().sort();
+  return { p10: at(a, 0.1), p50: at(a, 0.5), p90: at(a, 0.9), win: places.filter((x) => x === 1).length / places.length,
+    pl90: at(b, 0.9), pl50: at(b, 0.5), pl10: at(b, 0.1) };
+}
+
+/* The odds of finishing first, of a Full Tour Card and of any card. `settled`
+   has the events a reader has decided, by number: true plays, false doesn't.
+   The rest keep the forecast's own chance, which includes the seasons a player
+   misses entirely (`p_gone`): those come all at once, not an event at a time.
+
+   As in replay(), the line to beat is the one the OTHER players make, so each
+   season is tested against the band's last place and the next one down,
+   weighted by how often the forecast has this player holding one of the places
+   themselves. The lines are quantiles, so each season counts the share of them
+   it beats rather than one drawn at random. */
+function cardOdds({ meta, p, events, drawn, gone }, settled = {}) {
+  const cats = Object.entries(meta.categories).map(([cat, c]) => ({ cat: +cat, keep: c.keep, pts: [] }));
+  const of = events.map((e) => cats.find((c) => c.cat === e.et_cat));
+  const held = { first: p.p_first, full: p.p_full, any: p.p_any };
+  const odds = { first: 0, full: 0, any: 0, mean_pts: 0 };
+  for (let i = 0; i < CARD_SEASONS; i++) {
+    for (const c of cats) c.pts.length = 0;
+    drawn.forEach((x, ei) => {
+      if (settled[ei] ?? (!gone[i] && x.luck[i] < p.att[ei] / (1 - (p.p_gone || 0)))) of[ei].pts.push(x.pts[x.pick[i]]);
+    });
+    let total = 0;
+    for (const c of cats) total += bestOf(c.pts, c.keep);
+    odds.mean_pts += total / CARD_SEASONS;
+    for (const band in held) {
+      const [last, next] = meta.lines[band];
+      odds[band] += (held[band] * shareBelow(next, total) + (1 - held[band]) * shareBelow(last, total)) / CARD_SEASONS;
+    }
+  }
+  return odds;
+}
+
+/* The forecast's odds `p`, moved as far as the replay moves from `was` to
+   `now`: a share of the room left above when it rises, or of `p` when it falls.
+   Nothing changed gives `p` itself, and it can't leave 0 to 1. */
+const cardMove = (p, was, now) =>
+  now >= was ? p + (1 - p) * (was < 1 ? (now - was) / (1 - was) : 0) : p * now / was;
+
+/* atQ backwards: the share of a quantile grid that `x` beats. */
+function shareBelow(grid, x) {
+  const n = grid.length - 1;
+  if (x <= grid[0]) return 0;
+  if (x > grid[n]) return 1;
+  let lo = 0, hi = n;                           // grid[lo] < x <= grid[hi]
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (grid[mid] < x) lo = mid; else hi = mid;
+  }
+  return (lo + (x - grid[lo]) / (grid[hi] - grid[lo])) / n;
 }
 
 /* ==========================================================================
@@ -647,5 +751,5 @@ function dropIn(prep, cfg, draws = 6000) {
   };
 }
 
-export { DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, samplePoints, seasonIndex, seasonPart };
+export { cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, samplePoints, seasonIndex, seasonPart };
 

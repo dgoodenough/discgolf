@@ -159,7 +159,11 @@ simulates an invented player outright and `sim.test.mjs` compares the tab.
 Its Winnings are `prizes.py`: `data/prizes_2026.csv` is what each place paid
 at every 2026 event, off the PDGA event pages, read once by hand
 (`python -m dgpt.prizes --season <year>`) and never by the refresh. It is emitted
-only for a tour with a postseason — the EuroTour bundle carries none.
+only for a tour with a postseason. The EuroTour's rows have a what-if of their
+own (`cardSeason` in `sim.js`), and `project.py` gives its bundle what that
+needs: `meta.lines` (points at the edge of each card band), `meta.curves`,
+`schedule[].outside`, and each player's `nat`, `course_shift` and `p_gone`.
+`make_bundles.py` simulates the same clicks outright (`cards.json`).
 
 `asis.py` rides along with `simulate.run` the same way: while an event is live
 it freezes it where it stands (`live_api.counted_standing`: complete rounds in
