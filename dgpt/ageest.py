@@ -111,9 +111,13 @@ An override wins, then a published age, then the estimate.
 No estimate is kept or shown for a player who is probably under 18 (ADULT):
 their junior seasons are public, but a guess at a named child's age is not
 something to publish. A build leaves them out of both files, and the export
-hook would skip them anyway. A published age is shown whatever it is.
+hook would skip them anyway. A published age is shown whatever it is. The
+forecast still has to know they are young, so data/player_age_withheld.csv lists
+their PDGA numbers and nothing else, and the model counts each as ADULT years
+old (`model_age`): it goes no lower than that for anybody (signals.RANGE).
 
     python -m dgpt.ageest build --bundle-dir docs/data   # by hand; ~1 request a second
+    python -m dgpt.ageest add --bundle-dir docs/data     # the same for the pool (dgpt/pool.py) alone
     python -m dgpt.ageest validate                        # offline
 
 `annotate(bundle)` is the export hook (players[].age) and never raises.
@@ -144,6 +148,7 @@ EVIDENCE = config.DATA_DIR / "player_age_evidence.csv"
 ESTIMATES = config.DATA_DIR / "player_age_estimates.csv"
 OVERRIDES = config.DATA_DIR / "player_age_overrides.csv"
 KNOWN = ages.PATH
+WITHHELD = config.DATA_DIR / "player_age_withheld.csv"     # numbers alone: see `model_age`
 CACHE = config.CACHE_DIR / "ageest"
 
 EVIDENCE_FIELDS = ["pdga_number", "year", "division", "events", "tournament_id", "source_url", "via"]
@@ -578,19 +583,26 @@ def read_evidence(path: Path | None = None, via: tuple[str, ...] = WHOLE) -> dic
     sources named: WHOLE (whole histories) or (VIA_SCAN,) (partial records).
     The build asks the API only for players StatMando lacks, so a player's
     whole history comes from one source."""
-    path = path or EVIDENCE
-    out: dict[int, Record] = {}
+    return records_of(_rows(path or EVIDENCE), via)
+
+
+def _rows(path: Path) -> list[dict]:
     if not path.exists():
-        return out
+        return []
     with open(path, newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if r["via"] not in via:
-                continue
-            pdga, year = int(r["pdga_number"]), int(r["year"])
-            rec = out.setdefault(pdga, Record(pdga, complete=r["via"] in WHOLE))
-            rec.seasons.add(year)
-            if r["division"]:
-                rec.divisions.append((year, r["division"]))
+        return list(csv.DictReader(f))
+
+
+def records_of(rows: list[dict], via: tuple[str, ...] = WHOLE) -> dict[int, Record]:
+    out: dict[int, Record] = {}
+    for r in rows:
+        if r["via"] not in via:
+            continue
+        pdga, year = int(r["pdga_number"]), int(r["year"])
+        rec = out.setdefault(pdga, Record(pdga, complete=r["via"] in WHOLE))
+        rec.seasons.add(year)
+        if r["division"]:
+            rec.divisions.append((year, r["division"]))
     for rec in out.values():
         rec.first = min(rec.seasons)
     return out
@@ -927,7 +939,9 @@ def build(bundle_dir: Path, today: dt.date | None = None, limit: int | None = No
     _write(EVIDENCE, EVIDENCE_FIELDS, evidence)
     full, scanned = load_records()
     rows = estimate_rows({p: players[p] for p in todo}, full, scanned, known, profiles, today)
+    every = rows
     rows, evidence = without_minors(rows, evidence)
+    _withhold(every, rows)
     _write(EVIDENCE, EVIDENCE_FIELDS, evidence)
     _write(ESTIMATES, ESTIMATE_FIELDS, rows)
     kinds = Counter(r["rests_on"] for r in rows)
@@ -936,6 +950,48 @@ def build(bundle_dir: Path, today: dt.date | None = None, limit: int | None = No
             f"{kinds['history']} from a whole history ({with_division} with a junior or masters "
             f"season), {kinds['scan']} from PDGA results pages, {kinds['number']} from the number "
             f"alone ({len(evidence)} evidence rows)")
+
+
+def add(players: dict[int, str], today: dt.date | None = None) -> str:
+    """Give those of `players` we hold nothing on an estimate, as `build` does
+    but without the scan of PDGA results pages, and leave everybody else's rows
+    as they are. Two requests each; nothing is written if a site refuses."""
+    today = today or dt.date.today()
+    evidence, rows = _rows(EVIDENCE), _rows(ESTIMATES)
+    held = {int(r["pdga_number"]) for r in rows}
+    todo = {p: n for p, n in players.items() if p not in held}
+    found, profiles = [], {}
+    for i, pdga in enumerate(sorted(todo), 1):
+        slug = statmando_slug(pdga)
+        if slug is not None:
+            profiles[pdga] = STATMANDO_PROFILE.format(slug=slug)
+            found += evidence_rows(pdga, history(slug), VIA_PROFILE)
+        if i % 50 == 0:
+            print(f"  StatMando: {i}/{len(todo)} players looked up")
+    full, scanned = load_records()
+    full.update(records_of(found))
+    every = estimate_rows(todo, full, scanned, ages.load(KNOWN), profiles, today)
+    new, found = without_minors(every, found)
+    _withhold(every, rows + new, load_withheld())
+    _write(EVIDENCE, EVIDENCE_FIELDS, evidence + found)
+    _write(ESTIMATES, ESTIMATE_FIELDS, sorted(rows + new, key=lambda r: int(r["pdga_number"])))
+    kinds = Counter(r["rests_on"] for r in new)
+    return (f"ages: {len(new)} of {len(todo)} added ({kinds['history']} from a whole history, "
+            f"{kinds['number']} from the number alone, {len(every) - len(new)} withheld)")
+
+
+def in_the_pool(bundle_dir: Path, least: float) -> dict[int, str]:
+    """{pdga: name} of those dgpt/pool.py adds to the forecasts who have at least
+    a `least` chance of the Cup, or ten times that of a Tour Card."""
+    out = {}
+    for div in ("mpo", "fpo"):
+        for name, worth in ((div, lambda p: p.get("pool") and p["p_champ"] >= least),
+                            (f"et_{div}", lambda p: not p.get("rank26") and p["p_any"] >= 10 * least)):
+            path = bundle_dir / f"{name}.json"
+            if path.exists():
+                out.update((int(p["pdga"]), p["name"]) for p in json.loads(path.read_text(encoding="utf-8"))["players"]
+                           if worth(p))
+    return out
 
 
 # ------------------------------------------------------------ validation
@@ -1064,6 +1120,28 @@ def player_age(pdga: int, when: dt.date, estimates: dict, overrides: dict, known
     return {"lo": lo, "hi": hi, "mid": mid, "known": False, "basis": e["basis"]}
 
 
+def load_withheld(path: Path | None = None) -> set[int]:
+    return {int(r["pdga_number"]) for r in _rows(path or WITHHELD)}
+
+
+def model_age(pdga: int, when: dt.date, estimates: dict, overrides: dict, known: dict,
+              withheld: set[int] = frozenset()) -> float | None:
+    """The age the forecast draws a player at: what the site shows, but ADULT
+    for one whose age it withholds. None when we know nothing."""
+    age = player_age(pdga, when, estimates, overrides, known)
+    if age is not None:
+        return age["mid"]
+    e = estimates.get(pdga)
+    return float(ADULT) if pdga in withheld or (e and pdga not in overrides) else None
+
+
+def _withhold(rows: list[dict], kept: list[dict], also: set[int] = frozenset()) -> None:
+    """Write WITHHELD: the players in `rows` who are not in `kept`, and `also`."""
+    keep = {int(r["pdga_number"]) for r in kept}
+    _write(WITHHELD, ["pdga_number"], [{"pdga_number": n} for n in
+                                       sorted({int(r["pdga_number"]) for r in rows} | set(also)) if n not in keep])
+
+
 def without_minors(rows: list[dict], evidence: list[dict]) -> tuple[list[dict], list[dict]]:
     """The estimate and evidence rows to keep: none for a player whose age is
     only estimated and probably under ADULT."""
@@ -1111,6 +1189,10 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--max", type=int, default=None, help="only the first N players (a trial)")
     b.add_argument("--pdga-api", action="store_true",
                    help="also ask the PDGA REST API (credentials in .env) for players StatMando lacks")
+    a = sub.add_parser("add", help="look up the pool (dgpt/pool.py), leaving everyone else's alone")
+    a.add_argument("--bundle-dir", type=Path, default=config.REPO_ROOT / "docs" / "data")
+    a.add_argument("--least", type=float, default=0.0001,
+                   help="only those with this chance of the Cup, or ten times it of a Tour Card")
     sub.add_parser("validate", help="leave-one-out on the published ages (offline)")
     args = ap.parse_args(argv)
     if args.cmd == "build":
@@ -1122,6 +1204,12 @@ def main(argv: list[str] | None = None) -> None:
             print(build(args.bundle_dir, limit=args.max, client=client))
         except Refused as e:
             raise SystemExit(f"ages: stopped, nothing written - {e}")
+    if args.cmd == "add":
+        try:
+            print(add(in_the_pool(args.bundle_dir, args.least)))
+        except Refused as e:
+            raise SystemExit(f"ages: stopped, nothing written - {e}")
+        return
     results = validate()
     print("leave-one-out on the published ages (as if StatMando had not got the player, for")
     print("the last two lines):")

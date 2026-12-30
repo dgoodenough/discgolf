@@ -163,7 +163,7 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     monkeypatch.setattr(archive, "ROOT", tmp_path / "_capture" / "archive")
     monkeypatch.setattr(modelchange, "PATH", tmp_path / "_capture" / "model_changes.csv")
     # The Age column's tracked files: a test only sees ages it writes itself.
-    for name in ("EVIDENCE", "ESTIMATES", "OVERRIDES", "KNOWN"):
+    for name in ("EVIDENCE", "ESTIMATES", "OVERRIDES", "KNOWN", "WITHHELD"):
         monkeypatch.setattr(ageest, name, tmp_path / "_ages" / getattr(ageest, name).name)
     # ageest fetches with its own opener; in tests it reads through the same
     # seam as every other page fetch (empty, or fake_pages)

@@ -487,6 +487,44 @@ def test_build_writes_evidence_and_an_estimate_per_player(statmando, tmp_path):
     assert ageest.load_estimates().keys() == {20, 30}         # published ages are read fresh
 
 
+def test_add_gives_the_pool_ages_and_leaves_the_rest_alone(statmando, tmp_path):
+    write_known([(10, 21)])
+    statmando(10, "ten", [(1, 2015, "MA3", "2015-05-01"), (2, 2019, "MJ18", "2019-07-01")])
+    statmando(20, "twenty", [(4, 2016, "MA2", "2016-05-01"), (5, 2018, "MJ18", "2018-06-01")])
+    ageest.build(write_bundles(tmp_path, [10, 20], []), today=DEC)
+    before = ageest.ESTIMATES.read_text(encoding="utf-8").splitlines()
+    # one with a chance, one with none, and a child who is as good
+    statmando(40, "forty", [(7, 2011, "MPM", "2011-05-01"), (8, 1992, "MPO", "1992-05-01")])
+    statmando(60, "sixty", [(9, 2026, "MJ10", "2026-05-01")])
+    rows = [{"pdga": 20, "name": "Player 20", "p_champ": 0.5}] + [
+        {"pdga": n, "name": f"Player {n}", "p_champ": c, "pool": 1} for n, c in ((40, 0.01), (50, 0.0), (60, 0.01))]
+    folder = tmp_path / "bundles"
+    (folder / "mpo.json").write_text(json.dumps({"players": rows}), encoding="utf-8")
+    pool = ageest.in_the_pool(folder, 0.0001)
+    assert set(pool) == {40, 60}
+    ageest.add(pool, today=DEC)
+    after = ageest.ESTIMATES.read_text(encoding="utf-8").splitlines()
+    assert [line for line in after if line in before] == before
+    got = {int(r["pdga_number"]): r for r in csv.DictReader(after)}
+    assert set(got) == {10, 20, 40}                          # nothing on file about the child
+    assert got[40]["rests_on"] == "history" and int(got[40]["lo"]) >= 54
+    assert "60" not in {r["pdga_number"] for r in csv.DictReader(ageest.EVIDENCE.read_text(encoding="utf-8").splitlines())}
+    ageest.add(pool, today=DEC)
+    assert ageest.ESTIMATES.read_text(encoding="utf-8").splitlines() == after
+
+
+def test_the_forecast_knows_a_withheld_player_is_young_and_the_site_says_nothing(statmando, tmp_path):
+    write_known([(10, 21)])
+    statmando(10, "ten", [(1, 2015, "MA3", "2015-05-01"), (2, 2019, "MJ18", "2019-07-01")])
+    statmando(60, "sixty", [(9, 2026, "MJ10", "2026-05-01")])
+    ageest.build(write_bundles(tmp_path, [10, 60], []), today=DEC)
+    assert ageest.WITHHELD.read_text(encoding="utf-8").split() == ["pdga_number", "60"]     # a number, no age
+    held = ageest.load_estimates(), ageest.load_overrides(), ageest.ages.load(ageest.KNOWN)
+    assert ageest.player_age(60, DEC, *held) is None
+    assert ageest.model_age(60, DEC, *held, ageest.load_withheld()) == ageest.ADULT
+    assert ageest.model_age(70, DEC, *held, ageest.load_withheld()) is None                  # nobody we know
+
+
 def test_validate_leaves_each_player_out():
     records = {p: record(p, range(s, 2027), [(j, "MJ18"), (j + 1, "MPO")])
                for p, s, j in ((1, 2012, 2018), (2, 2013, 2019), (3, 2014, 2020), (4, 2011, 2017))}

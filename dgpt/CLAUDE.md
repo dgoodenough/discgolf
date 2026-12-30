@@ -186,6 +186,8 @@ into the table proper. `guests.py` draws them, scoring only the ones who turn up
 nobody in the pool it is the old code draw for draw. Names and countries come off the
 ratings sweep into `data/player_pool.csv` (one nobody has named stays out), A-tier starts
 from `python -m dgpt.pool build <season>`, by hand once a season, then `fit <season>`.
+Their ages, which move how often they play (`pool.AGE`) and how they score, come from
+`python -m dgpt.ageest add --bundle-dir docs/data` after a refresh, also by hand.
 
 `asis.py` rides along with `simulate.run` the same way: while an event is live
 it freezes it where it stands (`live_api.counted_standing`: complete rounds in
@@ -288,7 +290,8 @@ validate` grades it leave-one-out on them (the table is in the module
 docstring). `--pdga-api` would take whole histories from the PDGA REST API
 for the players StatMando lacks (needs `.env`; not yet run).
 No estimate is kept or shown for a player who is probably under 18
-(`ageest.ADULT`; the tracked files are public). `data/player_age_overrides.csv`
+(`ageest.ADULT`; the tracked files are public); `data/player_age_withheld.csv` holds
+their PDGA numbers alone, and the model counts them as 18 (`ageest.model_age`). `data/player_age_overrides.csv`
 hides a player's age or sets it by hand. The
 export hook, `ageest.annotate(bundle)`, adds `players[].age` =
 `{lo, hi, mid, known, basis}` on the bundle's own date, absent when nothing is

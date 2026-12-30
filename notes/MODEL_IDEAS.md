@@ -1324,11 +1324,24 @@ come. In FI, EE, SE and DK none of 2026's eight champions was a new face.
 Kivimäki (+8 Full), whose 2025 starts the old field ignored. Under-990 players win 1.0 of 30
 MPO cards a season, as before; the lowest real one in 2026 was 999.
 
+**Age.** The first version had none for the pool, so a 57-year-old was drawn as the average 27. Both
+halves now use it. Ages come from `python -m dgpt.ageest add` (StatMando histories, for those
+with a 0.01% chance or more). How often they play: log odds -0.49 [-0.88, -0.18] per ten years in MPO,
+-0.39 [-1.26, 0.12] in FPO, on top of rating and A-tiers, from 2026's newcomers and a random 200
+and 70 of those who stayed home. One number for both, -0.47 (`AGE`). MPO players over 40: 21
+expected without it, 12 came. The four newcomers of 2026 with eight or more starts were 23 or younger, so joining
+the tour gets it too. A player with no age counts as average.
+
+Players probably under 18 have no age on the site, by our own rule, and until now the forecast
+read them as average too: 80 in the standings, 4 in the pool. It now counts them as 18
+(`ageest.model_age`, off a list of PDGA numbers alone), about 2 rating points better in MPO
+and half a point in FPO.
+
 **Proj. rank** counts a season without points as one place behind the last player who scored
 (`postseason.rank_sum`). With 1,000 more rows below, a favorite's few lost seasons put their
 average 20 places lower; now it reads a few places better than before the pool.
 
-Refit each offseason: `python -m dgpt.pool build <season>`, then `fit <season>`. `JOINS`,
+Refit each offseason: `python -m dgpt.pool build <season>`, then `fit <season>`, then `python -m dgpt.ageest add`. `JOINS`,
 `CLASS`, `ABROAD` and `EURO_HOME` are counts, not fitted by it.
 
 Left alone: new European faces at A-Tiers may be a little too many, since 2026 has more events on
@@ -1356,11 +1369,32 @@ past weather in it. The course's usual weather is in its course numbers either w
 Trap for next time: a layout often gets a new `layout_id` when it plays differently; group by hole
 lengths and pars, or the wind effect shrinks to 1.2.
 
-**Came out of it, untested in the live code:** `ScoreModel.remaining` has the average player par
-the holes left. Fields average about -1.2 (MPO) and +3.0 (FPO) a round, so mid-round, players with
-more holes left are misplaced against those already in. In a replay, using the field's scoring so far
-moved somebody by over 2 points in 39% of rounds; log score +0.0075 [-0.003, 0.018], and a plain
-tour average +0.0059 [0.0005, 0.0112]. Worth its own test.
+## 13. The holes left in a live event (2026-12-30)
+
+**Status:** studied, not built. A replay of 202 event-divisions (2022-26) on the live model's own
+ratings, edge and spread, fitted on earlier events only. Minus log of the winner's chance; lower is better.
+
+| what the live model assumes | what happened | worth, MPO | FPO |
+|---|---|---|---|
+| an average player pars every hole left (`ScoreModel.expected`) | -1.19 a round MPO, +2.95 FPO | 1.0% | -0.5% |
+| spread is the event's times the root of the rounds left (`spread`) | variance over the last 18 holes is 0.73 of that in MPO, 0.66 in FPO | 1.0-1.5% | nothing clear |
+| every hole left is as hard | the last three play 0.3 strokes harder in all | nothing more | |
+| luck is the same on every hole | 1.25 times the variance on the last three | 0.1% | |
+| an edge is the same on every hole | par 3s 0.75, par 4s 1.15, par 5s 1.50 | 0.0% | |
+| leaders don't fold | they don't (-0.06 strokes on 16-18) | | |
+
+The two together, MPO: -1.8% (-0.0296 [-0.0431, -0.0162]), calibration slope 1.20 to 1.10. FPO:
++0.2%, unclear, and slightly overconfident late, so MPO only. The biggest move at a moment is 2.5 points at the median,
+over 5 in 12% of moments.
+
+**If built,** in `ScoreModel.remaining`: (1) add the field's strokes to par per hole so far, net of
+ratings and pulled toward the tour average with 200 holes' weight, times the holes left; (2) variance
+= one round's times (luck x r + week x r^2), equal to today's at three rounds, so nothing jumps
+when an event starts. Leave `spread_level` alone: every forecast before an event uses it.
+
+**Take care:** 22 variants were tried, and this one was picked after seeing earlier results. The one
+chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
+tested: shotgun starts, OB, doubles, withdrawals.
 
 ## Backlog (unfleshed — one-liners to expand later)
 

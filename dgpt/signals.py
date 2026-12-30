@@ -70,14 +70,14 @@ def player_values(entries, pdga: int, when: dt.date, rating: float, slope: float
     """The PLAYER signals on `when`, from what was known then. NaN: not known."""
     from . import ageest
     from .lab import lag
-    age = ageest.player_age(int(pdga), when, *ages)
+    age = ageest.model_age(int(pdga), when, *ages)
     return [lag.values(entries, when, rating, slope)["trend_180"] / 10, (pdga - 100000) / 50000,
-            np.nan if age is None else (age["mid"] - 30) / 10, style]
+            np.nan if age is None else (age - 30) / 10, style]
 
 
 def load_ages() -> tuple:
     from . import ageest, ages
-    return ageest.load_estimates(), ageest.load_overrides(), ages.load()
+    return ageest.load_estimates(), ageest.load_overrides(), ages.load(), ageest.load_withheld()
 
 
 def add_style(events, only=None) -> None:
