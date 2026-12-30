@@ -82,8 +82,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   [predictions/](predictions/) so the model can be graded (Brier,
   calibration), on the **Scorecard** tab or with `python -m dgpt.evaluate`.
 - **A EuroTour projection, clearly labelled as a guess.** The **EuroTour** tab
-  projects the 2027 EuroTour from the announcement, today's ratings and 2026's
-  attendance rates; see [what it assumes](#the-experimental-tabs) below. Its
+  projects the 2027 EuroTour from the announcement, today's ratings and who
+  played in Europe in 2025 and 2026; see [what it assumes](#the-experimental-tabs) below. Its
   rows open to a what-if too: decide which events a player enters and their
   Tour Card odds follow.
 - **And one for a player who doesn't exist.** The **What if** tab drops an
@@ -131,20 +131,22 @@ is shown on the page above the numbers. In short:
 - **The EuroTour's points structure is the published one.** Three categories
   paying 250 / 200 / 150 for a win, counted best 1-of-2, 2-of-3 and 3-of-4 —
   six results, and 1,100 for a perfect season, which `season2027.max_points()`
-  asserts. The 2028 card bands (MPO top 6 Full / top 24 EuroTour, FPO top 3 /
-  top 12) are theirs too. Ours is only the shape of each curve *below* first
+  asserts. The Latvian Open joined category 3 later and it still counts three. Ours is only the shape of each curve *below* first
   place: the DGPT's own per-place curve scaled to the published win value,
   which lands category 3 on exactly the Elite Series curve and 2 and 1 on the
   DGPT+ and Playoff multipliers.
-- **What the EuroTour tab is still missing is the field, not the rules.** Its
-  roster is European players with a 2026 DGPT standings row, so domestic-only
-  Europeans are absent from a race they would really be in. At the three stops
-  that are open to the whole tour — the European Open and both European Elite
-  Series events — the table is at least raced against an outside field drawn
-  from the rest of the standings, so a European's finish there is not measured
-  against Europeans alone. Displacement (a Full Tour Card holder passing their
-  EuroTour Card down) is not modelled and only ever pushes cards deeper, so the
-  published odds are a floor for anyone just outside a band.
+- **The EuroTour's field is everyone we have seen play in Europe.** European
+  players in the 2026 DGPT World Standings, plus the other rated Europeans who
+  played an A-Tier, a national championship or a DGPT stop there in 2026
+  (`data/euro_starts.csv`). Who turns up is fitted on who came back from 2025 to
+  2026 (`dgpt/eurofield.py`). Players new in 2027 are missing, and so are players
+  from outside Europe, who can't earn these cards.
+- **Tour Cards pass down as the rules say.** The EuroTour is played on the DGPT
+  projection's own simulated seasons (`dgpt/eurotour.py`), so a European who
+  earns a Full Tour Card there passes their EuroTour place to the next player.
+  The Full cards go to the first 6 MPO / 3 FPO without one, the EuroTour Cards to
+  the next 24 / 12. The rules, their source and our readings of them are in
+  `data/tourcards_2028/rules.json`.
 
 Both run at 20,000 simulated seasons in the daily refresh
 (`--project-sims`, or `--skip-projection` to leave them alone, which is what

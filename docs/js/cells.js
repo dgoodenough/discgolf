@@ -141,19 +141,21 @@ function countedTids(p, meta) {
 /* small inline sparkline of the finishing-rank distribution; hover shows the
    exact place + probability immediately via a shared floating tooltip.
    Drawn as 3 SVG paths (in-cut / beyond / overflow) instead of ~50 bar
-   divs — cuts the table from ~28k spark nodes to ~3 per row. */
+   divs — cuts the table from ~28k spark nodes to ~3 per row.
+   `long`: far more players than bars (the EuroTour), so the last bar, everyone
+   past the table, is drawn full height at most and doesn't flatten the rest. */
 const sparkStore = new Map(); // pdga -> hist array
-function sparkCell(p, meta) {
+function sparkCell(p, meta, long = false) {
   // painted from a core bundle: an empty mark that fillSparks draws into
   // once the detail half lands
   if (!p.hist) return `<div class="spark" data-pdga="${p.pdga}"></div>`;
   sparkStore.set(p.pdga, p.hist);
   const H = 22, W = 120, n = p.hist.length;
-  const max = Math.max(...p.hist, 1e-9);
+  const max = Math.max(...(long ? p.hist.slice(0, -1) : p.hist), 1e-9);
   const bw = W / n, gap = bw * 0.15;
   const d = { in: "", out: "", over: "" };
   for (let k = 0; k < n; k++) {
-    const h = Math.max(1, (p.hist[k] / max) * H);
+    const h = Math.max(1, Math.min(1, p.hist[k] / max) * H);
     const key = k + 1 <= meta.cut ? "in" : k === n - 1 ? "over" : "out";
     d[key] += `M${(k * bw).toFixed(1)} ${H}h${(bw - gap).toFixed(1)}v-${h.toFixed(1)}h-${(bw - gap).toFixed(1)}z`;
   }

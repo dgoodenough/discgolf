@@ -19,7 +19,7 @@ import json
 import numpy as np
 import pytest
 
-from dgpt import config, fields, points, project, schedule, season2027
+from dgpt import config, eurofield, fields, points, project, schedule, season2027
 
 N_SIMS = 300
 
@@ -183,6 +183,15 @@ def _table(division: str, n: int, countries: dict[int, str], *, euro: int = 0) -
     return rows
 
 
+def seen_in_europe(monkeypatch, starts) -> None:
+    """Stand in for data/euro_starts.csv: (player, name, country, rating, kind, host) each."""
+    rows = [{"season": 2026, "tournament_id": 1, "kind": kind, "host": host, "division": "MPO",
+             "pdga_number": n, "name": name, "country": country, "rating": rating}
+            for n, name, country, rating, kind, host in starts]
+    monkeypatch.setattr(eurofield, "starts", lambda: rows)
+    monkeypatch.setattr(eurofield, "seen", getattr(eurofield.seen, "__wrapped__", eurofield.seen))
+
+
 @pytest.fixture
 def world(monkeypatch, tmp_path):
     """A two-event 2026 season and a 40-player table, all local to the test."""
@@ -190,6 +199,7 @@ def world(monkeypatch, tmp_path):
     table = _table("MPO", 40, countries, euro=16)
     monkeypatch.setattr(fields, "load_countries", lambda: countries)
     monkeypatch.setattr(project, "DOCS_DATA", tmp_path / "data")
+    seen_in_europe(monkeypatch, [])
     sched = [
         {"tournament_id": 900001, "name": "A", "cls": "elite", "start_date": "2026-03-01",
          "end_date": "2026-03-03", "mpo": True, "fpo": True, "fpo_points": True, "completed": True},
@@ -296,58 +306,6 @@ def test_jomez_is_a_bonus_pool(world):
     assert np.all(total == 140.0)
 
 
-# ---------------------------------------------------------- the EuroTour tab
-
-def test_eurotour_roster_is_european(world):
-    res = _run(season2027.EUROTOUR, world)
-    assert len(res.names) == 16
-    assert all(cc in fields.EU_COUNTRIES for cc in res.countries)
-    assert np.all(res.p_cup_win == 0.0), "there is no Cup on this tour"
-    assert res.p_first.sum() == pytest.approx(1.0)
-
-
-def test_eurotour_card_bands_partition_the_top(world):
-    """Both published bands are cumulative ranks, and the Full band nests
-    inside the EuroTour one — so a player holds exactly one of the two."""
-    res = _run(season2027.EUROTOUR, world)
-    cards = season2027.ET_CARDS["MPO"]
-    assert (cards["full"], cards["card_through"]) == (6, 24)
-    assert season2027.ET_CARDS["FPO"] == {"full": 3, "card_through": 12}
-    assert np.all(res.p_full >= 0.0) and np.all(res.p_card >= -1e-12)
-    # every season deals exactly `full` Full cards and fills the band to
-    # `card_through` — the EuroTour band is what is left of the wider one.
-    # A table shorter than the band (this fixture holds 16 Europeans against a
-    # 24-deep MPO band) simply hands everyone in it a card, which is the right
-    # answer and not a case to special-case away.
-    n = len(res.names)
-    assert res.p_full.sum() == pytest.approx(min(cards["full"], n), abs=1e-6)
-    assert res.p_card.sum() == pytest.approx(
-        min(cards["card_through"], n) - cards["full"], abs=1e-6)
-    # a Full Tour Card is strictly better than a EuroTour Card: the best player
-    # takes more of the former and the bands never overlap
-    assert res.p_full[0] > res.p_full[-1]
-    assert np.all(res.p_full + res.p_card <= 1.0 + 1e-9)
-
-
-def test_national_championships_need_a_field(world):
-    """A country with one known player does not hand them a title.
-
-    Small federations are pooled into a regional championship instead, so
-    every player in the model has to beat somebody for the points.
-    """
-    countries = {1: "FI", 2: "FI", 3: "FI", 4: "FI", 5: "SE", 6: "NO", 7: "DK"}
-    roster = [{"pdga_number": p} for p in range(1, 8)]
-    groups = project._national_fields(roster, countries)
-    sizes = sorted(len(g) for g in groups)
-    assert sizes == [3, 4], "Finland runs its own; SE/NO/DK are pooled"
-    assert sum(len(g) for g in groups) == len(roster)
-
-
-def test_a_lone_player_gets_no_free_title():
-    roster = [{"pdga_number": 1}]
-    assert project._national_fields(roster, {1: "IS"}) == []
-
-
 # ------------------------------------------------------------------ export
 
 @pytest.mark.parametrize("spec", [season2027.DGPT, season2027.EUROTOUR])
@@ -405,6 +363,7 @@ def test_small_division_still_projects(monkeypatch, tmp_path):
     table = _table("FPO", 3, countries, euro=3)
     monkeypatch.setattr(fields, "load_countries", lambda: countries)
     monkeypatch.setattr(project, "DOCS_DATA", tmp_path / "data")
+    seen_in_europe(monkeypatch, [])
     sched = [{"tournament_id": 900001, "name": "A", "cls": "elite",
               "start_date": "2026-03-01", "end_date": "2026-03-03", "mpo": True,
               "fpo": True, "fpo_points": True, "completed": True}]
@@ -413,14 +372,6 @@ def test_small_division_still_projects(monkeypatch, tmp_path):
         assert len(res.names) == 3
         assert np.all(np.isfinite(res.mean_points))
         project.export(res)
-
-
-def test_empty_roster_is_an_error_not_an_empty_page(monkeypatch, tmp_path):
-    monkeypatch.setattr(fields, "load_countries", lambda: {})
-    monkeypatch.setattr(project, "DOCS_DATA", tmp_path / "data")
-    table = _table("MPO", 5, {}, euro=0)   # nobody European
-    with pytest.raises(ValueError, match="nobody eligible"):
-        project.run(season2027.EUROTOUR, "MPO", table, [], n_sims=10)
 
 
 # ----------------------------------------------------- the refresh wiring
@@ -433,9 +384,7 @@ def test_refresh_writes_both_bundles(tiny_world):
     refresh.project_season("MPO", table, schedule.load(), n_sims=100)
     out = project.DOCS_DATA
     assert (out / "2027_mpo.json").exists()
-    # the tiny world is all-American, so the EuroTour has no roster and the
-    # step declines to publish rather than inventing one
-    assert not (out / "et_mpo.json").exists()
+    assert (out / "et_mpo.json").exists()
 
 
 def test_a_broken_projection_never_fails_the_refresh(tiny_world, monkeypatch, capsys):
@@ -450,160 +399,14 @@ def test_a_broken_projection_never_fails_the_refresh(tiny_world, monkeypatch, ca
     assert "projection skipped" in capsys.readouterr().out
 
 
-# ------------------------------------------------- the outside field
-
-def test_only_the_open_events_carry_an_outside_field(world):
-    """Three DGPT-calendar stops are open to the whole tour; the rest are not.
-
-    The EuroTour's A-Tiers, its Championships and the national weekend have
-    European fields, so the players missing from them are the domestic-only
-    Europeans nothing in this repo can see. Inventing opponents there would
-    paper over a stated blind spot rather than fix it.
-    """
-    table, sched, countries, _out = world
-    roster = project._roster(season2027.EUROTOUR, table, countries)
-    evs = [e for e in season2027.load()
-           if e.on("eurotour") and e.plays("MPO") and e.cls != "championship"]
-    rates = {r["pdga_number"]: {"us": 0.5, "eu": 0.5, "jomez": 0.5} for r in table}
-    out = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, "MPO")
-    assert {evs[i].short_name for i in out.at} == {
-        "European Disc Golf Festival", "Krokhol Open", "European Open"}
-    # the pool is everyone in the standings without a row in this table
-    n_out = len(table) - len(roster)
-    assert all(rtg.size == n_out for rtg in out.at.values())
-    assert not any(countries[r["pdga_number"]] in fields.EU_COUNTRIES
-                   for r in table if r["pdga_number"] not in
-                   {q["pdga_number"] for q in roster})
-
-
-def test_the_dgpt_tab_has_no_outside_field(world):
-    """Its table already holds everyone who could enter."""
-    table, _sched, countries, _out = world
-    evs = [e for e in season2027.load() if e.on("dgpt") and e.plays("MPO")]
-    roster = project._roster(season2027.DGPT, table, countries)
-    assert project._outside_fields(season2027.DGPT, evs, roster, table, {}, "MPO") is None
-
-
-def test_the_outside_field_costs_the_table_points(world):
-    """Racing 16 Europeans against each other at the European Open is not the
-    same event as racing them against the tour, and the difference is exactly
-    where categories 1 and 2 pay."""
-    table, sched, _countries, _out = world
-    with_outside = _run(season2027.EUROTOUR, world)
-
-    import unittest.mock as mock
-    with mock.patch.object(project, "_outside_fields", return_value=None):
-        alone = _run(season2027.EUROTOUR, world)
-
-    assert alone.mean_points.sum() > with_outside.mean_points.sum(), (
-        "an open field can only push the table's finishes down"
-    )
-    # and the curve is deep enough to score a finish behind that field
-    n = len(with_outside.names)
-    assert np.all(with_outside.mean_points >= 0)
-    assert n < len(table)
-
-
-def test_curve_reaches_past_the_table(world):
-    """A place earned behind an outside field must pay the curve, not zero."""
-    table, sched, countries, _out = world
-    roster = project._roster(season2027.EUROTOUR, table, countries)
-    evs = [e for e in season2027.load()
-           if e.on("eurotour") and e.plays("MPO") and e.cls != "championship"]
-    rates = {r["pdga_number"]: {"us": 0.5, "eu": 0.5, "jomez": 0.5} for r in table}
-    outside = project._outside_fields(season2027.EUROTOUR, evs, roster, table, rates, "MPO")
-    drawer = project._Drawer(
-        "MPO", evs, "eurotour", np.array([float(r["rating"]) for r in roster]),
-        np.random.default_rng(1), None,
-        [{"field_size": 0.0, "field_listed": 0.0, "field_avg_rating": 0.0} for _ in evs],
-        outside,
-    )
-    assert drawer.depth == len(roster) + (len(table) - len(roster))
-    eo = next(i for i, e in enumerate(evs) if e.short_name == "European Open")
-    # last place in the combined field still pays the curve's floor
-    assert drawer.curves[eo][drawer.depth] > 0.0
-
-
-# ------------------------------------------ the EuroTour on the shipped model
-
-SHARED = ("European Disc Golf Festival", "Krokhol Open", "European Open")
-
-
-@pytest.fixture
-def carried(shipped_model, monkeypatch):
-    """The shipped model without what it reads from the archive (lag, signals):
-    these players have none."""
-    import dataclasses
-    from dgpt import scoremodel
-    monkeypatch.setattr(scoremodel, "LIVE", dataclasses.replace(scoremodel.LIVE, lag=None, signals=None))
-
-
-def _spy(monkeypatch, spec, world, sims=3000):
-    """Run a projection, keeping every shared event's scores: {event: (table, outside)}."""
-    seen: dict[str, list] = {}
-    real = project._Drawer._scores
-
-    def keep(self, ev, *args):
-        scores, ext = real(self, ev, *args)
-        if ev.short_name in SHARED:
-            seen.setdefault(ev.short_name, []).append((scores, ext))
-        return scores, ext
-    monkeypatch.setattr(project._Drawer, "_scores", keep)
-    table, sched, *_ = world
-    project.run(spec, "MPO", table, sched, n_sims=sims, chunk=1000)
-    monkeypatch.setattr(project._Drawer, "_scores", real)
-    return {k: tuple(None if x[0] is None else np.concatenate(x) for x in zip(*v)) for k, v in seen.items()}
-
-
-def _pair(a, b):
-    """Correlation of two events' scores over the sims a player was at both."""
-    both = np.isfinite(a) & np.isfinite(b)
-    return np.mean([np.corrcoef(a[m, i], b[m, i])[0, 1] for i, m in enumerate(both.T)])
-
-
-def test_the_outside_field_has_seasons_too(world, carried, monkeypatch):
-    """The opponents without a row are the DGPT projection's players: a good
-    season lasts from one shared event to the next, and so does an absence."""
-    seen = _spy(monkeypatch, season2027.EUROTOUR, world)
-    (tab, a), (tab2, b) = (seen[k] for k in SHARED[:2])
-    assert _pair(tab, tab2) > 0.05
-    assert _pair(a, b) == pytest.approx(_pair(tab, tab2), abs=0.03)
-    away, away2 = np.isinf(a), np.isinf(b)
-    assert (away & away2).mean() > 1.3 * away.mean() * away2.mean()
-
-
-def test_a_shared_event_is_the_same_event_on_both_tours(world, carried, monkeypatch):
-    """Same players, same model, so the same places, whichever table is asked."""
-    n = 16                      # the Europeans come first in the DGPT's table too
-    place = {}
-    for spec in (season2027.EUROTOUR, season2027.DGPT):
-        for ev, (tab, ext) in _spy(monkeypatch, spec, world).items():
-            full = tab if ext is None else np.concatenate([tab, ext], axis=1)
-            ranks = full.argsort(axis=1).argsort(axis=1)[:, :n] + 1.0
-            ranks[np.isinf(full[:, :n])] = np.nan
-            place[spec.key, ev] = np.nanmean(ranks, axis=0), np.isfinite(full).sum(axis=1).mean()
-    for ev in SHARED:
-        (et, size), (dg, size_dg) = place["et", ev], place["2027", ev]
-        assert np.abs(et - dg).max() < 1.0 and np.abs(et - dg).mean() < 0.35
-        assert size == pytest.approx(size_dg, abs=0.4)
-
-
-def test_a_player_with_no_championship_gets_no_points_for_one(world):
-    """The only player of a small country, with no regional field to join."""
-    table, _sched, countries, _out = world
-    evs = [e for e in season2027.load() if e.cls == "et_nat"]
-    outside = project._Outside([1], np.array([1000.0]), np.array([0.5]), {})
-    drawer = project._Drawer("MPO", evs, "eurotour", np.full(5, 1000.0), np.random.default_rng(1),
-                             [np.arange(4)], [{}], outside)
-    pts, _place = drawer.draw(0, np.ones((50, 5), dtype=bool), np.arange(50)[:, None], True)
-    assert np.all(pts[:, :4] > 0) and np.all(pts[:, 4] == 0)
-
+# ----------------------------------------------------------- the EuroTour tab
+# (how it is played: tests/test_eurotour_2027.py)
 
 def test_the_notes_name_the_courses_we_know():
     from dgpt import season
     venues = season.load(2027).raw["venues"]
     known = {e.short_name for e in season2027.load() if e.on("eurotour") and str(e.event_id) in venues}
-    assert known == {"Turku Open", *SHARED}
+    assert known == {"Turku Open", *(e.short_name for e in season2027.load() if e.tour == "both")}
     assert any("four of the events: the Turku Open and the three shared stops" in n
                for n in season2027.EUROTOUR.notes)
 
@@ -633,10 +436,13 @@ def test_the_eurotour_bundle_carries_the_row_what_if(world):
     project.export(res)
     bundle = json.loads((out_dir / "et_mpo.json").read_text())
     meta, players = bundle["meta"], bundle["players"]
+    held = np.array([p["p_dgpt"] for p in players])
+    assert np.all(held >= [p["p_dgpt_else"] for p in players]) and np.all([p["p_full"] for p in players] >= held)
+    assert meta["finish_cards"] == {"major": 10, "elite_plus": 5, "playoff": 5, "elite": 3}
     for band, (last, below) in meta["lines"].items():
         assert last == sorted(last) and all(a >= b for a, b in zip(last, below)), band
     first, full, card = (np.mean(meta["lines"][b][0]) for b in ("first", "full", "any"))
-    assert first > full > card
+    assert first > full >= card
     # a win pays the published number
     assert {c: v[0] for c, v in meta["curves"].items()} == {c: v["win"] for c, v in meta["categories"].items()}
     for e in bundle["schedule"]:

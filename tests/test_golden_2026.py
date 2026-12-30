@@ -128,12 +128,14 @@ def test_the_2027_projection_is_unchanged(monkeypatch, tmp_path):
     """The experimental 2027 / EuroTour projection (project.py), whose
     postseason now runs through the shared playoff engine."""
     from dgpt import fields, project, season2027
-    from tests.test_project_2027 import _table
+    from tests.test_project_2027 import _table, seen_in_europe
 
     countries: dict[int, str] = {}
     table = _table("MPO", 40, countries, euro=16)
     monkeypatch.setattr(fields, "load_countries", lambda: countries)
     monkeypatch.setattr(project, "DOCS_DATA", tmp_path / "data")
+    seen_in_europe(monkeypatch, [(i, f"Home {i:02d}", ("FI", "EE", "LV")[i % 3], 1010 - 3 * i, "national", "FI")
+                                 for i in range(1, 13)])
     sched = [
         {"tournament_id": 900001, "name": "A", "cls": "elite", "start_date": "2026-03-01",
          "end_date": "2026-03-03", "mpo": True, "fpo": True, "fpo_points": True, "completed": True},

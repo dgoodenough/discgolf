@@ -25,7 +25,8 @@ Two tours are described here and they are experimental to different degrees:
       from. ET_CATEGORY is that table, and the card bands are theirs too. Two
       things are still ours and are labelled as such on the page: the shape of
       each curve BELOW first place (only the win value is published, so the
-      DGPT's own curve is scaled to it), and who is in the table at all.
+      DGPT's own curve is scaled to it), and how often each player turns up
+      (dgpt/eurofield.py). Who takes the cards is dgpt/eurotour.py.
 
 Event ids are OURS. The PDGA has not assigned 2027 tournament ids, so the
 schedule carries synthetic 2700xx ids: stable keys for the pipeline, never
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import json
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -54,6 +56,9 @@ def rounds_for(start_date: str, end_date: str) -> int:
     return (dt.date.fromisoformat(end_date) - dt.date.fromisoformat(start_date)).days + 1
 
 
+EURO_HOSTS = {"Norway": "NO", "Finland": "FI", "Estonia": "EE", "Sweden": "SE", "Latvia": "LV"}
+
+
 @dataclass(frozen=True)
 class Event:
     """One 2027 event, as announced."""
@@ -69,6 +74,11 @@ class Event:
     end_date: str
     mpo: bool
     fpo: bool
+
+    @property
+    def country(self) -> str:
+        """The host's country code, "" where the EuroTour model has no use for it."""
+        return EURO_HOSTS.get(self.location.rsplit(", ", 1)[-1], "")
 
     @property
     def rounds(self) -> int:
@@ -106,9 +116,9 @@ def load() -> list[Event]:
 #   2   200   both European Elite Series stops, Pärnu Open    best 2 of 3
 #   3   150   RPM, Turku and Latvian Opens, your National Championship  best 3 of 4
 #
-# The announcement had three category-3 events and counted all three. The DGPT
-# schedule page then added the Latvian Open (notes/SEASON_ROLLOVER.md); we
-# assume three results still count.
+# The announcement had three category-3 events and counted all three; the Latvian
+# Open joined later and three still count
+# (https://www.dgpt.com/news/latvian-open-joins-2027-dgpt-eurotour/).
 #
 # Six results counted in total, which is the announcement's "players keep
 # their top 6 finishes", and 250 + 400 + 450 = 1,100 for the perfect season it
@@ -145,27 +155,16 @@ def max_points() -> float:
     return sum(c["win"] * c["keep"] for c in ET_CATEGORY.values())
 
 
-# 2028 Tour Cards off the final EuroTour standings, as published. Both bands
-# are cumulative ranks, not counts: in MPO the top 6 take a Full Tour Card and
-# everyone through 24th takes a EuroTour Card, so the EuroTour Card band is
-# 7th-24th once the Full cards are dealt.
-#
-# NOT modelled: displacement. A European who has already earned a Full Tour
-# Card through the DGPT World Standings passes their EuroTour Card spot down,
-# and a Full Tour Card winner may elect to take a EuroTour Card instead. Both
-# only ever push cards FURTHER down the standings, so the odds this model
-# publishes are a floor for players just outside a band, never a ceiling.
-ET_CARDS = {
-    "MPO": {"full": 6, "card_through": 24},
-    "FPO": {"full": 3, "card_through": 12},
-}
+# Who earns a 2028 Tour Card, as published: data/tourcards_2028/rules.json, with
+# its sources and the places we had to read one meaning into it.
+CARD_RULES = json.loads((config.DATA_DIR / "tourcards_2028" / "rules.json").read_text(encoding="utf-8"))
 
-
-# A national championship is a home event: no flights, no visas, no week off.
-# So a player's European-travel rate is a floor for it rather than the answer —
-# somebody who crosses the continent for one A-Tier a year still turns up to
-# their own national championship. Assumed, like everything else on that tab.
-ET_NAT_FLOOR = 0.5
+# The EuroTour standings' part of it, per division. Both are counts, dealt in
+# order down the standings: the Full Tour Cards to the first players without
+# one, then the EuroTour Cards to the first players still without one. Anyone
+# who has a Full Tour Card by another route passes their place down
+# (dgpt/eurotour.py).
+ET_CARDS = {div: {k: CARD_RULES["eurotour"][k][div] for k in ("full", "card")} for div in ("MPO", "FPO")}
 
 
 def curve(division: str, ev: "Event", tour: str) -> dict[int, float]:
@@ -248,7 +247,6 @@ class TourSpec:
     playoff1: str | None = None    # short_name of the first playoff event
     playoff2: str | None = None
     championship: str | None = None
-    european_only: bool = False    # roster restricted to European players
     # Which pools' classes grant the Cup's event-winner special invite.
     invite_classes: tuple[str, ...] = ()
     # True when the tour's prize is the 2028 card bands rather than a Cup.
@@ -303,49 +301,49 @@ EUROTOUR = TourSpec(
              label=f"Category {cat} — {spec['label']} ({spec['win']:.0f} for a win)")
         for cat, spec in sorted(ET_CATEGORY.items())
     ),
-    european_only=True,
     cards=True,
     notes=(
         "The points structure here is the published one: three categories "
         f"paying {ET_CATEGORY[1]['win']:.0f}, {ET_CATEGORY[2]['win']:.0f} and "
         f"{ET_CATEGORY[3]['win']:.0f} for a win, counted best 1 of 2, best 2 "
         "of 3 and best 3 of 4 — six results in total, and 1,100 points for a "
-        "perfect season. So are the 2028 card bands. The Latvian Open joined "
-        "category 3 after the announcement, and we assume the category still "
-        "counts three.",
+        "perfect season. So are the 2028 Tour Cards.",
         "What is assumed is the shape of each curve BELOW first place. Only "
         "the win value is published, so the DGPT's own per-place curve is "
         "scaled to it. That scaling lands category 3 on exactly the Elite "
         "Series curve and categories 2 and 1 on the DGPT+ and Playoff "
         "multipliers, which is a good sign but is still an inference.",
-        "The national championship weekend is modelled as a set of parallel "
-        "single-country fields, which is what the eligibility rules describe: "
-        "entry restricted by citizenship or residence, one championship per "
-        "player. Countries with almost nobody in this table are pooled into "
-        "one regional championship — itself an eligible category — so a lone "
-        "entrant cannot win a national title unopposed every season. Which "
-        "federations will apply for sanctioning by the December 2026 deadline "
-        "is not yet known, so every group here is assumed to run one. A player "
-        f"who is not away for a long spell has at least a {ET_NAT_FLOOR:.0%} "
-        "chance of entering theirs.",
-        "The three stops shared with the DGPT are played against everyone who "
-        "might enter, not only the players listed here. The others are "
-        "simulated the same way as DGPT players, with good and bad seasons "
-        "and months away, but score no points.",
+        "The players are the Europeans in last season's DGPT World Standings, "
+        "plus everyone else from Europe who played one of its A-Tiers, national "
+        "championships or DGPT stops last year. Someone new this year has no "
+        "row, and neither has a player from outside Europe, who can score "
+        "points but not earn one of these cards.",
+        "How often each player turns up is fitted on who came back from 2025 "
+        "to 2026. At an A-Tier the host country's players are by far the "
+        "likeliest, then better players and the ones who played A-Tiers last "
+        "year. A player at a US stop that weekend can't be at a EuroTour one.",
+        "Every simulated season is played along with the same season on the "
+        "DGPT: the same good or bad year, the same months away, and one result "
+        "at each of the three shared stops, against everyone there.",
+        "Tour Cards go down the standings as published. A European who earns a "
+        "Full Tour Card on the DGPT (World Standings, a high finish at an "
+        "event, or the Cup in 2026 or 2027) passes their place to the next "
+        "player, and so does anyone who starts no EuroTour A-Tier. We read the "
+        "same rule as passing on the EuroTour Card of a player who wins a Full "
+        "one through the EuroTour, so the EuroTour Cards all go to players "
+        "without a Full one.",
+        "Not modelled: Full Tour Cards from the Q-Series, the amateur majors "
+        "and exemptions, and a player with a Full Tour Card choosing a "
+        "EuroTour Card instead.",
+        "The national championship weekend is a set of single-country fields, "
+        "since entry is restricted by citizenship or residence. Countries with "
+        "almost nobody here share one regional championship. Which countries "
+        "will apply for points by the deadline isn't known, so every one is "
+        "assumed to, and a player who is free that week enters theirs a little "
+        "more than half the time, as they did last year.",
         "We have course records for four of the events: the Turku Open and the "
         "three shared stops, each from the last tour event in that place. The "
         "rest are played as if on an average course.",
-        "The table is built from players who appear in the 2026 DGPT World "
-        "Standings, and only European ones. A European who plays purely "
-        "domestic events has no row here and in a real EuroTour standings "
-        "would; a non-European who plays the European Open and both Elite "
-        "Series stops could bank category 1 and 2 points and is left out too. "
-        "This is the tab's biggest blind spot.",
-        "Displacement is not modelled. A European who earns a Full Tour Card "
-        "through the DGPT World Standings passes their EuroTour Card down, and "
-        "a Full Tour Card winner may take a EuroTour Card instead. Both push "
-        "cards further down the standings, so these odds are a floor for "
-        "players just outside a band, never a ceiling.",
     ),
 )
 

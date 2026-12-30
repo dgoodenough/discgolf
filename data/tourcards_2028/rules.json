@@ -1,0 +1,31 @@
+{
+  "card_season": 2028,
+  "source": "https://www.dgpt.com/register/",
+  "source_title": "2028 Tour Card Qualification Criteria",
+  "eurotour_source": "https://www.dgpt.com/news/euro-tour-2027/",
+  "checked": "2026-12-30",
+  "world_standings": {"MPO": 90, "FPO": 45},
+  "finish": {
+    "major": {"MPO": 10, "FPO": 5},
+    "elite_plus": {"MPO": 5, "FPO": 3},
+    "playoff": {"MPO": 5, "FPO": 3},
+    "elite": {"MPO": 3, "FPO": 2}
+  },
+  "championship": "Everyone who plays the 2026 or the 2027 Powerball Cup",
+  "championship_held": 2026,
+  "eurotour": {
+    "full": {"MPO": 6, "FPO": 3},
+    "card": {"MPO": 24, "FPO": 12}
+  },
+  "readings": [
+    "The page heads three rows with 2026 (DGPT+ or Playoff finish, Elite Series finish, Amateur Majors) under a 2028 heading. The 2027 cards used the 2026 results, so these are read as the 2027 ones.",
+    "\"If a European player has already qualified for a full DGPT Tour Card, their European Tour Card spot will be passed down to the next player\": read as any Full Tour Card, one won through the EuroTour standings included. So the EuroTour Cards go to the first 24 / 12 players without a Full one.",
+    "Only players who start at least one EuroTour A-Tier are eligible for a card from the standings (https://www.dgpt.com/eurotour/)."
+  ],
+  "untracked_routes": [
+    "2027 Q-Series standings: top 5 MPO, top 3 FPO",
+    "2027 PDGA Amateur Majors: MA1 and FA1 winners",
+    "Exemption applications",
+    "A Full Tour Card holder choosing a EuroTour Card instead"
+  ]
+}

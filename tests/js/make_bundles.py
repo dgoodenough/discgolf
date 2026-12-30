@@ -35,7 +35,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import (amplan, availability, config, export, invariants, live_api, liveodds, prizes, project, refresh, scoremodel,
+from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, prizes, project, refresh, scoremodel,
                   season2027)
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
@@ -55,6 +55,8 @@ def _somewhere_to_write():
 
 def _world(tmp_path, monkeypatch, fake_api, days) -> None:
     """The 2027 test world, plus the two files the projections and planners read."""
+    # the real tour has some 300 men and 100 women chasing 90 and 45 cards
+    monkeypatch.setitem(season2027.CARD_RULES, "world_standings", {"MPO": 40, "FPO": 28})
     drive, paid = config.DATA_DIR / "tourplan", prizes.path()
     # more players than a playoff takes, and not the same ones every week, so
     # that every column of the table has something to say
@@ -141,8 +143,8 @@ def _dropped_in(patch) -> dict:
     me, at = 999_999_999, {}
     attendance, ratings, paths = project._attendance, scoremodel.ScoreModel.ratings, availability.paths
 
-    def enters(spec, evs, roster, *rest):
-        out = attendance(spec, evs, roster, *rest)
+    def enters(evs, roster, *rest):
+        out = attendance(evs, roster, *rest)
         out[:, -1] = [e.cls in ("elite", "elite_plus", "major") for e in evs]
         return out
 
@@ -153,7 +155,7 @@ def _dropped_in(patch) -> dict:
 
     class Fit:
         def __init__(self, absences):
-            self.absences = absences
+            self.absences, self.gone = absences, absences.gone
 
         def draw(self, rng, c):
             out = self.absences.draw(rng, c)
@@ -182,41 +184,77 @@ def _dropped_in(patch) -> dict:
 def _made_to_play(patch) -> dict:
     """What a click in a EuroTour row estimates, simulated outright: one player
     in the race for a card, settled at some events and as forecast at the rest."""
-    now, attendance, paths = {}, project._attendance, availability.paths
+    now, attendance, paths, chance = {}, project._attendance, availability.paths, eurofield.Field.chance
+    ours = {e.event_id for e in season2027.load() if e.tour == "eurotour"}
 
-    def enters(spec, evs, roster, *rest):
-        out = attendance(spec, evs, roster, *rest)
-        now["i"] = [r["pdga_number"] for r in roster].index(now["pdga"])
-        for ei, plays in now["settled"].items():
-            out[ei, now["i"]] = plays
+    def enters(evs, roster, *rest):
+        """At the shared events, which the DGPT projection plays."""
+        out = attendance(evs, roster, *rest)
+        listed = [r["pdga_number"] for r in roster]
+        if now["pdga"] not in listed:       # only plays the EuroTour's own
+            now.update(i=None, at=[])
+            return out
+        now["i"] = listed.index(now["pdga"])
+        now["at"] = [i for i, e in enumerate(evs) if now["settled"].get(e.event_id)]
+        for i, e in enumerate(evs):
+            if e.event_id in now["settled"]:
+                out[i, now["i"]] = now["settled"][e.event_id]
         return out
 
     class Fit:
-        def __init__(self, absences, i):
-            self.absences, self.i, self.gone = absences, i, absences.gone
+        def __init__(self, absences):
+            self.absences, self.gone = absences, absences.gone
 
         def draw(self, rng, c):
             out = self.absences.draw(rng, c)
-            for ei in now["settled"]:
-                out[ei][:, self.i] = False
+            for i in now["at"]:
+                out[i][:, now["i"]] = False
             return out
 
-    def absent(reading, pdga, *rest, **kw):
-        found = paths(reading, pdga, *rest, **kw)
-        return Fit(found, pdga.index(now["pdga"])) if now["pdga"] in pdga else found
+    class Feed(eurotour.Feed):
+        def season(self, *a):
+            super().season(*a)
+            if now["i"] is None:
+                return
+            me = list(self.eu).index(now["i"])
+            for tid in ours & set(now["settled"]):
+                self.chunks[-1].away[tid][:, me] = False
+
+    def turns_up(self, cls, host=""):
+        """At the EuroTour's own, asked for in calendar order."""
+        ev, p = next(now["next"]), chance(self, cls, host)
+        if ev.event_id in ours and ev.event_id in now["settled"]:
+            p[now["row"]] = now["settled"][ev.event_id]
+        return p
 
     patch.setattr(project, "_attendance", enters)
-    patch.setattr(availability, "paths", absent)
+    patch.setattr(availability, "paths", lambda *a, **k: Fit(paths(*a, **k)))
+    patch.setattr(eurotour, "Feed", Feed)
+    patch.setattr(eurofield.Field, "chance", turns_up)
     found = {}
     for div in ("mpo", "fpo"):
         table, sched = refresh.projection_base(div.upper(), [], [])
         players = json.loads((export.DOCS_DATA / f"et_{div}.json").read_text())["players"]
-        racing = sorted(players, key=lambda p: abs(p["p_any"] - 0.5))
+        countries = fields.load_countries()
+        listed = [r["pdga_number"] for r in table if r.get("rating") and countries.get(r["pdga_number"]) in fields.EU_COUNTRIES]
+        new = eurofield.newcomers(2026, div.upper(), {r["pdga_number"] for r in table})
+        roster = listed + [r["pdga_number"] for r in new]
+        ids = {e["ei"]: e["id"] for e in json.loads((export.DOCS_DATA / f"et_{div}.json").read_text())["schedule"]}
+        # one racing for the EuroTour's cards, who the DGPT has never seen and its
+        # three stops can't settle; and one from its table who is made to play everywhere
+        def near_even(who):
+            return min(who, key=lambda p: abs(p["p_any"] - 0.5))
+
+        home = near_even(p for p in players if not p["rank26"])
+        tour = near_even(p for p in players if p["rank26"])
+        own = [ei for ei, tid in ids.items() if tid in ours]
         found[div] = []
-        for p, settled in ((racing[0], {2: False, 5: False}), (racing[1], dict.fromkeys(range(9), True))):
-            now.update(pdga=p["pdga"], settled=settled)
+        for p, settled in ((home, dict.fromkeys(own, True)), (tour, dict.fromkeys(range(9), True))):
+            now.update(pdga=p["pdga"], settled={ids[ei]: v for ei, v in settled.items()},
+                       next=iter([e for e in season2027.load() if e.on("eurotour") and e.plays(div.upper())]))
+            now["row"] = roster.index(p["pdga"])
             res = project.run(season2027.EUROTOUR, div.upper(), table, sched, n_sims=4000)
-            i = now["i"]
+            i = res.pdga_numbers.index(p["pdga"])
             found[div].append({"pdga": p["pdga"], "settled": settled, "p_full": float(res.p_full[i]),
                                "p_any": float(res.p_full[i] + res.p_card[i])})
     return found
