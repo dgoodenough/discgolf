@@ -1396,7 +1396,72 @@ when an event starts. Leave `spread_level` alone: every forecast before an event
 chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
 tested: shotgun starts, OB, doubles, withdrawals.
 
-## 14. The shape of a bad week (2026-12-30)
+## Backlog (unfleshed — one-liners to expand later)
+
+_Add new hunches here as they come up; promote to a full section when we dig in._
+
+- **Model the USDGC's actual qualification.** The 2027 schedule brings the
+  USDGC into the MPO Powerball World Standings for the first time, so for the
+  first time its field decides points. It is an invitational, and its
+  invitations are not a standings cut: broadly, past champions, the previous
+  year's top 10, and the top 2 at each of a menu of qualifying events — a menu
+  that includes DGPT stops but is not limited to them. The 2027 projection
+  (`dgpt/project.py`) models attendance there like any other US stop, which is
+  the weakest single assumption on that tab and is labelled as such on the
+  page. Fixing it needs the 2027 qualifier list, which is not out; it is worth
+  doing once it is, because a 300-point major with a field the standings do not
+  choose is exactly the kind of event a rate-based attendance model gets wrong
+  in both directions — it lets in players who could not qualify, and it leaves
+  out the past champion who plays nothing else. Not urgent: the tab is
+  experimental and the season is a year away.
+
+- **[Done, 2026-08] Consume real playoff rosters, then re-enable playoff
+  registration tracking.** Shipped, though not the way this entry expected:
+  `movers.REG_GATED_CLASSES` was NOT lifted. Playoff attendance stayed excluded
+  because it never became a pure registration signal — `p_gmc_field` is the
+  signup list unioned with the standings gate while later waves are pending, so
+  crossing it still conflates "entered" with "climbed into the top 100".
+  Sign-ups are reported off a separate `signed` snapshot column instead, which
+  is a registration fact and nothing else. The distinction that matters is
+  predictability: a waitlist move or a withdrawal can't be modelled, so it gets
+  reported; a player drifting across a qualification cutline is already in the
+  forecast and would be double-counted as news.
+
+## 14. Untested ratings (2026-12-30)
+
+**Status:** built (owner's idea). `signals.untested`; grades in [LAB_SIGNALS.md](LAB_SIGNALS.md).
+
+The owner's "paper tiger": a high rating earned on local courses that does not hold up at
+tour events. It is real in MPO. Strokes a round worse than the rating (2023-26, players
+resampled), by tour rounds in the year before:
+
+| rating | under 6 | 6-15 | 15 or more |
+|---|---|---|---|
+| 1020 and up | +2.35 [+1.46, +3.39] | +0.83 [+0.42, +1.22] | +0.03 [-0.04, +0.10] |
+| 1010-1020 | +0.47 [+0.11, +0.91] | +0.49 [+0.18, +0.86] | -0.18 [-0.35, -0.04] |
+
+The signal is the rating's points over 1000, per 10, divided by (1 + tour rounds in the
+last year / 6), worth 0.50 strokes a round. A 1040 with no tour golf is drawn 12 points
+lower; with 18 rounds, 3 lower. Over the other signals, graded walking forward: +0.0032
+[+0.0018, +0.0049] log score at the event, +0.0013, +0.0010 (not clear of zero) and +0.0019
+further out. Winners are not picked better. Halving at 3 or 12 rounds instead gives the same.
+
+- **It still falls short of the truth** (miss at 1010 and up with under 15 rounds goes from
+  +0.52 to +0.25 strokes a round), because the fit is pulled toward zero.
+- **Few rounds alone say nothing**; it takes a high rating too. The player's own two-year
+  tour record adds nothing beside it.
+- **Proven players after a light year fall short as well** (1025 and up, 40 or more earlier tour
+  rounds, 6-24 in the last year: +0.48, the signal says +0.42), so they get no exception. At
+  1035 and up that rests on 8 players (+0.23 against +0.52): Paul McBeth's Cup chance drops 6
+  points on it. Watch this one.
+- **Europeans** at 1015 and up fall short by what it says (+0.69 against +0.67). Players from
+  Asia and Oceania fall much further short (+2.8 at 985 and up), but that is 13 players, two of
+  them about half of it, so there is no term for where a player is from.
+- **FPO has none:** those players do as well as their ratings, and it made the next event worse.
+- Not capped at the 99th percentile like the others: the players it is for are past it, and
+  miss by more than even the uncapped signal says.
+
+## 15. The shape of a bad week (2026-12-30)
 
 **Status:** graded, passes its bar, not switched on (owner's call). `python -m dgpt.lab.tails`;
 [LAB_TAILS.md](LAB_TAILS.md).
@@ -1434,34 +1499,3 @@ penalty scores.
 **If built:** `scoremodel.scores` draws nearly every event total, but side events (`sideodds.py`), the
 browser (`sim.js`), live events (`remaining`, whose lean over a few holes is untested) and doubles have their own answers
 to give. Grade live odds separately (§13's replay) before giving them the same number.
-
-## Backlog (unfleshed — one-liners to expand later)
-
-_Add new hunches here as they come up; promote to a full section when we dig in._
-
-- **Model the USDGC's actual qualification.** The 2027 schedule brings the
-  USDGC into the MPO Powerball World Standings for the first time, so for the
-  first time its field decides points. It is an invitational, and its
-  invitations are not a standings cut: broadly, past champions, the previous
-  year's top 10, and the top 2 at each of a menu of qualifying events — a menu
-  that includes DGPT stops but is not limited to them. The 2027 projection
-  (`dgpt/project.py`) models attendance there like any other US stop, which is
-  the weakest single assumption on that tab and is labelled as such on the
-  page. Fixing it needs the 2027 qualifier list, which is not out; it is worth
-  doing once it is, because a 300-point major with a field the standings do not
-  choose is exactly the kind of event a rate-based attendance model gets wrong
-  in both directions — it lets in players who could not qualify, and it leaves
-  out the past champion who plays nothing else. Not urgent: the tab is
-  experimental and the season is a year away.
-
-- **[Done, 2026-08] Consume real playoff rosters, then re-enable playoff
-  registration tracking.** Shipped, though not the way this entry expected:
-  `movers.REG_GATED_CLASSES` was NOT lifted. Playoff attendance stayed excluded
-  because it never became a pure registration signal — `p_gmc_field` is the
-  signup list unioned with the standings gate while later waves are pending, so
-  crossing it still conflates "entered" with "climbed into the top 100".
-  Sign-ups are reported off a separate `signed` snapshot column instead, which
-  is a registration fact and nothing else. The distinction that matters is
-  predictability: a waitlist move or a withdrawal can't be modelled, so it gets
-  reported; a player drifting across a qualification cutline is already in the
-  forecast and would be double-counted as news.

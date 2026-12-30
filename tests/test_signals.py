@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from dgpt import config, scoremodel, season, signals
-from dgpt.lab import signals as lab
+from dgpt.lab import lag, signals as lab
 
 MODEL = replace(scoremodel.MODEL_2026, signals=signals.WEIGHT)
 
@@ -85,6 +85,22 @@ def test_todays_values_match_what_the_lab_would_say(season_2027, monkeypatch):
         np.testing.assert_allclose(got[n], e.signals[n], atol=0.02 if n == "style" else 1e-9, err_msg=n)
     for n in ("par4", "length"):
         np.testing.assert_allclose([skill[n].get(int(p), 0.0) for p in e.pdga] * e.exposure[n], e.signals[n], atol=1e-9)
+
+
+def test_a_high_rating_with_little_tour_golf_behind_it_is_marked_down():
+    day = dt.date(2026, 7, 1)
+    book = [lag.Entry(day - dt.timedelta(d + 3), day - dt.timedelta(d), 1030.0, 0.0, 54) for d in (500, 200, 100)]
+    of = lambda entries, rating, div="MPO": signals.untested(entries, day, rating, div)
+    assert of([], 1030.0) == pytest.approx(3.0)
+    assert of(book, 1030.0) == pytest.approx(1.5)        # six rounds inside a year, and three outside it
+    assert of(book + [lag.Entry(day, day, 1030.0, 0.0, 72)], 1030.0) == pytest.approx(1.5)       # not this one
+    assert of([], 990.0) == 0.0
+    assert of([], 990.0, "FPO") == 0.0
+    # worth strokes, and more of them the higher the rating
+    w = signals.WEIGHT["MPO"]["untested"]
+    cost = signals.strokes("MPO", {"untested": np.array([0.0, 1.0, 3.0])}, {"untested": w})
+    assert np.all(np.diff(cost) > 0)
+    assert signals.WEIGHT["FPO"]["untested"] == 0.0
 
 
 def test_a_course_is_found_by_calendar_or_tournament_id(season_2027, monkeypatch):
