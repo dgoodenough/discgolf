@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import availability, config, fields, postseason, prizes, scoremodel, season2027, simulate, whatif
+from . import availability, config, fields, guests, pool, postseason, prizes, scoremodel, season2027, simulate, whatif
 
 DEFAULT_SIMS = 20_000
 MAX_HIST_RANK = simulate.MAX_HIST_RANK
@@ -61,6 +61,7 @@ def _hist_depth(cut: int, n: int) -> int:
 # and the union below makes sure nobody with a live path to the Cup is cut
 # from it on a technicality.
 EXPORT_LIMIT = 200
+EXPORT_MIN = 0.0001           # ... and anyone with this chance of the Cup, or of a card
 
 @dataclass
 class ProjResult:
@@ -120,12 +121,10 @@ class ProjResult:
 def _roster(table: list[dict]) -> list[dict]:
     """Who is in the table: last season's standings, with a rating.
 
-    Nobody is added and nobody ages. A 2027 rookie, a 2026 also-ran who spends
-    the winter getting good — neither exists here, which is the honest limit of
-    forecasting a season from the one before it and is said as much on the page.
-    Some of these players won't be back: availability.py draws that. First-timers
-    are about a sixth of a real field, but filling fields with them moved nobody's
-    odds, so they are left out (notes/MODEL_IDEAS.md §8).
+    Nobody ages: an also-ran who spends the winter getting good isn't one here,
+    which is the honest limit of forecasting a season from the one before it.
+    Some of these players won't be back: availability.py draws that. Who might
+    turn up that wasn't there is dgpt/pool.py's, and comes after them.
     """
     return [r for r in table if r.get("rating")]
 
@@ -182,12 +181,13 @@ class _Drawer:
 
     def __init__(self, division: str, evs: list[season2027.Event], tour: str,
                  ratings: np.ndarray, rng: np.random.Generator, meta: list[dict],
-                 pdga: list[int] | None = None):
+                 pdga: list[int] | None = None, n0: int | None = None):
         self.evs = evs
         self.rtg = ratings
         self.rng = rng
         self.model = scoremodel.LIVE
         self.division = division
+        self.n0 = ratings.shape[0] if n0 is None else n0      # where the pool starts (dgpt/guests.py)
         # each player's rating at each event's course
         self.pdga = pdga
         self.at = [self.rating_at(e.event_id) for e in evs]
@@ -215,9 +215,7 @@ class _Drawer:
         ev = self.evs[ei]
         c, n = plays.shape
         scores = self._scores(ev, plays, c, n, ei)
-        order = np.argsort(scores, axis=1)
-        place = np.empty_like(order)
-        place[rows_ix, order] = np.arange(1, n + 1)[None, :]
+        place = guests.places(scores, plays, rows_ix, self.n0)
         if ev.cls == "doubles":
             # Unpaired doubles: rank the entrants as singles, then read the
             # team place off that ranking. Exactly simulate._draw_singles'
@@ -238,12 +236,9 @@ class _Drawer:
         """Event totals: the live forecast's score model exactly (dgpt/scoremodel.py)."""
         rnds = ev.rounds
         rtg = self.at[ei]
-        expected, division = self.model.expected, self.division
-        sd = self.model.spread(division, rtg, rnds)
         fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        mu = expected(division, rtg[None, :], avg[:, None], rnds)
-        return np.where(plays, scoremodel.scores(self.rng, (c, n), mu, sd, self.levels, rnds), np.inf)
+        return guests.scores(self.model, self.rng, self.division, rtg, plays, avg, rnds, self.levels, self.n0)
 
     def _record_meta(self, ei: int, plays: np.ndarray) -> None:
         m = self.meta[ei]
@@ -255,7 +250,7 @@ class _Drawer:
 # ------------------------------------------------------------ counting
 
 def _pool_total(cols: dict[str, list[np.ndarray]], spec: season2027.TourSpec,
-                c: int, n: int) -> np.ndarray:
+                c: int, n: int, n0: int | None = None) -> np.ndarray:
     """Season points under the spec's per-pool counting caps."""
     total = np.zeros((c, n))
     for pool in spec.pools:
@@ -265,8 +260,7 @@ def _pool_total(cols: dict[str, list[np.ndarray]], spec: season2027.TourSpec,
         if pool.keep is None or len(pts) <= pool.keep:
             total += sum(pts, np.zeros((c, n)))
         else:
-            stack = np.stack(pts, axis=2)
-            total += (-np.sort(-stack, axis=2))[:, :, : pool.keep].sum(axis=2)
+            total += guests.best(np.stack(pts, axis=2), pool.keep, n if n0 is None else n0)
     return total
 
 
@@ -289,10 +283,12 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
     if spec.cards:
         feed = feed or run(season2027.DGPT, division, table, sched_2026, n_sims, seed, chunk).feed
         return eurotour.run(division, feed, seed)
-    countries = fields.load_countries()
+    countries = pool.countries()
     roster = _roster(table)
+    n0 = len(roster)
+    roster += pool.roster(division, {r["pdga_number"] for r in roster})      # who else could turn up
     n = len(roster)
-    if n == 0:
+    if n0 == 0:
         raise ValueError(f"{spec.label} {division}: nobody eligible for the table")
 
     rtg = np.array([float(r["rating"]) for r in roster])
@@ -324,7 +320,7 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
 
     att = _attendance(evs, roster, rates)
     drawer = _Drawer(division, evs, spec.tour, draw_rtg, rng, events_meta,
-                     pdga=[r["pdga_number"] for r in roster])
+                     pdga=[r["pdga_number"] for r in roster], n0=n0)
     drawer.feed = eurotour.Feed(division, evs, roster, drawer)
     drawer.cup_id = next((e.event_id for e in all_evs if e.cls == "championship"), None)
     drawer.cup_rtg = drawer.rating_at(drawer.cup_id)
@@ -339,20 +335,23 @@ def run(spec: season2027.TourSpec, division: str, table: list[dict],
 
     dates = [(i, e.start_date) for i, e in enumerate(evs)]
     dates += [(availability.CUP, e.start_date) for e in all_evs if e.cls == "championship"][:1]
-    absences = availability.paths(reading, [r["pdga_number"] for r in roster], dates)
+    absences = availability.paths(reading, [r["pdga_number"] for r in roster[:n0]], dates)
+    pool_in = pool.guests(roster[n0:], division, [(i, e.cls, e.country) for i, e in enumerate(evs)],
+                          season2027.SEASON - 1)
     # what lasts all season gets its own streams, as in the live forecast
-    level_rng, out_rng = rng.spawn(2)
+    level_rng, out_rng, pool_rng = rng.spawn(3)
     done = 0
     while done < n_sims:
         c = min(chunk, n_sims - done)
         rows_ix = np.arange(c)[:, None]
         first = done == 0
         drawer.levels = drawer.model.season_levels(level_rng, division, draw_rtg, c)
-        out = absences.draw(out_rng, c) if absences else {}
-        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out)
+        out = {key: guests.widen(o, None, n - n0) for key, o in absences.draw(out_rng, c).items()} if absences else {}
+        _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit, out,
+                   pool_in.draw(pool_rng, c) if pool_in else {})
         done += c
 
-    drawer.feed.gone = absences.gone if absences else np.zeros(n)
+    drawer.feed.gone = np.concatenate([absences.gone if absences else np.zeros(n0), np.zeros(n - n0)])
     return _finish(spec, division, roster, countries, rtg, n_sims, acc, post, drawer, events_meta, kit)
 
 
@@ -446,14 +445,14 @@ class _KitAdapter:
         self.kit.perf(f"play{k + 1}", place, elig, chosen)
 
 
-def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None, out=None) -> None:
-    out = out or {}
+def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None, out=None, came=None) -> None:
+    out, came, n0 = out or {}, came or {}, drawer.n0
     cols: dict[str, list[np.ndarray]] = {}
     apart: dict[str, list[np.ndarray]] = {}      # the same, for the EuroTour's players without the shared events
     sim_win = np.zeros((c, n), dtype=bool)
 
     for ei in post.pre:
-        plays = rng.random((c, n)) < att[ei]
+        plays = guests.widen(rng.random((c, n0)) < att[ei][:n0], came.get(ei), n - n0)
         if out:
             plays &= ~out[ei]
         pts, place = drawer.draw(ei, plays, rows_ix, first)
@@ -466,7 +465,7 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
         if ev.cls in post.invite_classes:
             sim_win |= (place == 1) & plays
 
-    base = _pool_total(cols, spec, c, n)
+    base = _pool_total(cols, spec, c, n, n0)
 
     # -- the playoffs, on the engine the live forecast uses (dgpt.postseason):
     # playoff 1 is the top `fill1` in the standings as they stand; playoff 2
@@ -536,7 +535,7 @@ def _rank_and_record(totals: np.ndarray, acc: _Accumulators, rows_ix: np.ndarray
                      n: int) -> np.ndarray:
     ranks = simulate._rank_of(totals, rows_ix, n)
     acc.total_pts += totals.sum(axis=0)
-    acc.total_rank += ranks.sum(axis=0)
+    acc.total_rank += postseason.rank_sum(ranks, totals)
     acc.first += (ranks == 1).sum(axis=0)
     capped = np.minimum(ranks, acc.depth)
     stride = acc.depth + 1
@@ -690,9 +689,7 @@ def export(res: ProjResult) -> None:
     key = "p_champ" if spec.championship else "p_any" if spec.cards else "mean_pts"
     players.sort(key=lambda q: (-q.get(key, 0), -q["mean_pts"]))
     keep = players[:EXPORT_LIMIT]
-    if spec.championship:
-        seen = {q["pdga"] for q in keep}
-        keep += [q for q in players[EXPORT_LIMIT:] if q["p_champ"] >= 0.0005 and q["pdga"] not in seen]
+    keep += [q for q in players[EXPORT_LIMIT:] if q.get(key, 0) >= EXPORT_MIN and key != "mean_pts"]
 
     meta = {
         "tour": spec.key,

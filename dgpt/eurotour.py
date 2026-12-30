@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import eurofield, fields, postseason, project, scoremodel, season2027, tourcards, whatif
+from . import eurofield, fields, pool, postseason, project, scoremodel, season2027, tourcards, whatif
 
 # Smallest country field the model will call a national championship. Below
 # it, the players are pooled into a regional one — see national_fields.
@@ -53,7 +53,7 @@ class Feed:
 
     def __init__(self, division: str, evs: list[season2027.Event], roster: list[dict],
                  drawer: "project._Drawer") -> None:
-        countries = fields.load_countries()
+        countries = pool.countries()
         self.division = division
         self.pdga = [r["pdga_number"] for r in roster]
         self.eu = np.array([i for i, n in enumerate(self.pdga)
@@ -131,7 +131,7 @@ class Feed:
 def roster(feed: Feed) -> list[dict]:
     """The Europeans in last season's World Standings, then the ones who played
     in Europe without getting there. Each row has a `country`."""
-    countries = fields.load_countries()
+    countries = pool.countries()
     known = [{**r, "country": countries[r["pdga_number"]]} for r in feed.roster]
     return known + eurofield.newcomers(season2027.SEASON - 1, feed.division, set(feed.pdga))
 
@@ -225,7 +225,9 @@ def run(division: str, feed: Feed, seed: int | None = 2027) -> "project.ProjResu
     for ix in groups:
         in_group[ix] = True
 
-    who = eurofield.Field(season2027.SEASON - 1, division, pdga, official, country)
+    there = eurofield.seen(season2027.SEASON - 1, division)
+    who = eurofield.Field(season2027.SEASON - 1, division, pdga, official, country,
+                          new=np.array([bool(r.get("pool")) and r["pdga_number"] not in there for r in rows]))
     n_sims = sum(len(c.card) for c in feed.chunks)
     chance = []
     for e in evs:

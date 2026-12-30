@@ -93,6 +93,9 @@ def starts() -> list[dict]:
 
 # Nobody rated below this gets near a card, and there are hundreds of them.
 FLOOR = {"MPO": 930, "FPO": 800}
+# The same for someone nobody saw at any of these events last season, who is a
+# good deal less likely to be at one next season.
+NEW_FLOOR = {"MPO": 960, "FPO": 860}
 
 
 @dataclass(frozen=True)
@@ -123,14 +126,17 @@ def seen(season: int, division: str) -> dict[int, Seen]:
 
 
 def newcomers(season: int, division: str, listed: set[int]) -> list[dict]:
-    """Europeans who played in Europe in `season` and are not among `listed`,
-    as roster rows. Rated as of now where the PDGA still rates them."""
-    from . import ratings
+    """Europeans who are not among `listed`, as roster rows: the ones who played
+    in Europe in `season`, and the ones good enough to turn up (dgpt/pool.py).
+    Rated as of now where the PDGA still rates them."""
+    from . import pool, ratings
     now = ratings.current(division)
     rows = [{"pdga_number": n, "name": p.name, "country": p.country, "rating": now.get(n) or p.rating,
              "rank": None, "points": 0.0, "events": []}
             for n, p in seen(season, division).items()
             if n not in listed and p.country in fields.EU_COUNTRIES]
+    rows += [r for r in pool.roster(division, listed | set(seen(season, division)), NEW_FLOOR[division])
+             if r["country"] in fields.EU_COUNTRIES]
     return sorted((r for r in rows if r["rating"] >= FLOOR[division]), key=lambda r: (-r["rating"], r["pdga_number"]))
 
 
@@ -155,6 +161,12 @@ NATIONAL = {"MPO": 0.56, "FPO": 0.63}
 OPEN = {"MPO": (0.020, 0.137, 0.207), "FPO": (0.024, 0.062, 0.500)}
 
 
+# Someone who was at none of these events: how many of them (from NEW_FLOOR up)
+# start for each player who was at one. 2026's in the four countries with an
+# event on file in both seasons; a European Championships is taken as an A-Tier.
+NEW_FACES = {"MPO": {"et_a": 48 / 220, "et_nat": 72 / 201}, "FPO": {"et_a": 5 / 73, "et_nat": 7 / 47}}
+
+
 def _odds(x: np.ndarray) -> np.ndarray:
     return 1 / (1 + np.exp(-x))
 
@@ -162,8 +174,12 @@ def _odds(x: np.ndarray) -> np.ndarray:
 class Field:
     """Features of a list of players, from what they did in `season`."""
 
-    def __init__(self, season: int, division: str, pdga: list[int], rating, country: list[str]) -> None:
+    def __init__(self, season: int, division: str, pdga: list[int], rating, country: list[str],
+                 new: np.ndarray | None = None) -> None:
+        """`new`: the players nobody saw last season, at these events or on tour."""
         self.division = division
+        self.new = np.zeros(len(pdga), dtype=bool) if new is None else np.asarray(new, dtype=bool)
+        self.pdga, self.season, self.official = pdga, season, np.asarray(rating, dtype=float)
         self.rating = (np.asarray(rating, dtype=float) - CENTRE[division]) / 10
         self.country = np.array(country)
         self.north = np.isin(self.country, list(NORTH))
@@ -178,6 +194,8 @@ class Field:
         for c in set(country):
             ix = np.flatnonzero(self.country == c)
             rank[ix[np.argsort(-self.rating[ix], kind="stable")]] = np.arange(1, ix.size + 1)
+            was_there = ix[~self.new[ix]]       # a new face takes nobody's place in the queue
+            rank[was_there[np.argsort(-self.rating[was_there], kind="stable")]] = np.arange(1, was_there.size + 1)
         self.home_rank = np.log(rank)
 
     def a_tier_x(self, host: str) -> np.ndarray:
@@ -190,6 +208,25 @@ class Field:
 
     def chance(self, cls: str, host: str = "") -> np.ndarray:
         """(n,) P(starts) at an event of a season2027 class."""
+        p = self._chance(cls, host)
+        if not self.new.any():
+            return p
+        if cls not in ("et_a", "et_champs", "et_nat"):
+            from . import pool
+            return np.where(self.new, pool.chance_in_europe(
+                self.division, self.official, self.pdga, self.country, self.season, host), p)
+        # A set number of new faces turn up, whoever they are: the more of them
+        # there are to choose from, the less likely each one is.
+        ratio = NEW_FACES[self.division]["et_nat" if cls == "et_nat" else "et_a"]
+        for c in set(self.country) if cls == "et_nat" else (None,):
+            here = np.ones(p.size, dtype=bool) if c is None else self.country == c
+            could = p[here & self.new].sum()
+            if could > 0:
+                p = np.where(here & self.new, p * min(ratio * p[here & ~self.new].sum() / could, 1.0), p)
+        return p
+
+    def _chance(self, cls: str, host: str) -> np.ndarray:
+        """The same, for players who were there last season."""
         if cls == "et_a":
             return _odds(self.a_tier_x(host) @ np.array(A_TIER[self.division]))
         if cls == "et_champs":

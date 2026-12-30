@@ -238,8 +238,9 @@ const NOTES = [
    over good and bad seasons: a few big paydays pull it above a typical one.`,
   `<b>No record.</b> A real player's odds also use their recent results, age and other
    small signals. You are your rating, plus how hard each course is where we know it.`,
-  `<b>Nobody new, nobody better.</b> The field is last season's standings at today's
-   ratings, with no 2027 rookies, and each player turns up at about last season's rate.`,
+  `<b>Nobody better.</b> The field is last season's standings at today's ratings, each
+   player turning up at about last season's rate, plus everyone else good enough to
+   turn up, who seldom does.`,
 ];
 
 /* `d.meta.notes` is the projection's own list, emitted with its numbers. */

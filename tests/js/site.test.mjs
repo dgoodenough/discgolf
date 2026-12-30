@@ -245,6 +245,21 @@ visit("opening a player, and changing what they play", "playoffs", DESKTOP, asyn
   await page.waitForSelector("#wf-cut", { state: "detached" });
 });
 
+visit("a player who wasn't on tour last season can be looked up", "preseason", DESKTOP, async (page, url) => {
+  const p = bundle("preseason/mpo.json").players.find((x) => x.name === "Newface Two");
+  assert.ok(p.pool && p.exp_starts > 0 && !bundle("preseason/mpo.core.json").players.find((x) => x.pdga === p.pdga).att);
+  // a link opens the row before the half with their events in it has landed
+  await page.goto(`${url}#mpo-${p.pdga}`);
+  await page.waitForSelector("#wf-cut");
+  const row = page.locator(`tr[data-pdga="${p.pdga}"]`);
+  assert.equal(await row.locator("td").first().innerText(), "–");
+  assert.match(await page.innerText("tr.detail"), /Not on tour last season/);
+  const box = page.locator(".wf-box:enabled");
+  assert.equal(await page.locator(".wf-box:enabled:checked").count(), 0);
+  for (let i = 0; i < await box.count(); i++) await box.nth(i).check();
+  assert.match(await page.innerText("#wf-swing"), /▲/, "a full season did nothing for them");
+});
+
 visit("finding a player, sorting, and going back", "live", DESKTOP, async (page, url) => {
   await page.goto(`${url}#fpo/forecast`);
   await page.waitForSelector(rows);

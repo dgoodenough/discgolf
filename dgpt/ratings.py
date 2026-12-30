@@ -25,7 +25,7 @@ import hashlib
 import json
 import time
 
-from . import config
+from . import config, pool
 
 RATINGS_FILE = config.DATA_DIR / "current_ratings.json"
 FETCH_STAMP = config.CACHE_DIR / "ratings_fetch_stamp"
@@ -77,12 +77,15 @@ def _stamp_age() -> float:
         return float("inf")
 
 
-def _sweep(client, year: int, div: str) -> dict[str, int]:
+def _sweep(client, year: int, div: str, people: dict[int, tuple[str, str]] | None = None) -> dict[str, int]:
+    """{pdga: rating}; names and countries land in `people` (dgpt/pool.py)."""
     m: dict[str, int] = {}
     for rec in client.player_statistics(year=year, division_code=div):
         kv = _extract(rec)
         if kv:
             m[str(kv[0])] = kv[1]
+            if people is not None and kv[1] >= pool.KEEP[div]:
+                people[kv[0]] = pool.profile(rec)
     return m
 
 
@@ -96,7 +99,8 @@ def refresh_if_stale() -> dict:
     if _memo is not None:
         return _memo
     data = _load_file()
-    if _stamp_age() < TTL_SECONDS:
+    # the pool's names come off the same sweep, so one that never had them is stale
+    if _stamp_age() < TTL_SECONDS and pool.PROFILES.exists():
         _memo = data
         return data
     try:
@@ -104,8 +108,9 @@ def refresh_if_stale() -> dict:
 
         client = PDGAClient()
         fresh: dict = {}
+        people: dict[int, tuple[str, str]] = {}
         for div in ("MPO", "FPO"):
-            m = _sweep(client, config.SEASON, div)
+            m = _sweep(client, config.SEASON, div, people)
             # Early in a season the new year's statistics list only the few
             # players who have played (a January list is near-empty). While it
             # holds well under the snapshot's count, the previous season's list
@@ -114,7 +119,7 @@ def refresh_if_stale() -> dict:
             # the rollover. Once the new year has caught up the second sweep
             # stops, so a mature season costs what it always did.
             if len(m) < 0.8 * len(data.get(div) or {}):
-                m = {**_sweep(client, config.SEASON - 1, div), **m}
+                m = {**_sweep(client, config.SEASON - 1, div, people), **m}
             if len(m) < MIN_PLAYERS:
                 raise RuntimeError(f"{div}: only {len(m)} rated players parsed — keeping previous snapshot")
             fresh[div] = m
@@ -124,6 +129,7 @@ def refresh_if_stale() -> dict:
             RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
             RATINGS_FILE.write_text(json.dumps(fresh, separators=(",", ":"), sort_keys=True), encoding="utf-8")
             data = fresh
+        print(f"  {pool.save_profiles(people)}")
     except Exception as e:  # no creds / API down / partial payload: serve the snapshot
         print(f"  current-ratings fetch skipped ({e})")
     _memo = data

@@ -230,7 +230,7 @@ function forecastCols(meta, adv = false, ages = false) {
   const flagCol = { key: "country", label: "Nat.", num: false, title: COL_GLOSS.country, get: (p) => p.country || "zz",
     cell: (p) => p.country ? `<span class="flag" title="${p.country}">${flagEmoji(p.country)}</span>` : "", dir0: "asc" };
   return [
-    { key: "rank", label: "#", num: true, title: rankGloss(meta), get: (p) => p.rank, cell: (p) => `<span class="dim">${p.rank}</span>`, dir0: "asc" },
+    { key: "rank", label: "#", num: true, title: rankGloss(meta), get: (p) => p.rank, cell: (p) => `<span class="dim">${p.pool ? "–" : p.rank}</span>`, dir0: "asc" },
     ...(adv ? [flagCol] : []),
     { key: "name", label: "Player", num: false, title: COL_GLOSS.name + cardTip(meta), get: (p) => p.name.toLowerCase(), cell: (p) => nameCell(p, meta), dir0: "asc" },
     { key: "points", label: "Points", num: true, get: (p) => p.points, cell: (p) => `<b>${fmtPts(p.points)}</b>`, dir0: "desc" },
@@ -408,6 +408,7 @@ function renderForecast(d) {
     (p) => p.points > 0 || p.p_field >= 0.0005 || p.p_champ >= 0.0005
       // preseason everyone is on 0 points: last season's table is the roster
       || (meta.preseason && p.prior)
+      || p.pool                                    // could turn up (dgpt/pool.py): there to be looked up
       || (p.live && Object.keys(p.live).length)
       || (p.reg ? p.reg.length : p.att && p.att.some((a) => a >= 0.999))  // registered for a future event
   );
@@ -451,7 +452,7 @@ function renderForecast(d) {
   const extra = all ? 0 : rows.length - nContend;
   const scope = all
     ? (nContend && nContend < pool.length
-      ? `All ${pool.length} players with points or a field to play. <button class="btn fc-more" id="fc-all" data-all="0">Contenders only (${nContend})</button>`
+      ? `All ${pool.length} players: on tour, or good enough to turn up. <button class="btn fc-more" id="fc-all" data-all="0">Contenders only (${nContend})</button>`
       : `${pool.length} players.`)
     : `${nContend} contenders: a 0.1% or better shot at the Cup, or in a live field${
         extra ? `, plus ${extra} you looked up` : ""}. <button class="btn fc-more" id="fc-all" data-all="1">Show all ${pool.length} players</button>`;
@@ -570,10 +571,18 @@ function toggleDetail(tr, d) {
   td.colSpan = tr.children.length;
   // pinned to the left of the scroll box, so a row opened while the table is
   // swiped sideways still shows its breakdown rather than the far end of it
-  td.innerHTML = `<div class="detail-inner">${detailHtml(p, d)}</div>`;
+  const fill = () => {
+    td.innerHTML = `<div class="detail-inner">${detailHtml(p, d)}</div>`;
+    wireWhatif(detail, p, d);
+  };
   detail.appendChild(td);
   tr.after(detail);
-  wireWhatif(detail, p, d);
+  if (p.att) { fill(); return; }
+  // a player from the pool: their per-event numbers are in the detail half
+  const say = (text) => { td.innerHTML = `<div class="detail-inner"><p class="dim">${text}</p></div>`; };
+  say("Loading…");
+  loadDetail(d).then(() => { if (detail.isConnected) fill(); },
+    () => say("This row isn't saved on this device yet. It loads when you reconnect."));
 }
 
 /* inline what-if: toggling upcoming-event attendance re-runs the cutline
@@ -717,7 +726,7 @@ function detailHtml(p, d) {
     [playoffNames(meta).bid, p.p_mvp_qual ?? 0],
   ].map(([lbl, v]) => `${lbl} <b>${fmtPctExact(v)}</b>`).join(" · ");
 
-  return `<p class="exact-odds">Unrounded: ${exact}
+  return `${p.pool ? `<p class="exact-odds">Not on tour last season. Rated high enough to turn up, so the forecast gives them a small chance of each event: about ${fmtPts(p.exp_starts)} starts this season. Tick the ones they'd play to see what it would do for them.</p>` : ""}<p class="exact-odds">Unrounded: ${exact}
     <span class="dim" ${tipAttrs("The table rounds above 10% because the model can't resolve a tenth of a percent: its score spread is one pooled constant, and the cutline replay moves about half a point run to run. These are the simulation's own figures, to two decimals.")}>why these differ from the table</span></p>
   <div class="detail-grid">
     <div>

@@ -35,7 +35,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, prizes, project, refresh, scoremodel,
+from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, pool, prizes, project, ratings, refresh, scoremodel,
                   season2027)
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
@@ -73,6 +73,16 @@ def _world(tmp_path, monkeypatch, fake_api, days) -> None:
         f.write("pdga_number,country,checked\n")
         for i, (p, _, _) in enumerate(w27.MPO_PLAYERS + w27.FPO_PLAYERS):
             f.write(f"{p},{('US', 'FI', 'EE')[i % 3]},2026-12-01\n")
+
+
+def _pool(monkeypatch) -> None:
+    """Four more men, good enough for the tour, who weren't on it."""
+    held = json.loads(ratings.RATINGS_FILE.read_text(encoding="utf-8"))
+    held["MPO"].update({str(7001 + i): r for i, r in enumerate((1040, 1015, 990, 986))})
+    ratings.RATINGS_FILE.write_text(json.dumps(held), encoding="utf-8")
+    monkeypatch.setattr(ratings, "_memo", None)
+    monkeypatch.setattr(pool, "PROFILES", config.DATA_DIR / "player_pool.csv")
+    pool.save_profiles({7001 + i: (f"Newface {n}", "US") for i, n in enumerate(("One", "Two", "Three", "Four"))})
 
 
 def _refresh(monkeypatch) -> None:
@@ -129,6 +139,7 @@ def _score(fake_api, days, holes: int) -> None:
 
 def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
     _world(tmp_path, monkeypatch, fake_api, w27.PRESEASON)
+    _pool(monkeypatch)
     _refresh(monkeypatch)
     _keep("preseason")
     with monkeypatch.context() as patch:
@@ -145,7 +156,8 @@ def _dropped_in(patch) -> dict:
 
     def enters(evs, roster, *rest):
         out = attendance(evs, roster, *rest)
-        out[:, -1] = [e.cls in ("elite", "elite_plus", "major") for e in evs]
+        at_row = [r["pdga_number"] for r in roster].index(me)       # the pool comes after them
+        out[:, at_row] = [e.cls in ("elite", "elite_plus", "major") for e in evs]
         return out
 
     def drawn_at(self, division, pdga, official, components=None):
