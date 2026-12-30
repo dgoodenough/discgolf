@@ -84,6 +84,18 @@ def test_an_event_missed_makes_the_next_less_likely():
     assert (after.joins < before.joins).all()
 
 
+def test_the_old_turn_up_less_than_the_young(monkeypatch):
+    from dgpt import ageest
+    mids = {ROWS[0]["pdga_number"]: 55.0, ROWS[1]["pdga_number"]: 21.0}
+    plain = pool.guests(ROWS, "MPO", [(0, "elite", "")], 2026)
+    monkeypatch.setattr(ageest, "model_age", lambda n, *_: mids.get(n))
+    aged = pool.guests(ROWS, "MPO", [(0, "elite", "")], 2026)
+    share = [g.a / (g.a + g.b) for g in (plain, aged)]
+    assert share[1][0] < share[0][0] and share[1][1] > share[0][1]
+    assert aged.joins[0] < plain.joins[0] and aged.joins[1] > plain.joins[1]
+    assert np.allclose(aged.a[2:], plain.a[2:])             # no age on file: nothing changes
+
+
 def test_a_published_list_has_nobody_from_the_pool_on_it():
     g = pool.guests(ROWS, "MPO", [(0, "major", "")], 2026, closed=(0,))
     assert not g.draw(np.random.default_rng(0), 5000)[0].any()

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import math
 import re
 import time
@@ -158,6 +159,10 @@ ENTRY = {"MPO": (-5.43, 0.43, 0.45, 0.67, 0.30, 1.76, 3.23),
 JOINS = {"MPO": (-6.1, 1.0), "FPO": (-4.6, 1.0)}
 JOINED = 0.6                  # of the events near home they then play
 JOINED_ABROAD = 0.2
+# What ten years more on a player takes off both, in log odds, from the average
+# age of the two divisions' pools. Fitted on 2026's newcomers and a sample of those who
+# stayed home (notes/MODEL_IDEAS.md §11); nobody is taken past AGES.
+AGE, AGE_MIDDLE, AGES = -0.47, 29.0, (18.0, 60.0)
 # Newcomers per event against an elite stop's, in North America
 CLASS = {"elite_plus": 1.8, "jomez": 2.3, "major": 2.8, "doubles": 0.35}
 # ... and on the other side of the Atlantic: (majors, the rest)
@@ -209,16 +214,26 @@ def a_tiers(season: int, division: str) -> Counter:
     return Counter(r["pdga_number"] for r in _read() if r["season"] == season and r["division"] == division)
 
 
-def _entry(division: str, rating, pdga: list[int], prior_season: int, european: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _older(pdga: list[int], season: int) -> np.ndarray:
+    """What their age adds to each player's log odds of playing; nothing for a
+    player whose age we can't put a number to (dgpt/ageest.py)."""
+    from . import ageest, signals
+    known, when = signals.load_ages(), dt.date(season, 6, 30)
+    age = [ageest.model_age(n, when, *known) or AGE_MIDDLE for n in pdga]
+    return AGE * (np.clip(np.array(age, dtype=float), *AGES) - AGE_MIDDLE) / 10
+
+
+def _entry(division: str, rating, pdga: list[int], prior_season: int, european: np.ndarray,
+           older: np.ndarray | float = 0.0) -> tuple[np.ndarray, np.ndarray]:
     """(features, share of an elite stop's worth of events entered) per player."""
     last, before = a_tiers(prior_season, division), _tour_starts(prior_season - 1, division)
     x = _features(division, rating, [last[n] for n in pdga], [len(before.get(n, ())) for n in pdga], european)
-    return x, 1 / (1 + np.exp(-(x @ np.array(ENTRY[division][:-1]))))
+    return x, 1 / (1 + np.exp(-(x @ np.array(ENTRY[division][:-1]) + older)))
 
 
 def chance_in_europe(division: str, rating, pdga: list[int], country: np.ndarray, prior_season: int, host: str) -> np.ndarray:
     """P(plays) at one of the DGPT's European stops, for Europeans from the pool."""
-    share = _entry(division, rating, pdga, prior_season, np.ones(len(pdga)))[1]
+    share = _entry(division, rating, pdga, prior_season, np.ones(len(pdga)), _older(pdga, prior_season + 1))[1]
     return np.minimum(share * odds_at("elite", host or EUROPE, country, np.ones(len(pdga), dtype=bool))[0], 1.0)
 
 
@@ -233,10 +248,11 @@ def guests(rows: list[dict], division: str, events: list[tuple[int, str, str]], 
     rating = np.array([float(r["rating"]) for r in rows])
     country = np.array([r["country"] for r in rows])
     european = np.array([side(c) == "EU" for c in country])
-    x, share = _entry(division, rating, pdga, prior_season, european)
+    older = _older(pdga, prior_season + 1)
+    x, share = _entry(division, rating, pdga, prior_season, european, older)
     alike = np.exp(ENTRY[division][-1])
     level, slope = JOINS[division]
-    joins = 1 / (1 + np.exp(-(level + slope * x[:, 1])))
+    joins = 1 / (1 + np.exp(-(level + slope * x[:, 1] + older)))
     a, b = share * alike, (1 - share) * alike
     for cls, host in missed:           # each event without them makes the next one less likely
         there, on_tour = odds_at(cls, host, country, european)
