@@ -155,8 +155,9 @@ def _season_points(division: str, evs, places: list[np.ndarray]) -> np.ndarray:
     return total
 
 
-def simulate(division: str, evs, ids: list[int], rating: np.ndarray, model, plays, sims: int, seed: int = 1):
-    """(sims, players) final ranks. plays(k, c, start) -> (c, players) bool."""
+def simulate(division: str, evs, ids: list[int], rating: np.ndarray, model, plays, sims: int, seed: int = 1,
+             totals: bool = False):
+    """(sims, players) final ranks, and with `totals` final points too. plays(k, c, start) -> (c, players) bool."""
     rng = np.random.default_rng(seed)
     out, n = [], len(ids)
     for start in range(0, sims, 500):
@@ -171,11 +172,18 @@ def simulate(division: str, evs, ids: list[int], rating: np.ndarray, model, play
                                   model.spread(division, rating, e.rounds), levels, e.rounds, model.lean(division))
             place = postseason.rank_of(-np.where(here, s, np.inf), rows, n)
             places.append(np.where(here, place, 0))
-        out.append(_ranks(_season_points(division, evs, places), rng))
-    return np.concatenate(out)
+        got = _season_points(division, evs, places)
+        out.append((_ranks(got, rng), got))
+    ranks, pts = (np.concatenate(x) for x in zip(*out))
+    return (ranks, pts) if totals else ranks
 
 
 def actual_ranks(division: str, evs, ids: list[int]) -> np.ndarray:
+    return _ranks(actual_points(division, evs, ids), np.random.default_rng(0))[0]
+
+
+def actual_points(division: str, evs, ids: list[int]) -> np.ndarray:
+    """(1, players) the points their real places earn, among `ids`."""
     at = {p: i for i, p in enumerate(ids)}
     places = []
     for e in evs:
@@ -184,7 +192,7 @@ def actual_ranks(division: str, evs, ids: list[int]) -> np.ndarray:
         place = np.zeros((1, len(ids)), dtype=int)
         place[0, [at[int(e.pdga[j])] for j in known]] = (got[:, None] > got[None, :]).sum(axis=1) + 1
         places.append(place)
-    return _ranks(_season_points(division, evs, places), np.random.default_rng(0))[0]
+    return _season_points(division, evs, places)
 
 
 def grade_ranks(division: str, ranks: np.ndarray, truth: np.ndarray) -> dict:
@@ -303,9 +311,10 @@ def fit_gone(seasons, division: str, steps: int = 200) -> tuple[float, float, fl
     return tuple(round(float(x), 2) for x in w)
 
 
-def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, seed: int = 1, ratings=None):
+def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, seed: int = 1, ratings=None, nudge=None):
     """(ids, coming rows, (sims, players, events) plays, everyday rate) for the
-    events after the first `cut`, from the ones before."""
+    events after the first `cut`, from the ones before. `nudge(ids, past, coming, rate)`
+    may change each player's chance at each event (dgpt.lab.home)."""
     past, coming = cal.rows[:cut], [r for r in cal.rows[cut:] if r["cls"] not in availability.INVITED]
     seen = {r["tournament_id"] for r in past}
     came = {p: s & seen for p, s in cal.came.items() if s & seen}
@@ -324,13 +333,15 @@ def attendance(cal: Calendar, cut: int, model, division: str, sims: int = 600, s
         out = path.draw(rng, sims)
         fit = ~np.stack([out[k] for k in range(len(coming))], axis=2)
     rate = np.array([[rates[p].get(fields._event_group(r), 0.0) for r in coming] for p in ids])
+    if nudge is not None:
+        rate = nudge(ids, past, coming, rate)
     plays = (rng.random((sims, *rate.shape)) < rate) & fit
     usual = np.array([plain[p].get("us", 0.0) for p in ids])
     return ids, coming, plays, usual
 
 
-def grade_attendance(cal: Calendar, cut: int, model, division: str, ratings=None) -> dict:
-    ids, coming, plays, usual = attendance(cal, cut, model, division, ratings=ratings)
+def grade_attendance(cal: Calendar, cut: int, model, division: str, ratings=None, nudge=None, seed: int = 1) -> dict:
+    ids, coming, plays, usual = attendance(cal, cut, model, division, seed=seed, ratings=ratings, nudge=nudge)
     reg = usual >= REGULAR
     truth = np.array([[r["tournament_id"] in cal.came[p] for r in coming] for p in ids])[reg]
     plays = plays[:, reg]
@@ -353,22 +364,26 @@ def cuts(cal: Calendar, year: int) -> dict[str, list[int]]:
 
 # ------------------------------------------------------- 5. the whole thing
 
-def whole(events, cal: Calendar, model, absent, division: str, year: int, near: bool = True) -> dict:
+def whole(events, cal: Calendar, model, absent, division: str, year: int, near: bool = True, nudge=None, seed: int = 1,
+          points_too: bool = False) -> dict:
     """`year`'s regular season from the end of the one before: the players who
-    were on tour then, at the last rating they held, ranked among themselves."""
+    were on tour then, at the last rating they held, ranked among themselves.
+    `points_too` adds `who`, `points` (sims, players) and `truth` (players)."""
     before = [e for e in events if e.division == division and e.start.year < year]
     held = {int(p): float(r) for e in before for p, r in zip(e.pdga, e.rating)}
     cut = sum(r["season"] < year for r in cal.rows)
-    ids, coming, plays, _ = attendance(cal, cut, absent, division, sims=SIMS, ratings=held if near else None)
+    ids, coming, plays, _ = attendance(cal, cut, absent, division, sims=SIMS, seed=seed, ratings=held if near else None,
+                                       nudge=nudge)
     by_tid = {e.tid: e for e in events if e.division == division and e.start.year == year}
     keep_e = [k for k, r in enumerate(coming) if r["tournament_id"] in by_tid]
     keep_p = [i for i, p in enumerate(ids) if p in held]
     evs = [by_tid[coming[k]["tournament_id"]] for k in keep_e]
     who = [ids[i] for i in keep_p]
     plays = plays[:, keep_p][:, :, keep_e]
-    ranks = simulate(division, evs, who, np.array([held[p] for p in who]), model,
-                     lambda k, c, start: plays[start: start + c, :, k], SIMS)
-    return grade_ranks(division, ranks, actual_ranks(division, evs, who))
+    ranks, got = simulate(division, evs, who, np.array([held[p] for p in who]), model,
+                          lambda k, c, start: plays[start: start + c, :, k], SIMS, seed, totals=True)
+    out = grade_ranks(division, ranks, actual_ranks(division, evs, who))
+    return {**out, "who": who, "points": got, "truth": actual_points(division, evs, who)[0]} if points_too else out
 
 
 # -------------------------------------------------------------- the report

@@ -46,6 +46,16 @@ Who turns up: US players with five starts or more that season, at the US's open 
 
 Over their own rate and the event's draw, distance saves +0.0101 [+0.0030, +0.0178] of a log loss of 0.4909 (6,696 chances to play, seasons left out). Its weight by season: 2022 -0.84, 2023 -0.68, 2024 -0.67, 2025 -1.08, 2026 -0.52.
 
+Each season forecast from the end of the one before, without distance and with it; lower is better.
+
+| season | weight | who plays, log loss | with distance | miss in final points | with distance | Cup cut, log loss | with distance |
+|---|---|---|---|---|---|---|---|
+| 2023 | -0.82 | 0.5980 | 0.5892 | 173.8 | 174.1 | 33.4 | 33.5 |
+| 2024 | -0.75 | 0.5847 | 0.5764 | 179.0 | 178.8 | 36.9 | 36.7 |
+| 2025 | -0.70 | 0.6311 | 0.6231 | 172.9 | 173.2 | 26.2 | 26.5 |
+| 2026 | -0.71 | 0.6139 | 0.6089 | 191.1 | 190.4 | 32.0 | 32.1 |
+| all |  | 0.6070 | 0.5994 | 179.2 | 179.1 | 128.5 | 128.8 |
+
 ## FPO
 
 114 events, 5,179 player-events, 95% with a home on the map. 342 within 100 miles of home, by 166 players; 534 in their own state (country, outside the US).
@@ -86,3 +96,13 @@ Who turns up: US players with five starts or more that season, at the US's open 
 | 2,000 and up | 224 | 161 | 137 | 0.85 |
 
 Over their own rate and the event's draw, distance saves +0.0123 [+0.0008, +0.0254] of a log loss of 0.5312 (3,008 chances to play, seasons left out). Its weight by season: 2022 -1.59, 2023 -0.61, 2024 -0.98, 2025 -0.90, 2026 -0.53.
+
+Each season forecast from the end of the one before, without distance and with it; lower is better.
+
+| season | weight | who plays, log loss | with distance | miss in final points | with distance | Cup cut, log loss | with distance |
+|---|---|---|---|---|---|---|---|
+| 2023 | -0.77 | 0.5904 | 0.5872 | 213.0 | 214.5 | 14.3 | 14.5 |
+| 2024 | -0.67 | 0.5704 | 0.5657 | 248.6 | 248.7 | 19.3 | 19.4 |
+| 2025 | -0.64 | 0.6408 | 0.6322 | 208.7 | 208.2 | 16.5 | 16.7 |
+| 2026 | -0.65 | 0.5988 | 0.5905 | 252.2 | 253.1 | 12.3 | 12.3 |
+| all |  | 0.6001 | 0.5939 | 230.6 | 231.1 | 62.3 | 62.9 |

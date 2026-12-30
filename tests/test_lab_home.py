@@ -80,3 +80,10 @@ def test_turnout_finds_players_who_stay_near_home_and_nothing_when_they_do_not()
             rows.append(SimpleNamespace(event=e, who=who))
         return H.turnout_grade(rows, HOME, VENUE)["saved"]
     assert season(0.45)[1] > 0 and season(0.0)[0] < 0.001
+
+
+def test_distance_moves_a_chance_the_right_way_and_leaves_the_rest_alone():
+    rate, tilt = np.array([[0.5, 0.5, 0.5, 0.0]]), np.array([[-1.0, 0.0, 1.0, -1.0]])
+    got = H.tilted(rate, tilt, -0.7)[0]
+    assert got[0] == pytest.approx(0.668, abs=0.001) and got[1] == 0.5 and got[2] == pytest.approx(0.332, abs=0.001)
+    assert got[3] == 0.0                       # never plays, near or far

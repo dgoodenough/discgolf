@@ -1,7 +1,7 @@
 """Do players score better near home? Home-field advantage, graded.
 
     python -m dgpt.lab.home collect                  # hometowns and towns, once (~1 min)
-    python -m dgpt.lab.home [--report notes/LAB_HOME.md]
+    python -m dgpt.lab.home [--report notes/LAB_HOME.md]      # ~2 min
 
 Home. PDGA Live's round sheets carry each player's city, state and country, but as
 the profile reads today, on a 2022 event as on a 2026 one. Somebody who has moved is
@@ -45,6 +45,12 @@ open US event: does the distance, against that player's average over the season'
 events, say more than their own rate at those and the event's draw? By log loss, each
 season by a fit on the other four.
 
+And whether that is worth having: `seasons_replayed` forecasts each season from the end
+of the one before, as dgpt.lab.season does, with every North American's chance of
+playing each US event moved by how far it is next to last season's, at a weight fitted
+on the other seasons. Graded on who plays, on final points (how far the forecast's average
+is from what each player scored, for those it gives POINTS or more) and on who finishes inside the points cut.
+
 Added after the first look, to try to break what it showed: `same player` against
 shuffled homes, by season, and for US players at US events alone.
 """
@@ -57,14 +63,14 @@ import math
 import time
 import unicodedata
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from .. import archive, config, scoremodel
-from . import data
+from .. import archive, availability, config, scoremodel
+from . import data, season
 
 CACHE = config.DATA_DIR / "cache" / "home"
 NEAR = 100                    # miles
@@ -77,6 +83,7 @@ BOOT = 2000
 SHUFFLES = 200
 BAR = 0.0005
 OPEN = ("elite", "elite_plus", "jomez")       # events anybody may enter
+POINTS = 100                  # forecast points that make a player's total worth grading
 REGULAR = 5                   # starts in a season
 # event towns GeoNames has under another name, and the ones it lacks
 PLACES = {"Nokia And Tampere, Finland": "Nokia, Finland",
@@ -421,6 +428,59 @@ def turnout_grade(rows: list[Row], home: dict, venue: dict) -> dict:
             "slopes": {int(y): float(_logit(A[year == y], a[year == y])[3]) for y in sorted(set(year.tolist()))}}
 
 
+def replay_setup(events, cal, div: str, year: int, home: dict, venue: dict) -> dict:
+    """What the forecast of `year` from the end of the one before knows: each player's
+    chance at each event, and the distance to it less their average to last season's."""
+    cut, got = sum(r["season"] < year for r in cal.rows), {}
+    held = season.held_before(events, div, f"{year}-01-01")
+    season.attendance(cal, cut, availability.LIVE, div, sims=1, ratings=held,
+                      nudge=lambda ids, past, coming, rate: got.update(ids=ids, past=past, coming=coming, rate=rate) or rate)
+    far = lambda p, r: math.log1p(miles(home[p], venue[r["tournament_id"]]) / 100)
+    last = [r for r in got["past"] if r["group"] == "us" and r["season"] == year - 1 and r["cls"] not in availability.INVITED]
+    tilt = np.zeros(got["rate"].shape)
+    for i, p in enumerate(got["ids"]):
+        if p in home and home[p][1] < -30:
+            usual = np.mean([far(p, r) for r in last])
+            tilt[i] = [far(p, r) - usual if r["group"] == "us" else 0.0 for r in got["coming"]]
+    return {**got, "cut": cut, "held": held, "tilt": tilt}
+
+
+def tilted(rate: np.ndarray, tilt: np.ndarray, weight: float) -> np.ndarray:
+    """`rate` moved by `weight` log odds a unit of `tilt`; somebody who never plays still never does."""
+    q = np.clip(rate, 1e-4, 0.98)
+    return np.where((tilt != 0) & (rate > 0), 1 / (1 + np.exp(-(np.log(q / (1 - q)) + weight * tilt))), rate)
+
+
+def seasons_replayed(events, div: str, home: dict, venue: dict, seeds=(1, 2)) -> list[tuple]:
+    """[(year, weight, then without distance and with it: who-plays loss, miss in final points, Cup-cut loss)]"""
+    cal = season.calendar(div, data.seasons())
+    years = data.seasons()[1:]
+    known = {y: replay_setup(events, cal, div, y, home, venue) for y in years}
+
+    def chances(y):
+        g, seen = known[y], {r["tournament_id"] for r in known[y]["past"]}
+        who = [i for i, p in enumerate(g["ids"]) if p in home and home[p][1] < -30 and len(cal.came[p] & seen) >= season.ON_TOUR
+               and any(r["tournament_id"] in cal.came[p] for r in g["coming"])]
+        at = np.ix_(who, [k for k, r in enumerate(g["coming"]) if r["group"] == "us"])
+        came = np.array([[r["tournament_id"] in cal.came[p] for r in g["coming"]] for p in g["ids"]], float)
+        q = np.clip(g["rate"], 0.005, 0.98)
+        return np.log(q / (1 - q))[at].ravel(), g["tilt"][at].ravel(), came[at].ravel()
+    made, out = {y: chances(y) for y in years}, []
+    for y in years:
+        z, x, a = (np.concatenate(v) for v in zip(*(made[o] for o in years if o != y)))
+        b, g = float(_logit(np.column_stack([np.ones(len(z)), z, x]), a)[2]), known[y]
+        move = lambda ids, past, coming, rate: tilted(rate, g["tilt"], b)
+        came = [np.mean([season.grade_attendance(cal, g["cut"], availability.LIVE, div, g["held"], n, s)["event"] for s in seeds])
+                for n in (None, move)]
+        full = [[season.whole(events, cal, scoremodel.LIVE, availability.LIVE, div, y, nudge=n, seed=s, points_too=True)
+                 for s in seeds] for n in (None, move)]
+        mean = [np.mean([w["points"].mean(axis=0) for w in f], axis=0) for f in full]
+        some = mean[0] >= POINTS
+        miss = [np.abs(m - full[0][0]["truth"])[some].mean() for m in mean]
+        out.append((y, b, *came, *miss, *(np.mean([w["cut_loss"] for w in f]) for f in full)))
+    return out
+
+
 # ------------------------------------------------------------------ report
 
 def _cell(v, d=2) -> str:
@@ -453,6 +513,7 @@ def study(events, div: str, home: dict, venue: dict) -> dict:
     got["seasons"] = {k: slope(np.where(year == k, X[:, 0], np.nan), y, w, ev, pl) for k in sorted(set(year.tolist()))}
     us = np.array([p in home and home[p][1] < -30 for p in who.tolist()]) & np.array([venue[r.event.tid][1] < -30 for r in rows])[ev]
     got["us"] = spread_of(np.where(us, X[:, 0], np.nan), rows, same=True)
+    got["replayed"] = seasons_replayed(events, div, home, venue)
     got["turnout"], got["turnout grade"] = turnout(rows, home, venue), turnout_grade(rows, home, venue)
     return got
 
@@ -484,14 +545,22 @@ def section(div: str, g: dict) -> list[str]:
     t = g["turnout grade"]
     L += ["", f"Over their own rate and the event's draw, distance saves {_cell(t['saved'], 4)} of a log loss of {t['loss']:.4f} "
           f"({t['chances']:,} chances to play, seasons left out). Its weight by season: "
-          + ", ".join(f"{y} {v:+.2f}" for y, v in t["slopes"].items()) + "."]
+          + ", ".join(f"{y} {v:+.2f}" for y, v in t["slopes"].items()) + ".", "",
+          "Each season forecast from the end of the one before, without distance and with it; lower is better.", "",
+          "| season | weight | who plays, log loss | with distance | miss in final points | with distance | Cup cut, log loss | with distance |",
+          "|---|---|---|---|---|---|---|---|"]
+    a = np.array(g["replayed"])
+    rows_ = [(f"{int(r[0])}", f"{r[1]:+.2f}", *r[2:]) for r in a] + [("all", "", *a[:, 2:6].mean(axis=0), *a[:, 6:].sum(axis=0))]
+    L += [f"| {y} | {b} | {v[0]:.4f} | {v[1]:.4f} | {v[2]:.1f} | {v[3]:.1f} | {v[4]:.1f} | {v[5]:.1f} |" for y, b, *v in rows_]
     return L
 
 
 def report(events) -> str:
     towns = Towns(json.loads((CACHE / "cities.json").read_text(encoding="utf-8")))
     home, venue = homes(towns), places(towns)
-    got = {div: study(events, div, home, venue) for div in scoremodel.DIVISIONS}
+    with ProcessPoolExecutor(2) as pool:
+        jobs = {div: pool.submit(study, events, div, home, venue) for div in scoremodel.DIVISIONS}
+        got = {div: j.result() for div, j in jobs.items()}
     L = ["# Home-field advantage: do players score better near home?", "",
          "Generated by `python -m dgpt.lab.home`, which says how and what each measure is. Strokes a round beyond what the live",
          "model expects, below zero is better for the player. The log score gain is over the live model, above zero is better; the",
