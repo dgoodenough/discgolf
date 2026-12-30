@@ -50,7 +50,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (941 tests, ~45s) for the pipeline, and
+- Tests: `python -m pytest tests -q` (952 tests, ~45s) for the pipeline, and
   `tests/js/` for the site, in a browser (`docs/CLAUDE.md`, "Tests"). CI runs
   both on every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
@@ -72,6 +72,7 @@ one when you are working in the area it covers:
 | `notes/LAB_THROWS.md` | judging throw data, or how a player scores (driving, putting): which parts repeat and whether they help (`python -m dgpt.lab.throwtest`; read with MODEL_IDEAS §3) |
 | `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, long game against putting, par 4s, long holes, course difficulty), or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
 | `notes/LAB_CORE.md` | refitting what a stroke is worth in rating points, the tour premium or the rating lag, or checking the spread (`python -m dgpt.lab.core`; read with MODEL_IDEAS §8) |
+| `notes/LAB_TAILS.md` | changing the shape of the draw (normal, skewed, fat-tailed), or judging longshots' win odds (`python -m dgpt.lab.tails`; read with MODEL_IDEAS §14) |
 | `notes/LAB_SEASON.md` | changing how much of the spread lasts all season, long absences, players who do not come back, or anything else that ties a player's events together: whole seasons, graded (`python -m dgpt.lab.season`; read with MODEL_IDEAS §7) |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |

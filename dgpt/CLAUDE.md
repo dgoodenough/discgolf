@@ -309,7 +309,8 @@ rating's lag at several cutoffs. `lab/horizon.py` grades forecasting an event
 months ahead, from what was known 3, 6 or 9-12 months before (the rating drift
 question; `notes/LAB_HORIZON.md`). `lab/season.py` grades whole seasons, the only
 place a change to what ties a player's events together shows
-(`notes/LAB_SEASON.md`). `lab/holes.py` reads every hole of every card: what a hole
+(`notes/LAB_SEASON.md`). `lab/tails.py` grades the shape of the draw itself
+(`notes/LAB_TAILS.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row

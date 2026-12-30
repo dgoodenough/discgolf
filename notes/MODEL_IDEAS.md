@@ -1396,6 +1396,45 @@ when an event starts. Leave `spread_level` alone: every forecast before an event
 chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
 tested: shotgun starts, OB, doubles, withdrawals.
 
+## 14. The shape of a bad week (2026-12-30)
+
+**Status:** graded, passes its bar, not switched on (owner's call). `python -m dgpt.lab.tails`;
+[LAB_TAILS.md](LAB_TAILS.md).
+
+The forecast draws every total from a normal. Real misses lean: over 12,229 MPO player-events, 2 were
+more than three spreads better than forecast and 55 more than three worse, where a normal says 17 and
+17. FPO is the same with less of it (2 and 15, against 7 and 7). Tried: a normal plus an exponential,
+same mean and same spread, one new number a division, fitted on earlier events only. The bar, set
+before the first run: a log score gain clear of zero, and winners picked no worse.
+
+| over the live model | log score | winner (lower is better) | fitted |
+|---|---|---|---|
+| MPO | +0.0139 [+0.0093, +0.0195], 83 of 111 events | -0.020 [-0.058, +0.023] | 0.6 |
+| FPO | +0.0033 [+0.0003, +0.0067], 61 of 111 | -0.027 [-0.046, -0.007] | 0.5 |
+
+- **It is the lean.** Fat tails without one gain half as much in MPO, nothing clear in FPO, and pick
+  winners worse in both. Refitting the normal's spread gains nothing clear.
+- **MPO's is solid, FPO's is thin.** MPO gains in all five seasons (clear of zero in three), and +0.0083 with every miss past
+  four spreads bad thrown out. FPO's interval only just clears zero, and 2023 is slightly negative.
+- **It is not only weak players.** MPO's 1030+ lean as much as the rest (+0.44 and +0.45).
+- **Longshots' odds are too high.** Players given under 1% by the live model won 10 MPO events against
+  17.8 expected (skewed: 10.9), and 1 FPO event against 6.4 (4.1). MPO's favourite goes from 23.0% to
+  27.9% and won 26.1%; FPO's from 30.3% to 33.3%, and won 36.9%. In MPO it may overshoot at the top:
+  live odds of 10% or more won 38 against 33.6 live and 40.5 skewed.
+- **Seasons do not care.** The five season replays of section 2 of LAB_SEASON, normal / skewed: 80%
+  ranges cover 81% / 79% MPO and 83% / 82% FPO, cut loss 115.0 / 116.0 and 60.0 / 59.7. So a change
+  for event odds and Win Cup, not Cup odds. (A one-off script; the season level stayed normal.)
+
+**Caveats.** The lean was seen on these same events before the study was written, so 2027 is the real
+test. The archive has only players who finished the common rounds; withdrawals would lean it further.
+Four-round MPO events are also under-spread (misses 1.07 spreads, three-round 0.95), which this does
+not fix. The biggest miss is no bad week: Nick Robertson, +87 on the field at 2026 Worlds, probably
+penalty scores.
+
+**If built:** `scoremodel.scores` draws nearly every event total, but side events (`sideodds.py`), the
+browser (`sim.js`), live events (`remaining`, whose lean over a few holes is untested) and doubles have their own answers
+to give. Grade live odds separately (§13's replay) before giving them the same number.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._
