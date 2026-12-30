@@ -1456,7 +1456,7 @@ further out. Winners are not picked better. Halving at 3 or 12 rounds instead gi
   points on it. Watch this one.
 - **Europeans** at 1015 and up fall short by what it says (+0.69 against +0.67). Players from
   Asia and Oceania fall much further short (+2.8 at 985 and up), but that is 13 players, two of
-  them most of it, so there is no term for where a player is from.
+  them about half of it, so there is no term for where a player is from.
 - **FPO has none:** those players do as well as their ratings, and it made the next event worse.
 - Not capped at the 99th percentile like the others: the players it is for are past it, and
   miss by more than even the uncapped signal says.
