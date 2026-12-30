@@ -1188,7 +1188,7 @@ up, not who finishes where:** cut loss over four seasons is 120.3 / 120.1 MPO an
 
 - **Shorter absences** (once in 700 days for 75) fit attendance slightly better now
   that quitting is its own thing, but starts ranges cover less before a season. Kept.
-- **First-timers were built and dropped.** 15-20% of a field had no start the year
+- **First-timers were built and dropped** (then added: §11). 15-20% of a field had no start the year
   before (MPO about 19, FPO 6). They are rated about 20 / 40 points under the field and
   none of 2023-2026's finished inside a Cup field. Adding them to 2027's fields moved
   nobody's Cup chance by more than 0.9 points, which is simulation noise. So projected
@@ -1276,12 +1276,91 @@ a player sent to two A-Tiers they rarely play, where a click says a little too m
 
 Left alone:
 
-- **Newcomers.** About a third of an A-Tier's entrants weren't seen in Europe the year
-  before. Fields are a little small for it, and nobody new can take a card.
+- **Newcomers.** Done in §11.
 - **Which countries' championships count** (applications closed 2026-12-31): all of them
   are assumed to. Only Finland, Sweden, Norway, Estonia and Denmark ran one as an A-Tier in
   2026, which the rules require. Redo once the list is out.
 - **Electing down** to a EuroTour Card would take one from someone at the bottom of the band.
+
+## 11. The players who weren't on tour (2026-12-30)
+
+**Status:** live (`dgpt/pool.py`, `dgpt/guests.py`). The owner's ask: everyone with a real
+chance of the Cup or a card *if they started playing*, for deeper fields, down to 0.01%.
+
+**Who.** Rated 985 / 895 or more and not in last season's standings: about 1,080 men and 140
+women. At the cut, a whole season on tour makes the Cup about once in 10,000 (1010 is 1.2%,
+1000 is 0.13%, 990 is 0.015%). The EuroTour adds Europeans from 960 / 860 up. An A-tier
+start is not required: 18% of 2026's new MPO starters had none in 2025, and 90% of the new
+faces at national championships hadn't.
+
+**How often.** 189 men and 33 women rated that high started in 2026 without a start in 2025.
+Two of three played once, two or three a year play most of the calendar. So: a share of events drawn
+once a season from a Beta whose mean depends on rating, A-tiers last season, tour starts the
+season before that and being European (`ENTRY`), plus a small chance of joining the tour
+outright (`JOINS`, from 14 players in 2023-26). Graded on players left out of the fit:
+
+| chance of coming at all | MPO expected / came / of | FPO |
+|---|---|---|
+| under 8% | 24 / 22 / 410 | 1 / 3 / 27 |
+| 8-20% | 55 / 56 / 437 | 7 / 7 / 53 |
+| 20-40% | 57 / 63 / 211 | 10 / 13 / 37 |
+| over 40% | 52 / 48 / 94 | 15 / 10 / 26 |
+
+Log loss of coming at all, MPO: 0.380, against 0.419 on rating and continent alone.
+Ratings are today's in both, for want of last December's: a little hindsight.
+
+**Where.** Per event, newcomers come to majors 2.8 times as often as to an elite stop,
+JomezPro 2.3, DGPT+ 1.8. Europeans play their own country's stop 4-5 times as often as
+another European one, a US major at about 7% of their European rate, other US stops 2%.
+Never zero: a European who has hardly been to the US can finish second at Worlds.
+
+**EuroTour.** The number of new faces is what was measured, not who: per seen starter, 0.22
+(A-Tier) and 0.36 (national) in MPO, 0.07 and 0.15 in FPO, spread over everyone who could
+come. In FI, EE, SE and DK none of 2026's eight champions was a new face.
+
+**What it moved** (20k sims, same day, before / after): nobody's chance of finishing first by more than
+0.2 points MPO, 1.0 FPO; Cup by 1.3 and 0.9 at most, most of that noise; pool players hold
+0.39 MPO and 0.09 FPO Cup spots a season. Cards by 4 points at most, but for Kasperi
+Kivimäki (+8 Full), whose 2025 starts the old field ignored. Under-990 players win 1.0 of 30
+MPO cards a season, as before; the lowest real one in 2026 was 999.
+
+**Proj. rank** counts a season without points as one place behind the last player who scored
+(`postseason.rank_sum`). With 1,000 more rows below, a favorite's few lost seasons put their
+average 20 places lower; now it reads a few places better than before the pool.
+
+Refit each offseason: `python -m dgpt.pool build <season>`, then `fit <season>`. `JOINS`,
+`CLASS`, `ABROAD` and `EURO_HOME` are counts, not fitted by it.
+
+Left alone: new European faces at A-Tiers may be a little too many, since 2026 has more events on
+file than 2025, so more players count as seen.
+
+## 12. Weather (2026-12-30)
+
+**Status:** studied, not built. NOAA hourly observations from the nearest station (median 11 km)
+joined to tee times for 97% of 58,436 singles rounds. Courses were placed by hand, to a few km.
+
+| same holes, different rounds | scoring average | spread of scores |
+|---|---|---|
+| wind, per +10 mph | +2.0 [1.6, 2.5] | +3% [0, 6] |
+| rain all round | +1.8 [0.9, 2.8] | +13% [6, 20] |
+| 10 F warmer | -0.8 [-1.1, -0.5] | -1% [-4, 1] |
+
+It moves everybody. Nobody is repeatably better in it (split-half 0.08 wind, 0.05 rain, 0.06
+temperature, 315 players), and no pattern by rating held up. So it can only matter through who has
+the worse of the draw: early against late tee times differ by a median 0.21 strokes, over 1 in 3%
+of rounds, and an overnight forecast catches part of that. With the forecast, somebody's win
+chance moved by over 2 points in 2% of 516 rounds, and the log score improved by 0.14% (the lie data had to clear
+1%). Nothing for a season: July's tee-time weather is unknown now, and the spread already has
+past weather in it. The course's usual weather is in its course numbers either way.
+
+Trap for next time: a layout often gets a new `layout_id` when it plays differently; group by hole
+lengths and pars, or the wind effect shrinks to 1.2.
+
+**Came out of it, untested in the live code:** `ScoreModel.remaining` has the average player par
+the holes left. Fields average about -1.2 (MPO) and +3.0 (FPO) a round, so mid-round, players with
+more holes left are misplaced against those already in. In a replay, using the field's scoring so far
+moved somebody by over 2 points in 39% of rounds; log score +0.0075 [-0.003, 0.018], and a plain
+tour average +0.0059 [0.0005, 0.0112]. Worth its own test.
 
 ## Backlog (unfleshed — one-liners to expand later)
 

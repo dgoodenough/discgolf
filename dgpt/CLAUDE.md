@@ -179,6 +179,14 @@ dgpt.eurofield build` reads `data/euro_starts.csv` from PDGA live scoring by han
 (add the new season's events to `EVENTS` first), `fit` prints the attendance
 numbers to copy in. No refresh fetches it (notes/MODEL_IDEAS.md §10).
 
+`pool.py` is everyone good enough for the tour who wasn't on it last season, in both
+forecasts (notes/MODEL_IDEAS.md §11). They are always the end of the table, from
+`roster.n0` on, with no points: a player who starts an event or is on an entry list moves
+into the table proper. `guests.py` draws them, scoring only the ones who turn up; with
+nobody in the pool it is the old code draw for draw. Names and countries come off the
+ratings sweep into `data/player_pool.csv` (one nobody has named stays out), A-tier starts
+from `python -m dgpt.pool build <season>`, by hand once a season, then `fit <season>`.
+
 `asis.py` rides along with `simulate.run` the same way: while an event is live
 it freezes it where it stands (`live_api.counted_standing`: complete rounds in
 full, a round in progress only on the holes every player has completed),
@@ -458,14 +466,16 @@ fetch-free points cross-check), `roundquality` (per-round withdrawal summary).
   (`schedule.starting_soon`), refreshes at 20,000 seasons, passes `--skip-projection` and carries the last
   published projection bundles across. Do not make the hot path more
   expensive without checking `.github/workflows/live-refresh.yml`. Note the
-  2027 preseason roster is the whole 2026 table (689 MPO / 209 FPO) against
-  27 remaining events: 100k sims measured ~200 s MPO + ~75 s FPO locally,
+  2027 preseason roster is the whole 2026 table (689 MPO / 209 FPO) plus the
+  pool (dgpt/pool.py, about 1,080 / 140) against 27 remaining events: 100k sims
+  measured ~200 s MPO + ~75 s FPO locally before the pool, which adds about
+  three quarters to the drawing (`guests.py` is what keeps it from tripling),
   falling as events bank.
 
 - **Cross-run state is tracked; generated output is not.** `data/live_signature.txt`,
   `data/current_ratings.json`, `data/live_odds.csv`, `data/hole_swings.csv`,
   `data/win_calibration.csv`, `data/live_odds_log/`,
-  `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `predictions/history_*.csv`,
+  `data/ratings_archive.csv`, `data/round_quality.csv`, `data/player_countries.csv`, `data/player_pool.csv`, `predictions/history_*.csv`,
   `data/archive/<season>/*.csv`, `data/player_ages.csv`, `data/player_age_*.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/final_<season>_<div>.json`,
   `predictions/flagged_snapshots.csv`, `predictions/model_changes.csv` and

@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import ageest, config, fields, points, schedule, scoremodel, simulate, tourcards
+from . import ageest, config, fields, points, pool, schedule, scoremodel, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -70,7 +70,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 
     hist_frac = res.rank_hist / res.n_sims
     strokes_frac = res.strokes_hist / res.n_sims
-    countries = fields.load_countries()  # pdga -> ISO-3166 alpha-2 (blank if unknown)
+    countries = pool.countries()  # pdga -> ISO-3166 alpha-2 (blank if unknown)
 
     as_is_players = res.as_is["players"] if res.as_is else {}
 
@@ -285,7 +285,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 # forms the site can move onto.
 NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
                    "prior_season")
-NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg", "pool")
 
 
 def _legacy(res, name: str, key: str):
@@ -338,6 +338,8 @@ def _season_player_fields(res, i: int) -> dict:
     if res.invites:
         # P(invited) to each invitational (USDGC: in its field; Throw Pink)
         out["invites"] = {k: round(float(v[i]), 5) for k, v in res.invites.items()}
+    if res.in_pool(i):
+        out["pool"] = 1        # not on tour last season, and not yet this one
     prior = res.prior.get(res.pdga_numbers[i])
     if prior:
         out["prior"] = prior   # last season's final rank and points
@@ -347,6 +349,13 @@ def _season_player_fields(res, i: int) -> dict:
 # Per-player fields only the on-demand views read: the finish and
 # starting-strokes distributions.
 DETAIL_PLAYER_FIELDS = ("hist", "strokes")
+# ... and, for the pool's hundreds of rows (dgpt/pool.py), the per-event numbers
+# too: only an opened row and the simulations behind it read them.
+DETAIL_POOL_FIELDS = ("att", "course_shift")
+
+
+def _in_detail(p: dict) -> tuple[str, ...]:
+    return DETAIL_PLAYER_FIELDS + (DETAIL_POOL_FIELDS if p.get("pool") else ())
 
 
 def split_bundle(bundle: dict, div: str) -> tuple[dict, dict]:
@@ -375,6 +384,8 @@ def split_bundle(bundle: dict, div: str) -> tuple[dict, dict]:
         "cutline2": bundle["cutline2"],
         **{k: {str(p["pdga"]): p[k] for p in bundle["players"] if k in p}
            for k in DETAIL_PLAYER_FIELDS},
+        **{k: rows for k in DETAIL_POOL_FIELDS
+           if (rows := {str(p["pdga"]): p[k] for p in bundle["players"] if p.get("pool") and k in p})},
     }
     event_names: dict[str, list[str]] = {}
     players = []
@@ -383,7 +394,7 @@ def split_bundle(bundle: dict, div: str) -> tuple[dict, dict]:
         for b in p["banked"]:
             event_names.setdefault(str(b["tid"]), [b["event"], b["cls"]])
             banked.append({k: v for k, v in b.items() if k not in ("event", "cls")})
-        players.append({**{k: v for k, v in p.items() if k not in DETAIL_PLAYER_FIELDS},
+        players.append({**{k: v for k, v in p.items() if k not in _in_detail(p)},
                         "banked": banked})
     core = {k: v for k, v in bundle.items() if k not in ("cutline", "cutline2", "players")}
     core["event_names"] = event_names

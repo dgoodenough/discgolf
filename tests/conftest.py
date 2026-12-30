@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from dgpt import (ageest, amplan, archive, availability, calibrate, config, export, feed, fields, invariants,
-                  live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, project,
+                  live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, pool, project,
                   racecal, ratings, record, repeats, roundquality, schedule, scorecard, scoremodel,
                   season2027, sideodds, snapshot, swings, tourplan)
 
@@ -156,6 +156,9 @@ def _isolate(_season_2026, monkeypatch, tmp_path):
     # Tracked append-only captures: never let a test append to the real ones.
     monkeypatch.setattr(ratings, "ARCHIVE_FILE", tmp_path / "_capture" / "ratings_archive.csv")
     monkeypatch.setattr(oddslog, "LOG_DIR", tmp_path / "_capture" / "live_odds_log")
+    # nobody but a world's own players, unless a test brings a pool
+    monkeypatch.setattr(pool, "STARTS", tmp_path / "_absent" / "atier_starts.csv")
+    monkeypatch.setattr(pool, "PROFILES", tmp_path / "_absent" / "player_pool.csv")
     monkeypatch.setattr(roundquality, "OUT", tmp_path / "_capture" / "round_quality.csv")
     monkeypatch.setattr(archive, "ROOT", tmp_path / "_capture" / "archive")
     monkeypatch.setattr(modelchange, "PATH", tmp_path / "_capture" / "model_changes.csv")

@@ -176,9 +176,10 @@ def main() -> None:
             print(f"simulating {division} ({args.sims} runs) ...")
             res = simulate.run(division, n_sims=args.sims, ctx=ctx)
             # flags for anyone the country table can't place, before export
-            # reads it (never fatal; dgpt/countries.py)
+            # reads it (never fatal; dgpt/countries.py). The pool's come with
+            # their names, off the ratings sweep (dgpt/pool.py).
             from . import countries
-            print("  " + countries.backfill(res.pdga_numbers))
+            print("  " + countries.backfill(p for i, p in enumerate(res.pdga_numbers) if not res.in_pool(i)))
             simulate.write_csv(res)
             export.export(res, ctx=ctx)
             print("  " + snapshot.record(

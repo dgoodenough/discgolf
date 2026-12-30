@@ -20,7 +20,7 @@ from tests.test_project_2027 import world  # noqa: F401  (fixture)
 
 SIM_N = 400
 
-GOLDEN_SIM = "e86388b6d0afa91d"   # simulate.run on the tiny world, pre-lever code
+GOLDEN_SIM = "23bdb6de733b1fe2"   # simulate.run on the tiny world, pre-lever code (means summed by chunk: 1e-12 off)
 GOLDEN_PROJ = "59644eae0eb549c9"  # project.run on the 40-player world, pre-lever code
 
 

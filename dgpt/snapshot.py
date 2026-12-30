@@ -55,6 +55,7 @@ FIELDS = [
 # catch (it postdates them, or the bug was not one a check could see):
 # snapshot_date, division, reason. dgpt.evaluate marks / excludes them.
 FLAGGED_CSV = "flagged_snapshots.csv"
+POOL_MIN = 0.0005             # a pool player (dgpt/pool.py) is recorded from this chance of the Cup up
 CHECKS_OK, CHECKS_UNCHECKED = "ok", "unchecked"
 # columns whose change makes a snapshot "new" (exclude timestamps/names)
 _PRED_KEYS = ["pdga_number", "cur_points", "p_champ", "p_cut", "p_gmc",
@@ -68,6 +69,10 @@ def _rows(res, division: str, n_completed: int, date: str, taken: str,
     # so later snapshots can explain odds moves via registration changes
     reg_tids = [ev["tid"] for ev in res.events_meta]
     for i in range(len(res.names)):
+        # hundreds of the pool's players are at nothing all season: a row a day
+        # each would say so, and drown the scorecard in easy zeros
+        if getattr(res, "in_pool", lambda _: False)(i) and res.p_champ[i] < POOL_MIN:
+            continue
         registered = ";".join(
             str(reg_tids[e]) for e in range(len(reg_tids)) if res.registered[e, i]
         )

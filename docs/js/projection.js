@@ -111,8 +111,8 @@ function projNotesHtml(d, view) {
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
           round in ${m.division}, fitted on every tour event from 2022 to ${m.base_season}, with a
           ${m.round_sd}-stroke event-level spread${m.sd_shape ? " that narrows as rating rises" : ""}.</li>
-        <li>The ${m.base_season} field: ${m.roster_size} rated Europeans who played in Europe or on the
-          DGPT that year. No 2027 rookies.</li>
+        <li>The field: ${m.roster_size} rated Europeans. Most played in Europe or on the DGPT in ${m.base_season}.
+          The rest are good enough to turn up, and each has a small chance of it.</li>
       </ul>
     </div>
   </details>`;

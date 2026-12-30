@@ -104,8 +104,8 @@ def test_a_good_season_and_an_absence_carry_over(world, carried, monkeypatch):  
     drawn = []
     real = project._pool_total
 
-    def keep(cols, spec, c, n):
-        out = real(cols, spec, c, n)
+    def keep(cols, spec, c, n, *a):
+        out = real(cols, spec, c, n, *a)
         if spec.cards:
             drawn.append(out)
         return out
@@ -234,6 +234,7 @@ def test_unlisted_opponents_reach_the_browser(world, monkeypatch, tmp_path):  # 
     """The page gets the top of the table; the row what-if still has to play everyone."""
     seen_in_europe(monkeypatch, [(i, f"Home {i:03d}", "FI", 990, "national", "FI") for i in range(1, 60)])
     monkeypatch.setattr(project, "EXPORT_LIMIT", 20)
+    monkeypatch.setattr(project, "EXPORT_MIN", 2.0)
     _dgpt, res = _both(world, sims=200)
     project.export(res)
     out = json.loads((project.DOCS_DATA / "et_mpo.json").read_text())

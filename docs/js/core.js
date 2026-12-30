@@ -335,12 +335,19 @@ async function loadDiv(div) {
    the page is told to re-render. */
 const detailJobs = new WeakMap();
 
+// what the core leaves out for the hundreds of players who could turn up
+// but weren't on tour (export.DETAIL_POOL_FIELDS)
+const POOL_DETAIL = ["att", "course_shift"];
+
 function mergeDetail(d, det) {
   d.cutline = det.cutline;
   d.cutline2 = det.cutline2;
   for (const p of d.players) {
     p.hist = (det.hist && det.hist[p.pdga]) || p.hist || [];
     p.strokes = (det.strokes && det.strokes[p.pdga]) || p.strokes || [];
+    if (p.pool) {
+      for (const k of POOL_DETAIL) if (det[k] && det[k][p.pdga]) p[k] = det[k][p.pdga];
+    }
   }
 }
 
@@ -348,6 +355,8 @@ const detailOf = (full) => ({
   cutline: full.cutline, cutline2: full.cutline2,
   hist: Object.fromEntries(full.players.map((p) => [p.pdga, p.hist])),
   strokes: Object.fromEntries(full.players.map((p) => [p.pdga, p.strokes])),
+  ...Object.fromEntries(POOL_DETAIL.map((k) =>
+    [k, Object.fromEntries(full.players.filter((p) => p.pool && p[k]).map((p) => [p.pdga, p[k]]))])),
 });
 
 function loadDetail(d) {

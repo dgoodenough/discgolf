@@ -127,7 +127,10 @@ is shown on the page above the numbers. In short:
 - **Players carry today's ratings and 2026's attendance rate.** Each is
   projected to play the same *share* of US stops, European stops and JomezPro
   stops as in 2026 — on a longer calendar, so more starts. Some won't be back
-  at all. Nobody improves or turns pro, and a 2027 rookie does not exist.
+  at all. Nobody improves.
+- **New faces are in it.** Everyone rated 985+ (MPO) or 895+ (FPO) who wasn't on tour in
+  2026 is in the table with a small chance of playing, and so is every European who might
+  start on the EuroTour (`dgpt/pool.py`).
 - **The EuroTour's points structure is the published one.** Three categories
   paying 250 / 200 / 150 for a win, counted best 1-of-2, 2-of-3 and 3-of-4 —
   six results, and 1,100 for a perfect season, which `season2027.max_points()`
@@ -139,7 +142,8 @@ is shown on the page above the numbers. In short:
   players in the 2026 DGPT World Standings, plus the other rated Europeans who
   played an A-Tier, a national championship or a DGPT stop there in 2026
   (`data/euro_starts.csv`). Who turns up is fitted on who came back from 2025 to
-  2026 (`dgpt/eurofield.py`). Players new in 2027 are missing, and so are players
+  2026 (`dgpt/eurofield.py`). Europeans who were at none of those events
+  are in it too, each with a small chance of starting. Missing are players
   from outside Europe, who can't earn these cards.
 - **Tour Cards pass down as the rules say.** The EuroTour is played on the DGPT
   projection's own simulated seasons (`dgpt/eurotour.py`), so a European who

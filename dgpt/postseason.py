@@ -45,6 +45,14 @@ def rank_of(totals: np.ndarray, rows_ix: np.ndarray, n: int) -> np.ndarray:
     return r
 
 
+def rank_sum(ranks: np.ndarray, totals: np.ndarray) -> np.ndarray:
+    """Each player's rank summed over the sims, for the average. Everyone who
+    scored nothing is one place behind the last who did: `rank_of` spreads them
+    over the rest of the table, hundreds of whom may never turn up (dgpt/pool.py),
+    and a favorite's few lost seasons would drag their average down with it."""
+    return np.minimum(ranks, (totals > 0).sum(axis=1, keepdims=True) + 1).sum(axis=0)
+
+
 def top_k_by_place(place: np.ndarray, eligible: np.ndarray, k: int, n: int) -> np.ndarray:
     """Mask of the k best finishers among `eligible` — the performance paths.
 
