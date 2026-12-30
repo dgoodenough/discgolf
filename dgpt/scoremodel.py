@@ -3,7 +3,7 @@
 Every score the forecast simulates, whoever simulates it, is
 
     expected strokes against the field  +  spread x a standard normal draw
-    (or, with `skew` on, a draw whose bad weeks run further than its good ones)
+    (or, with `skew`, a draw whose bad weeks run further than its good ones)
 
 and a score model is what answers the three questions in that line:
 
@@ -391,6 +391,14 @@ SHAPE_2026 = {
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
 
+# Bad weeks run further than good ones (notes/MODEL_IDEAS.md §15): event and Win Cup
+# odds move from longshots to favorites. `python -m dgpt.lab.tails`, on 2022-2026.
+SKEW = {"MPO": 0.6, "FPO": 0.5}
+
+# Less luck in the holes left of a live event (§13). MPO only: in FPO it improves
+# scores and not winner odds. `python -m dgpt.lab.livespread`, on 2022-2026.
+LIVE_SPREAD = {"MPO": 0.74}
+
 # What the forecast runs (notes/MODEL_IDEAS.md §2-§3 and §8 have the grades).
 # Changes from 2026's model, each graded on the ratings players held at the time
 # and fitted on 2022-2026 but for the spread's shape:
@@ -403,23 +411,17 @@ SHAPE_2026 = {
 #   for 2027, a stroke worth 6.2 rating points in MPO (notes/LAB_CORE.md)
 #   for 2027, a season-long share of the spread: seasons fitted alone run from 0.15
 #   to 0.21 in MPO and 0.23 to 0.30 in FPO (notes/LAB_SEASON.md)
+#   for 2027, the skewed draw, and in MPO the narrower spread in live events
 LIVE = replace(MODEL_2026, points_per_stroke={"MPO": 6.2, "FPO": 7.3}, spread_level=4.5,
-               spread_shape=SHAPE_2026, lag=record.WEIGHT, signals=signals.WEIGHT, season_share={"MPO": 0.19, "FPO": 0.27})
+               spread_shape=SHAPE_2026, lag=record.WEIGHT, signals=signals.WEIGHT, season_share={"MPO": 0.19, "FPO": 0.27},
+               skew=SKEW, live_spread=LIVE_SPREAD)
 #
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.
 
-# Also built, graded and switched off: `skew`, bad weeks that run further than good
-# ones (notes/MODEL_IDEAS.md §15). It moves event and Win Cup odds from longshots to
-# favorites. To turn it on, add skew=SKEW to LIVE above.
-SKEW = {"MPO": 0.6, "FPO": 0.5}     # python -m dgpt.lab.tails, fitted on 2022-2026
-SKEWED = replace(LIVE, skew=SKEW)
+# LIVE with every total drawn from a normal again: what the lean is worth, in the lab.
+NORMAL = replace(LIVE, skew=None)
 
-# And `live_spread`, less luck in the holes left of a live event (§13). MPO only: in
-# FPO it improves scores and not winner odds. To turn it on, add
-# live_spread=LIVE_SPREAD to LIVE above. It moves only events in progress, which
-# `python -m dgpt.lab` does not grade, so it has no row in MODELS.
-LIVE_SPREAD = {"MPO": 0.74}         # python -m dgpt.lab.livespread, fitted on 2022-2026
-
-# Every model the lab grades by name. LIVE has to be one of them.
-MODELS = {"2026": MODEL_2026, "live": LIVE, "skewed": SKEWED}
+# Every model the lab grades by name. LIVE has to be one of them. (`live_spread`
+# moves only events in progress, which `python -m dgpt.lab` does not grade.)
+MODELS = {"2026": MODEL_2026, "live": LIVE, "normal": NORMAL}

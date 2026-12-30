@@ -342,15 +342,14 @@ The test suite runs `MODEL_2026` unless a test asks for `shipped_model`
 before it simulates; the movers panel reads it to say "model change" rather
 than "field drift".
 
-`ScoreModel.skew` draws bad weeks that run further than good ones, **off as shipped**: add
-`skew=SKEW` to `scoremodel.LIVE` to turn it on (notes/MODEL_IDEAS.md §15). `scoremodel.SKEWED`
-is the forecast with it on, for the lab and the tests. A draw site passes
+`ScoreModel.skew` draws bad weeks that run further than good ones (notes/MODEL_IDEAS.md §15);
+`scoremodel.NORMAL` is the forecast without it, for the lab. A draw site passes
 `model.lean(division, cls)` to `scoremodel.scores`, for a whole event and for the holes left of one
 in progress alike, so its odds do not move when it starts. Doubles (`cls`, paired up or not) and the
 play-in stay normal, because nothing has been graded there.
 
-`ScoreModel.live_spread` narrows the spread over the holes left of an MPO event in progress, also
-**off as shipped**: add `live_spread=LIVE_SPREAD` to `scoremodel.LIVE` (notes/MODEL_IDEAS.md §13). It acts
+`ScoreModel.live_spread` narrows the spread over the holes left of an MPO event in progress
+(notes/MODEL_IDEAS.md §13). It acts
 only inside `ScoreModel.remaining`, so nothing before an event starts moves, and `python -m dgpt.lab`
 cannot see it.
 

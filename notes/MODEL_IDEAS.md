@@ -1371,7 +1371,7 @@ lengths and pars, or the wind effect shrinks to 1.2.
 
 ## 13. The holes left in a live event (2026-12-30)
 
-**Status:** the spread is built for MPO, switched off (below); the field's level (1) is not. A replay of 202 event-divisions (2022-26) on the live model's own
+**Status:** the spread is live for MPO since 2026-12-30 (owner's call; below); the field's level (1) is not built. A replay of 202 event-divisions (2022-26) on the live model's own
 ratings, edge and spread, fitted on earlier events only. Minus log of the winner's chance; lower is better.
 
 | what the live model assumes | what happened | worth, MPO | FPO |
@@ -1397,8 +1397,8 @@ when an event starts. Leave `spread_level` alone: every forecast before an event
 chosen in advance (per-hole level, today's spread) missed the 1% bar pooled: -0.4%, MPO -1.1%. Not
 tested: shotgun starts, OB, doubles, withdrawals.
 
-**The spread, built and off (2026-12-30).** `ScoreModel.live_spread`; to turn it on, add
-`live_spread=LIVE_SPREAD` to `scoremodel.LIVE`. `python -m dgpt.lab.livespread`;
+**The spread, live (2026-12-30).** `ScoreModel.live_spread`; to turn it off, take
+`live_spread=LIVE_SPREAD` out of `scoremodel.LIVE`. `python -m dgpt.lab.livespread`;
 [LAB_LIVESPREAD.md](LAB_LIVESPREAD.md): §15's replay, 108 events a division. One number, 0.74: the
 variance over the last round as a share of today's. Three rounds or more left are untouched and doubles
 never change. The bars were set before the first run.
@@ -1467,7 +1467,7 @@ further out. Winners are not picked better. Halving at 3 or 12 rounds instead gi
 
 ## 15. The shape of a bad week (2026-12-30)
 
-**Status:** built, switched off (owner's call). `ScoreModel.skew`; to turn it on, add `skew=SKEW` to
+**Status:** live since 2026-12-30 (owner's call). `ScoreModel.skew`; to turn it off, take `skew=SKEW` out of
 `scoremodel.LIVE`. Grades from `python -m dgpt.lab.tails`: [LAB_TAILS.md](LAB_TAILS.md), over the live
 model with §14 in it.
 
@@ -1494,7 +1494,8 @@ before the first run: a log score gain clear of zero, and winners picked no wors
 - **Seasons do not care.** The five season replays of section 2 of LAB_SEASON, normal / skewed: 80%
   ranges cover 81% / 79% MPO and 83% / 82% FPO, cut loss 115.0 / 116.0 and 60.0 / 59.7. So a change
   for event odds and Win Cup, not Cup odds. (Run before
-  §14; the season level stays normal.)
+  §14; the season level stays normal.) With it live, LAB_SEASON's shipped rows say the same: 82% MPO and 79% FPO,
+  cut loss 120.6 and 59.3, against 83%, 79%, 120.1 and 59.8 on the model of 2026-12-28.
 
 **Caveats.** The lean was seen on these same events before the study was written, so 2027 is the real
 test. The archive has only players who finished the common rounds; withdrawals would lean it further.
@@ -1504,7 +1505,7 @@ penalty scores.
 
 **What it covers.** Singles events and the Cup, before they start and over what each player has left once
 they have, in the forecast, both projections, odds-only events and the browser's what-ifs (`sim.js`, held to
-the full simulation with the switch on in `tests/js`). Doubles, paired up or not, and the play-in stay normal.
+the full simulation in `tests/js`). Doubles, paired up or not, and the play-in stay normal.
 
 **In progress (2026-12-30): passes too, and built the same way.** `python -m dgpt.lab.livetails`;
 [LAB_LIVETAILS.md](LAB_LIVETAILS.md). An event skewed until it starts and normal once it has
@@ -1528,12 +1529,12 @@ before the last round or in it.
 - **By the last few holes** it changes nothing for winners. By season, MPO winners improve clearly in
   2022, 2024 and 2025; 2026 is level (+0.005 [-0.027, +0.041]).
 
-**Not graded:** doubles, the Cup's starting strokes, and the lean together with `lies` or `form`. Turning it
-on mid-event would move that event's odds, so do it between events.
+**Not graded:** doubles, the Cup's starting strokes, and the lean together with `lies` or `form`. Switching it
+mid-event would move that event's odds, so do it between events.
 
-**What it moves,** on the 2027 forecast of 2026-12-30 (20,000 seasons, off / on): Win Cup, Gannon Buhr
-46.6% / 52.2%, Eveliina Salonen 23.8% / 25.5%, and everyone under 1% together 16.1% / 11.7% MPO and 6.9% /
-5.5% FPO. No. 1 seeds move by 0.4 points at most, Cup chances by 2.1. It takes no longer to run.
+**What switching both on moved,** on the 2027 forecast of 2026-12-30 (20,000 seasons, before / after): Win Cup,
+Gannon Buhr 46.6% / 52.1%, Eveliina Salonen 23.7% / 25.3%, and everyone under 1% together 16.1% / 11.6% MPO and
+6.6% / 5.2% FPO. No. 1 seeds move by 0.8 points at most, Cup chances by 1.7. It takes no longer to run.
 
 ## Backlog (unfleshed — one-liners to expand later)
 

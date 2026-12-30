@@ -71,14 +71,13 @@ def test_the_pipeline_ships_spread_by_rating_the_rating_lag_the_signals_and_4_5(
     assert SHIPPED_MODEL is scoremodel.MODELS["live"]       # so the lab grades it
 
 
-def test_the_skewed_draw_ships_switched_off():
+def test_the_skewed_draw_ships():
     from tests.conftest import SHIPPED_MODEL
-    assert SHIPPED_MODEL.skew is None and SHIPPED_MODEL.lean("MPO") == 0
-    assert "skew" not in SHIPPED_MODEL.signature() and "skew" not in SHIPPED_MODEL.bundle("MPO")
-    on = scoremodel.MODELS["skewed"]                        # what turning it on would run
-    assert on == replace(SHIPPED_MODEL, skew=scoremodel.SKEW)
-    assert on.signature() != SHIPPED_MODEL.signature() and on.bundle("FPO")["skew"] == scoremodel.SKEW["FPO"]
-    assert len(on.notes()) == len(SHIPPED_MODEL.notes()) + 1
+    assert SHIPPED_MODEL.skew is scoremodel.SKEW and SHIPPED_MODEL.lean("MPO") == 0.6
+    assert "skewed 0.6/0.5" in SHIPPED_MODEL.signature() and SHIPPED_MODEL.bundle("FPO")["skew"] == 0.5
+    off = scoremodel.MODELS["normal"]                       # the lab still says what it is worth
+    assert off == replace(SHIPPED_MODEL, skew=None) and "skew" not in off.bundle("MPO")
+    assert len(off.notes()) == len(SHIPPED_MODEL.notes()) - 1
 
 
 @pytest.mark.parametrize("share", [None, 0.27])
@@ -149,12 +148,11 @@ def test_a_doubles_event_nobody_has_paired_does_not_lean():
     assert (draw(on, "elite") != draw(scoremodel.MODEL_2026, "elite")).all()
 
 
-def test_the_narrower_live_spread_ships_switched_off():
+def test_the_narrower_live_spread_ships():
     from tests.conftest import SHIPPED_MODEL
-    assert SHIPPED_MODEL.live_spread is None and "live event" not in SHIPPED_MODEL.signature()
-    on = replace(SHIPPED_MODEL, live_spread=scoremodel.LIVE_SPREAD)
-    assert "live event's last round MPO 0.74" in on.signature()
-    assert on.bundle("MPO") == SHIPPED_MODEL.bundle("MPO")      # the browser draws nothing live
+    assert SHIPPED_MODEL.live_spread is scoremodel.LIVE_SPREAD and set(SHIPPED_MODEL.live_spread) == {"MPO"}
+    assert "live event's last round MPO 0.74" in SHIPPED_MODEL.signature()
+    assert SHIPPED_MODEL.bundle("MPO") == replace(SHIPPED_MODEL, live_spread=None).bundle("MPO")   # the browser draws nothing live
 
 
 def test_the_narrower_live_spread_is_only_what_is_left_of_an_mpo_event():

@@ -19,7 +19,7 @@ for (const [name, { meta, rows, below: chances }] of Object.entries(bundle("mode
       const part = seasonPart(meta, sd, r.rounds, 1);
       near(part.shift, r.season, 1e-9, `season, ${at}`);
       near(Math.hypot(part.shift, part.sd), r.spread, 1e-9, `season and event together, ${at}`);
-      if (meta.skew) near(part.skew * part.sd, meta.skew * r.spread, 1e-9, `lean, ${at}`);
+      if (meta.skew) near(part.skew * part.sd, Math.min(meta.skew * r.spread, 0.95 * part.sd), 1e-9, `lean, ${at}`);   // scoremodel.MAX_SKEW
       else assert.equal(part.skew, 0);
     }
     const at = below(meta.skew || 0);
@@ -37,12 +37,9 @@ test("a leaning draw keeps its average and spread, and matches its own odds", ()
   }
 });
 
-/* Each of these on the forecast as it ships, and with the skewed draw on. */
-const DRAWS = ["preseason", "skewed"].flatMap((when) => ["mpo", "fpo"].map((div) => [when, div]));
-
-for (const [when, div] of DRAWS) {
-  test(`${div}, ${when}: somebody wins every kind of event, once`, () => {
-    const d = bundle(`${when}/${div}.json`);
+for (const div of ["mpo", "fpo"]) {
+  test(`${div}: somebody wins every kind of event, once`, () => {
+    const d = bundle(`preseason/${div}.json`);
     const kinds = new Set(["doubles"]);                       // teams, not players
     d.events.forEach((e, i) => {
       if (kinds.has(e.cls)) return;
@@ -88,9 +85,9 @@ test("playing one more event never hurts", () => {
 });
 
 /* The EuroTour rows' what-if, before anyone clicks, against the forecast. */
-for (const [when, div] of DRAWS) {
-  test(`${div}, ${when}: a EuroTour row starts from about the forecast's odds`, () => {
-    const d = bundle(`${when}/et_${div}.json`);
+for (const div of ["mpo", "fpo"]) {
+  test(`${div}: a EuroTour row starts from about the forecast's odds`, () => {
+    const d = bundle(`preseason/et_${div}.json`);
     const racing = d.players.filter((p) => p.p_any > 0.05 && p.p_any < 0.95).filter((_, i) => i % 3 === 0);
     assert.ok(racing.length >= 5);
     let bias = 0;
@@ -104,24 +101,23 @@ for (const [when, div] of DRAWS) {
     near(bias, 0, 0.05, "all of them together");
   });
 
-  test(`${div}, ${when}: a click in a EuroTour row does what the full simulation does`, () => {
-    const d = bundle(`${when}/et_${div}.json`);
-    for (const t of bundle(`${when}/cards.json`)[div]) {
+  test(`${div}: a click in a EuroTour row does what the full simulation does`, () => {
+    const d = bundle(`preseason/et_${div}.json`);
+    for (const t of bundle("cards.json")[div]) {
       const p = d.players.find((q) => q.pdga === t.pdga), season = cardSeason(d, p);
       const was = cardOdds(season), now = cardOdds(season, t.settled);
       const at = `${p.name} ${JSON.stringify(t.settled)}`;
       assert.ok(Math.abs(t.p_any - p.p_any) > 0.08, `${at}: too small a change to test`);
       near(cardMove(p.p_any, was.any, now.any), t.p_any, 0.08, `a card, ${at}`);
-      // reads about 0.04 high for a player at everything, with either draw, and
+      // reads about 0.04 high for a player at everything, and
       // the two simulations behind it are 0.015 apart by luck alone
-      near(cardMove(p.p_full, was.full, now.full), t.p_full, when === "skewed" ? 0.08 : 0.06, `Full Tour Card, ${at}`);
+      near(cardMove(p.p_full, was.full, now.full), t.p_full, 0.08, `Full Tour Card, ${at}`);
       assert.deepEqual(cardOdds(season, t.settled), now, "the same clicks, the same answer");
     }
   });
 
-  // a minute for MPO's 400 players, so the skewed draw is held to it in FPO only
-  if (when === "preseason" || div === "fpo") test(`${div}, ${when}: somebody wins every EuroTour event, once`, () => {
-    const d = bundle(`${when}/et_${div}.json`), won = d.schedule.map(() => 0);
+  test(`${div}: somebody wins every EuroTour event, once`, () => {
+    const d = bundle(`preseason/et_${div}.json`), won = d.schedule.map(() => 0);
     for (const p of d.players) {
       const season = cardSeason(d, p);
       d.schedule.forEach((e) => { won[e.ei] += p.att[e.ei] * cardEvent(season, e.ei).win; });
@@ -146,9 +142,9 @@ test("a click moves the forecast's odds and never past 0 or 1", () => {
 /* The What-if tab: an invented player with a real one's rating and starts
    should have about the real one's season. Only about: they are added to the
    field rather than swapped in, and start a whole number of events. */
-for (const [when, div] of DRAWS) {
-  test(`${div}, ${when}: a copy of a real player does about as well as they do`, () => {
-    const d = bundle(`${when}/2027_${div}.json`);
+for (const div of ["mpo", "fpo"]) {
+  test(`${div}: a copy of a real player does about as well as they do`, () => {
+    const d = bundle(`preseason/2027_${div}.json`);
     const prep = dropInPrep(d);
     for (const p of d.players.filter((q, i) => i % 5 === 0 && q.exp_starts > 8)) {
       const cfg = { rating: p.model_rating ?? p.rating };
@@ -164,9 +160,9 @@ for (const [when, div] of DRAWS) {
   });
 
   /* ... and about the season they would have if the pipeline simulated them. */
-  test(`${div}, ${when}: the What-if tab agrees with the full simulation`, () => {
-    const prep = dropInPrep(bundle(`${when}/2027_${div}.json`));
-    for (const t of bundle(`${when}/dropin.json`)[div]) {
+  test(`${div}: the What-if tab agrees with the full simulation`, () => {
+    const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
+    for (const t of bundle("dropin.json")[div]) {
       const r = dropIn(prep, { rating: t.rating, elite: 99, elite_plus: 99, major: 99, jomez: 0 }, 12000);
       const at = `rated ${t.rating}`;
       near(r.mean_pts / t.mean_pts, 1, 0.04, `points, ${at}`);
@@ -179,8 +175,8 @@ for (const [when, div] of DRAWS) {
     }
   });
 
-  test(`${div}, ${when}: winnings are the prize money for the places finished`, () => {
-    const d = bundle(`${when}/2027_${div}.json`), w = d.meta.whatif, cfg = { rating: d.players[3].rating, elite: 4 };
+  test(`${div}: winnings are the prize money for the places finished`, () => {
+    const d = bundle(`preseason/2027_${div}.json`), w = d.meta.whatif, cfg = { rating: d.players[3].rating, elite: 4 };
     assert.ok(w.prizes.elite[0] > w.prizes.elite[9] && w.prizes.championship[0] > w.prizes.championship[1]);
     const real = dropIn(dropInPrep(d), cfg, 3000);
     assert.ok(real.winnings > real.cup_winnings && real.cup_winnings > 0);
@@ -193,8 +189,8 @@ for (const [when, div] of DRAWS) {
     assert.equal(dropIn(dropInPrep(d), cfg, 100).winnings, null);
   });
 
-  test(`${div}, ${when}: a better rating is a better season`, () => {
-    const prep = dropInPrep(bundle(`${when}/2027_${div}.json`));
+  test(`${div}: a better rating is a better season`, () => {
+    const prep = dropInPrep(bundle(`preseason/2027_${div}.json`));
     const [lo, hi] = prep.range;
     let last = null;
     for (const rating of [lo, (lo + hi) / 2, hi]) {

@@ -11,11 +11,10 @@ $SITE_BUNDLES/<moment>/. So the site is tested against what dgpt/export.py
 writes today, and a field renamed on either side of the seam fails here.
 
     preseason   nothing played
-    skewed      the same, drawn with scoremodel.SKEWED (for sim.test.mjs)
     live        three events banked, one in progress, scored twice
     playoffs    everything through the first playoff banked
 
-`dropin.json`, beside the first two, is an invented player simulated inside the full field, for the
+`dropin.json` is an invented player simulated inside the full field, for the
 test that holds the What-if tab to it. `cards.json` is the same for the
 EuroTour rows' what-if: real players made to play, or skip, some events.
 
@@ -144,24 +143,10 @@ def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
     _pool(monkeypatch)
     _refresh(monkeypatch)
     _keep("preseason")
-    _simulated_outright("preseason", monkeypatch)
-
-
-def test_skewed(tmp_path, monkeypatch, fake_api, season_2027):
-    """The same, with the skewed draw switched on."""
-    monkeypatch.setattr(scoremodel, "LIVE", scoremodel.SKEWED)
-    _world(tmp_path, monkeypatch, fake_api, w27.PRESEASON)
-    _pool(monkeypatch)
-    _refresh(monkeypatch)
-    _keep("skewed")
-    _simulated_outright("skewed", monkeypatch)
-
-
-def _simulated_outright(moment: str, monkeypatch) -> None:
     with monkeypatch.context() as patch:
-        (Path(OUT) / moment / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
+        (Path(OUT) / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
     with monkeypatch.context() as patch:
-        (Path(OUT) / moment / "cards.json").write_text(json.dumps(_made_to_play(patch)))
+        (Path(OUT) / "cards.json").write_text(json.dumps(_made_to_play(patch)))
 
 
 def _dropped_in(patch) -> dict:

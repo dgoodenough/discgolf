@@ -245,7 +245,8 @@ try { var t = localStorage.getItem("theme");
   2022. The main two: higher-rated players are drawn steadier, and a player who has
   beaten or trailed their rating at tour events in the last six months is drawn
   a little above or below it, because a rating takes months to catch up. The
-  ratings shown are always the official ones. Two things last beyond one event.
+  ratings shown are always the official ones. A bad week is also drawn to run further from
+  the forecast than a good one, because that is how tour scores have gone. Two things last beyond one event.
   Today's rating is the best guide to events months away, but by then a player
   has moved on from it, so each simulated season makes every player a little
   better or worse than today's rating throughout. Ratings update monthly, and
@@ -258,7 +259,8 @@ try { var t = localStorage.getItem("theme");
   about two men and one or two women a year join the tour outright. The site never knows who is
   injured or done; it only sees the events they missed. Fields come from registration lists, or from past
   attendance where registration isn't open, or from the qualification rules
-  where a field is invited. Live events are projected from the holes left. Every
+  where a field is invited. Live events are projected from the holes left, with a bit less luck in
+  them for MPO than the same holes get before an event. Every
   rule above applies in every simulated season, and each percentage is how
   often that outcome happened. Methodology and source:
   <a href="https://github.com/dgoodenough/discgolf">github.com/dgoodenough/discgolf</a>.</p>
@@ -387,6 +389,7 @@ try { var t = localStorage.getItem("theme");
   <div class="band">Changelog</div>
   <table class="table-ledger">
     <tbody>
+      <tr><td class="changelog-date">Dec 30</td><td><b>Bad weeks now run further than good ones, and live MPO events leave less to luck.</b> Since 2022, two of 12,229 MPO results were far better than forecast and 54 were as far worse, but the model drew both as equally likely. Now it doesn't, in either division. That takes win chances from longshots, who had won fewer events than their odds said, and gives them to favorites: Gannon Buhr goes from 47% to 52% to win the Cup, and Eveliina Salonen from 24% to 25%. Seeds hardly move, and Cup odds move by 2 points at most. During an MPO event, the holes left also get less luck than before, because real scores vary less over a last round than the model thought. Replaying 108 past MPO events, the two together predicted winners 2.7% better.</td></tr>
       <tr><td class="changelog-date">Dec 30</td><td><b>A high rating counts for less until it has been shown on tour.</b> Some ratings are earned almost entirely on local courses. Since 2023, men rated 1020 or more with fewer than six tour rounds in the past year have shot 2.4 strokes a round worse than their rating says; tour regulars play to theirs. The model now draws a 1040-rated player with no tour rounds in the past year about 12 points lower, and one with 18 rounds about 3 lower. It mostly brings down players from outside the tour, but a light season counts too, because established players have also come up short after one: Paul McBeth's Cup chance drops about 6 points. FPO counts it too, but only a little, because women in the same position have so far played close to their ratings. That weight will grow if results show the effect.</td></tr>
       <tr><td class="changelog-date">Dec 30</td><td><b>Players who weren't on tour are in the forecast.</b> Everyone rated 985 or more (MPO) or 895 or more (FPO) now has a row, even if they played nothing on tour in 2026, and the EuroTour has every European who might turn up. Each gets a small chance of playing, based on their rating, how many A-tiers they played, and who turned up out of nowhere in 2026. Europeans can turn up at a US major, too. Look one up by name on the Forecast tab. The favorites hardly move; for most others, Cup odds change by a point or less and Tour Card odds by up to about 4. Age counts too: each ten years older makes a player about a third less likely to turn up. Players who are probably under 18 still show no age, but the model now counts them as young; before, it took them for the average age.</td></tr>
       <tr><td class="changelog-date">Dec 30</td><td><b>The EuroTour has its full field, and its Tour Cards pass down.</b> About 600 men and 120 women who play in Europe but not in the DGPT World Standings are now in it. Before, a national championship was a handful of players. A European who earns a Full Tour Card on the DGPT now passes their EuroTour place to the next player, as the rules say, so cards reach much further down: the last one goes to about 56th in MPO and 31st in FPO. Players also need a EuroTour A-Tier start to get a card, and can't be at a US stop the same weekend.</td></tr>
