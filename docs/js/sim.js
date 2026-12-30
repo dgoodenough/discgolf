@@ -47,14 +47,53 @@ const expected = (meta, r, rounds, field = 0) => (-(r - field) / meta.rating_pts
 /* The season-long part of a player's spread (meta.season_share, the pipeline's
    ScoreModel.season_share): how much better or worse than their rating they are
    all year. At standard-normal level `z`, over `rounds` rounds at `sd` a round,
-   { shift: strokes it adds, sd: what is left to draw fresh }; the two together
-   spread as `sd` alone would. A bundle without the share draws every event
-   afresh. */
+   { shift: strokes it adds, sd: what is left to draw fresh, skew: how far that
+   part leans }; the two together spread as `sd` alone would, and lean by
+   meta.skew. A bundle without the share draws every event afresh. */
 const OWN_NOISE = 0.25;        // scoremodel.OWN_NOISE
 function seasonPart(meta, sd, rounds, z) {
   const total = sd * Math.sqrt(rounds);
   const carried = Math.min((meta.season_share || 0) * sd * rounds, Math.sqrt(1 - OWN_NOISE) * total);
-  return { shift: carried * z, sd: Math.sqrt(total * total - carried * carried) };
+  const own = Math.sqrt(total * total - carried * carried);
+  return { shift: carried * z, sd: own, skew: leanOf(meta, total, own) };
+}
+
+/* Bad weeks run further than good ones when the bundle says so (meta.skew, the
+   pipeline's ScoreModel.skew): a draw is a normal plus an exponential, still
+   with mean 0 and spread 1. `leanOf` is the amount for a part `own` of a total
+   spread `total`, so that the whole leans by meta.skew. Doubles never lean, and
+   a bundle without it draws normals. */
+const MAX_SKEW = 0.95;         // scoremodel.MAX_SKEW
+const leanOf = (meta, total, own) => (meta.skew ? Math.min(MAX_SKEW, (meta.skew * total) / own) : 0);
+const noise = (k) => (k ? Math.sqrt(1 - k * k) * randn() - k * (Math.log(1 - Math.random()) + 1) : randn());
+
+/* P(noise(k) < x), as a function of x: PHI, or for a lean a table of it. It is
+   the exponential averaged over the normal, a sum of positive terms, because the
+   closed form loses the good end, where wins live. */
+const tables = new Map();
+function below(k) {
+  k = Math.round(k * 100) / 100;
+  if (!k) return PHI;
+  if (!tables.has(k)) {
+    const s = Math.sqrt(1 - k * k), lo = -8, step = 0.05, parts = 200;
+    const tab = Float64Array.from({ length: 401 }, (_, i) => {
+      const x = lo + i * step;
+      let sum = 0;
+      for (let j = 0; j < parts; j++) {          // squared, to put more of them in the bad tail
+        const v = (j + 0.5) / parts;
+        sum += 2 * v * PHI((x + k + 2 * k * Math.log(v)) / s);
+      }
+      return sum / parts;
+    });
+    tables.set(k, (x) => {
+      const t = (x - lo) / step;
+      if (t <= 0) return 0;
+      if (t >= tab.length - 1) return 1;
+      const i = t | 0;
+      return tab[i] + (t - i) * (tab[i + 1] - tab[i]);
+    });
+  }
+  return tables.get(k);
 }
 
 /* projection of a player's finish if they played event e; live events use the
@@ -125,11 +164,12 @@ function eventField(d, e, selfPdga) {
 function drawPlace(d, e, rating, field, mySd, z = randn()) {
   const rt = Math.sqrt(e.rounds);
   const me = seasonPart(d.meta, mySd, e.rounds, z);
-  const mine = expected(d.meta, rating, e.rounds) + me.shift + me.sd * randn();
+  const teams = e.tid === d.meta.dbl_tid, theirs = teams ? 0 : d.meta.skew || 0;
+  const mine = expected(d.meta, rating, e.rounds) + me.shift + me.sd * noise(teams ? 0 : me.skew);
   let beat = 0;
   for (const q of field) {
     if (q.a < 1 && Math.random() >= q.a) continue;
-    if (expected(d.meta, q.r, e.rounds) + q.s * rt * randn() < mine) beat++;
+    if (expected(d.meta, q.r, e.rounds) + q.s * rt * noise(theirs) < mine) beat++;
   }
   return 1 + beat;
 }
@@ -154,7 +194,7 @@ function projectPoints(d, p, e, draws = 2500, rating = drawRating(p)) {
       place = drawPlace(d, e, rating, field, mySd);
     } else {
       const mu = expected(d.meta, rating, e.rounds, e.field_avg_rating);
-      const s = mu + mySd * Math.sqrt(e.rounds) * randn();
+      const s = mu + mySd * Math.sqrt(e.rounds) * noise(e.tid === d.meta.dbl_tid ? 0 : d.meta.skew || 0);
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
@@ -237,7 +277,7 @@ function samplePlaces(d, p, e, n) {
       place = drawPlace(d, e, rating, field, mySd, level[i]);
     } else {
       const me = seasonPart(d.meta, mySd, e.rounds, level[i]);
-      const s = expected(d.meta, rating, e.rounds, e.field_avg_rating) + me.shift + me.sd * randn();
+      const s = expected(d.meta, rating, e.rounds, e.field_avg_rating) + me.shift + me.sd * noise(team ? 0 : me.skew);
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
@@ -481,7 +521,7 @@ const courseRating = (shift, knots) => (r) => {
    collapsed into a lookup from "my score" to "share of the field I beat".
 
    The table is the whole trick behind the slider. P(one opponent beats me) is
-   an average of 20 normal CDFs and does not depend on my rating at all — only
+   an average of 20 CDFs and does not depend on my rating at all — only
    on where my score lands — so it is built once per bundle and read with an
    interpolation per draw instead of 20 error functions. */
 function dropEvent(e, meta, curve, range) {
@@ -497,11 +537,12 @@ function dropEvent(e, meta, curve, range) {
   const lo = Math.min(...ends.map(muOf), ...mu) - 6 * wide;
   const hi = Math.max(...ends.map(muOf), ...mu) + 6 * wide;
   const step = (hi - lo) / (G - 1);
+  const chance = below(meta.skew || 0);
   const ptab = new Float64Array(G);
   for (let i = 0; i < G; i++) {
     const x = lo + i * step;
     let acc = 0;
-    for (let j = 0; j < mu.length; j++) acc += PHI((x - mu[j]) / sds[j]);
+    for (let j = 0; j < mu.length; j++) acc += chance((x - mu[j]) / sds[j]);
     ptab[i] = acc / mu.length;
   }
   return {
@@ -524,7 +565,7 @@ function dropEvent(e, meta, curve, range) {
 function dropPlace(ev, rating, z) {
   const r = ev.at(rating);
   const me = ev.season(r, z);
-  const s = ev.muOf(r) + me.shift + me.sd * randn();
+  const s = ev.muOf(r) + me.shift + me.sd * noise(me.skew);
   const p = ev.pAt(s);
   const lam = ev.n * p;
   const beat = lam < EXACT_BEAT_MAX
@@ -576,7 +617,7 @@ function dropRank(total, u, w) {
    closed form rather than by
    playing the field out: given my own score, every opponent has to beat it
    independently, so the product of their survival odds IS the probability.
-   Costs one normal CDF per seat and carries no Monte Carlo noise of its own.
+   Costs one look-up per seat and carries no Monte Carlo noise of its own.
    `place`, for the prize money, is one draw per seat from the same odds.
 
    The opponents are the seats: the rating whoever holds each one is playing to
@@ -588,13 +629,13 @@ function dropCup(prep, base, rank, z) {
   const rating = prep.cupAt(base);
   const mySeat = Math.min(rank, prep.cupMu.length);
   const me = seasonPart(m, roundSd(m, rating), m.cup_rounds, z);
-  const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + me.shift + me.sd * randn();
+  const mine = expected(m, rating, m.cup_rounds) + seedStrokes(w, rank) + me.shift + me.sd * noise(me.skew);
   let win = 1, place = 1;
   for (let i = 0; i < prep.cupMu.length; i++) {
     const behind = i + 1 >= mySeat;
     if (behind && i === prep.cupMu.length - 1) break;
     const theirs = prep.cupMu[i] + seedStrokes(w, i + 1 + behind);
-    const beaten = prep.cupTee[i] * PHI((mine - theirs) / prep.cupSd[i]);
+    const beaten = prep.cupTee[i] * prep.cupBelow[i]((mine - theirs) / prep.cupSd[i]);
     win *= 1 - beaten;
     if (Math.random() < beaten) place++;
   }
@@ -650,6 +691,9 @@ function dropInPrep(d) {
       ? Math.hypot(seasonPart(m, sd, m.cup_rounds, 0).sd, expected(m, w.cup_spread[i], m.cup_rounds))
       : sd * Math.sqrt(m.cup_rounds);
   });
+  // what varies about a seat's holder is a normal, so only their own week leans
+  prep.cupBelow = prep.cupSd.map((sd, i) =>
+    below(leanOf(m, roundSd(m, w.cup_field[i]) * Math.sqrt(m.cup_rounds), sd)));
   prep.cupTee = w.cup_tee || w.cup_field.map(() => 1);
   prep.cupMu = w.cup_field.map((r) => expected(m, r, m.cup_rounds));
   prep.strokeIx = new Map(m.start_strokes.values.map((v, i) => [v, i]));
@@ -771,5 +815,5 @@ function dropIn(prep, cfg, draws = 6000) {
   };
 }
 
-export { cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, samplePoints, seasonIndex, seasonPart };
+export { below, cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, noise, replay, samplePoints, seasonIndex, seasonPart };
 

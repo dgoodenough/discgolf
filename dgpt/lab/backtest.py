@@ -22,6 +22,8 @@ import math
 
 import numpy as np
 
+from . import tails
+from .. import scoremodel
 from .data import Event
 from .models import Candidate, candidates
 
@@ -37,11 +39,16 @@ def _grade(e: Event, pred, rng: np.random.Generator, sims: int = SIMS) -> dict:
     sd = pred.sd * math.sqrt(R)
     z = (obs - mean) / sd
     ll = -0.5 * z ** 2 - np.log(sd) - 0.5 * math.log(2 * math.pi)
-    inside = np.abs(z) <= 1.2816                      # central 80%
+    lo, hi = -1.2816, 1.2816                          # central 80%
+    if pred.skew:
+        ll = tails.loglik(z, "skewed", pred.skew) - np.log(sd)
+        lo, hi = tails.quantile("skewed", pred.skew, 0.1), tails.quantile("skewed", pred.skew, 0.9)
+    inside = (z >= lo) & (z <= hi)
     out = {"n": e.n, "ll": float(ll.mean()), "ll_each": ll, "cover80": float(inside.mean())}
     if not sims:                                      # the log score alone
         return out
-    draws = mean[None, :] + sd[None, :] * rng.standard_normal((sims, e.n))
+    noise = scoremodel.leaning(rng, (sims, e.n), pred.skew) if pred.skew else rng.standard_normal((sims, e.n))
+    draws = mean[None, :] + sd[None, :] * noise
     draws += rng.uniform(0, 1e-6, draws.shape)        # break exact ties
     order = np.argsort(draws, axis=1)
     p_win = np.bincount(order[:, 0], minlength=e.n) / sims

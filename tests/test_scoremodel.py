@@ -9,6 +9,7 @@ model itself changed, not just which model ships.
 from __future__ import annotations
 
 import hashlib
+import sys
 from dataclasses import replace
 
 import numpy as np
@@ -68,6 +69,67 @@ def test_the_pipeline_ships_spread_by_rating_the_rating_lag_the_signals_and_4_5(
     assert SHIPPED_MODEL.signals is signals.WEIGHT
     assert SHIPPED_MODEL.spread_level == 4.5
     assert SHIPPED_MODEL is scoremodel.MODELS["live"]       # so the lab grades it
+
+
+def test_the_skewed_draw_ships_switched_off():
+    from tests.conftest import SHIPPED_MODEL
+    assert SHIPPED_MODEL.skew is None and SHIPPED_MODEL.lean("MPO") == 0
+    assert "skew" not in SHIPPED_MODEL.signature() and "skew" not in SHIPPED_MODEL.bundle("MPO")
+    on = scoremodel.MODELS["skewed"]                        # what turning it on would run
+    assert on == replace(SHIPPED_MODEL, skew=scoremodel.SKEW)
+    assert on.signature() != SHIPPED_MODEL.signature() and on.bundle("FPO")["skew"] == scoremodel.SKEW["FPO"]
+    assert len(on.notes()) == len(SHIPPED_MODEL.notes()) + 1
+
+
+@pytest.mark.parametrize("share", [None, 0.27])
+def test_a_skewed_total_keeps_its_average_and_spread_and_leans(share):
+    m = replace(scoremodel.MODEL_2026, season_share=share and {"MPO": share, "FPO": share}, skew={"MPO": 0.6, "FPO": 0.5})
+    rng, rated = np.random.default_rng(3), np.array([1000.0, 1040.0])
+    spread = np.broadcast_to(m.spread("MPO", rated, 3), (2,))
+    levels = m.season_levels(rng, "MPO", rated, 400_000)
+    t = scoremodel.scores(rng, (400_000, 2), 5.0, spread, levels, 3, m.lean("MPO"))
+    assert t.mean() == pytest.approx(5.0, abs=0.05)
+    assert t.std() == pytest.approx(spread[0], rel=0.01)
+    lean = (((t - t.mean()) / t.std()) ** 3).mean()
+    assert lean == pytest.approx(2 * 0.6 ** 3, abs=0.03)     # the whole total's, however it is shared out
+
+
+def test_only_singles_not_yet_started_and_the_cup_lean(tiny_world, world, monkeypatch):  # noqa: F811
+    """The tiny world has all of them: an event in progress, one to come, doubles and the Cup."""
+    seen, real = set(), scoremodel.scores
+
+    def watched(rng, shape, expected, spread, levels=None, rounds=0.0, skew=0.0):
+        by = sys._getframe(1)
+        seen.add((by.f_globals["__name__"].rpartition(".")[2], by.f_code.co_name, skew))
+        return real(rng, shape, expected, spread, levels, rounds, skew)
+    monkeypatch.setattr(scoremodel, "scores", watched)
+    _use(monkeypatch, skew={"MPO": 0.6, "FPO": 0.5})
+    assert _sim(tiny_world).p_cup_win.sum() == pytest.approx(1.0)
+    assert {(m, k) for m, _, k in seen if k} == {("guests", 0.6), ("simulate", 0.6)}     # to come, and the Cup
+    assert {f for m, f, k in seen if not k} >= {"_draw_singles", "_draw_doubles"}        # in progress, and doubles
+    assert not {f for m, f, k in seen if k} & {"_draw_singles", "_draw_doubles"}
+    seen.clear()
+    assert _proj(world, "FPO").p_cup_win.sum() == pytest.approx(1.0)
+    assert seen and {k for _, _, k in seen} == {0.5}
+
+
+def test_a_skew_of_nothing_changes_nothing(tiny_world, world, monkeypatch):  # noqa: F811
+    _use(monkeypatch, skew={"MPO": 0.0, "FPO": 0.0})
+    assert _sim_digest(_sim(tiny_world)) == GOLDEN_SIM
+    assert _proj_digest(_proj(world)) == GOLDEN_PROJ
+
+
+def test_the_lab_grades_a_skewed_model_as_skewed():
+    from dgpt.lab import backtest, models, tails
+    from tests.test_lab import _season
+    e = _season(n_events=3)[-1]
+    p = models.Shipped("x", "x", (), model=replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})).predict(e)
+    plain = models.Prediction(p.mu, p.sd)
+    lean, normal = (backtest._grade(e, q, np.random.default_rng(1)) for q in (p, plain))
+    z = (e.score - e.score.mean() - e.rounds * p.mu) / (p.sd * np.sqrt(e.rounds))
+    assert np.allclose(lean["ll_each"] - normal["ll_each"],
+                       tails.loglik(z, "skewed", p.skew) - tails.loglik(z, "normal", 0.0), atol=1e-4)
+    assert lean["winner"] != normal["winner"]
 
 
 def test_the_suite_runs_the_2026_model_unless_asked():

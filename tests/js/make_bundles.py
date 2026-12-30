@@ -11,10 +11,11 @@ $SITE_BUNDLES/<moment>/. So the site is tested against what dgpt/export.py
 writes today, and a field renamed on either side of the seam fails here.
 
     preseason   nothing played
+    skewed      the same, drawn with scoremodel.SKEWED (for sim.test.mjs)
     live        three events banked, one in progress, scored twice
     playoffs    everything through the first playoff banked
 
-`dropin.json` is an invented player simulated inside the full field, for the
+`dropin.json`, beside the first two, is an invented player simulated inside the full field, for the
 test that holds the What-if tab to it. `cards.json` is the same for the
 EuroTour rows' what-if: real players made to play, or skip, some events.
 
@@ -37,6 +38,7 @@ import pytest
 
 from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, poolnames, prizes, project, ratings, refresh, scoremodel,
                   season2027)
+from dgpt.lab import tails
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
 
@@ -142,10 +144,24 @@ def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
     _pool(monkeypatch)
     _refresh(monkeypatch)
     _keep("preseason")
+    _simulated_outright("preseason", monkeypatch)
+
+
+def test_skewed(tmp_path, monkeypatch, fake_api, season_2027):
+    """The same, with the skewed draw switched on."""
+    monkeypatch.setattr(scoremodel, "LIVE", scoremodel.SKEWED)
+    _world(tmp_path, monkeypatch, fake_api, w27.PRESEASON)
+    _pool(monkeypatch)
+    _refresh(monkeypatch)
+    _keep("skewed")
+    _simulated_outright("skewed", monkeypatch)
+
+
+def _simulated_outright(moment: str, monkeypatch) -> None:
     with monkeypatch.context() as patch:
-        (Path(OUT) / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
+        (Path(OUT) / moment / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
     with monkeypatch.context() as patch:
-        (Path(OUT) / "cards.json").write_text(json.dumps(_made_to_play(patch)))
+        (Path(OUT) / moment / "cards.json").write_text(json.dumps(_made_to_play(patch)))
 
 
 def _dropped_in(patch) -> dict:
@@ -316,6 +332,8 @@ def test_model():
                 expected = model.expected(div, ratings, 1000.0, rounds)
                 rows += [{"rating": float(r), "rounds": rounds, "expected": float(e), "spread": float(s),
                           "season": float(f)} for r, e, s, f in zip(ratings, expected, spread, felt)]
-            out[f"{name} {div}"] = {"meta": model.bundle(div), "rows": rows}
+            worse = tails.table("skewed", model.lean(div))[1]
+            out[f"{name} {div}"] = {"meta": model.bundle(div), "rows": rows, "below": [
+                [x, float(1 - np.interp(x, tails.GRID, worse))] for x in (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0)]}
     Path(OUT).mkdir(parents=True, exist_ok=True)
     (Path(OUT) / "model.json").write_text(json.dumps(out))

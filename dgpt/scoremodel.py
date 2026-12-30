@@ -3,6 +3,7 @@
 Every score the forecast simulates, whoever simulates it, is
 
     expected strokes against the field  +  spread x a standard normal draw
+    (or, with `skew` on, a draw whose bad weeks run further than its good ones)
 
 and a score model is what answers the three questions in that line:
 
@@ -109,6 +110,12 @@ class ScoreModel:
                         the same all season instead of new every event: how
                         far they are from the rating held on the forecast date
                         (dgpt/lab/season.py). None: every event starts afresh
+    skew                {division: amount} how far a bad event runs past a good
+                        one: the share of an event's spread that is one-sided
+                        (`leaning`), same average, same spread. Singles events
+                        before they start, and the Cup; a live event, doubles and
+                        the play-in stay normal, which is all that was graded for
+                        them (notes/LAB_TAILS.md). None: a normal
     """
     points_per_stroke: dict
     spread_level: float
@@ -118,6 +125,7 @@ class ScoreModel:
     form: dict | None = None
     signals: dict | None = None
     season_share: dict | None = None
+    skew: dict | None = None
 
     # ------------------------------------------------- the three questions
 
@@ -167,6 +175,10 @@ class ScoreModel:
         relative = np.clip(s["a"] + s["b"] * (np.asarray(ratings, dtype=float) - s["center"]),
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
+
+    def lean(self, division: str) -> float:
+        """What to hand `scores` as `skew` for a singles event not yet started."""
+        return 0.0 if self.skew is None else self.skew[division]
 
     def season_levels(self, rng: np.random.Generator, division: str, ratings, sims: int) -> "Levels | None":
         """How much better or worse than their rating each player is in each of
@@ -251,6 +263,8 @@ class ScoreModel:
                 f"{d} " + "/".join(f"{n} {w:g}" for n, w in self.signals[d].items()) for d in DIVISIONS))
         if self.season_share is not None:
             parts.append("season-long share of the spread " + "/".join(f"{self.season_share[d]:g}" for d in DIVISIONS))
+        if self.skew is not None:
+            parts.append("skewed " + "/".join(f"{self.skew[d]:g}" for d in DIVISIONS))
         if self.lies:
             parts.append("lies on the hole in play")
         if self.form is not None:
@@ -265,6 +279,8 @@ class ScoreModel:
             out["sd_shape"] = self.spread_shape[division]
         if self.season_share is not None:
             out["season_share"] = self.season_share[division]
+        if self.skew is not None:
+            out["skew"] = self.skew[division]
         return out
 
     def notes(self) -> list[str]:
@@ -284,6 +300,9 @@ class ScoreModel:
         if self.season_share is not None:
             out.append("Today's ratings are all a forecast has for events months away: each simulated season "
                        "makes every player a little better or worse than today's rating throughout.")
+        if self.skew is not None:
+            out.append("Bad weeks run further from the forecast than good ones, as they have at tour "
+                       "events since 2022.")
         return out
 
 
@@ -297,19 +316,35 @@ class Levels:
     draw: np.ndarray          # (sims, n) strokes a round, positive is worse
 
 
+MAX_SKEW = 0.95               # of the noise that is new at an event; 1 would be all one-sided
+
+
+def leaning(rng: np.random.Generator, shape, amount) -> np.ndarray:
+    """Draws with mean 0 and standard deviation 1 that lean toward the high, bad
+    side: a normal plus an exponential, `amount` the standard deviation of the
+    exponential. 0 is a normal."""
+    return np.sqrt(1 - np.square(amount)) * rng.normal(0.0, 1.0, shape) + amount * (rng.standard_exponential(shape) - 1.0)
+
+
 def scores(rng: np.random.Generator, shape: tuple, expected, spread,
-           levels: Levels | None = None, rounds=0.0) -> np.ndarray:
+           levels: Levels | None = None, rounds=0.0, skew: float = 0.0) -> np.ndarray:
     """Simulated totals: `expected` plus normal noise of `spread`.
 
     With `levels`, the part of that noise a player carries all season comes
     from there, over the `rounds` being drawn, and the rest is new; `spread`
     stays the standard deviation of the two together.
+
+    With `skew` (ScoreModel.lean), the total leans by that amount. A player's
+    season is a normal, so the part new at the event leans enough more for both.
     """
-    noise = rng.normal(0.0, 1.0, shape)
-    if levels is None:
-        return expected + noise * spread
-    felt = np.minimum(rounds, np.sqrt(1 - OWN_NOISE) * spread / np.maximum(levels.sd, 1e-9))
-    return expected + levels.draw * felt + noise * np.sqrt(np.square(spread) - np.square(levels.sd * felt))
+    own = spread
+    if levels is not None:
+        felt = np.minimum(rounds, np.sqrt(1 - OWN_NOISE) * spread / np.maximum(levels.sd, 1e-9))
+        own = np.sqrt(np.square(spread) - np.square(levels.sd * felt))
+        expected = expected + levels.draw * felt
+    if not skew:
+        return expected + rng.normal(0.0, 1.0, shape) * own
+    return expected + leaning(rng, shape, np.minimum(MAX_SKEW, skew * spread / own)) * own
 
 
 # ------------------------------------------------------------------ the models
@@ -347,5 +382,11 @@ LIVE = replace(MODEL_2026, points_per_stroke={"MPO": 6.2, "FPO": 7.3}, spread_le
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.
 
+# Also built, graded and switched off: `skew`, bad weeks that run further than good
+# ones (notes/MODEL_IDEAS.md §15). It moves event and Win Cup odds from longshots to
+# favorites. To turn it on, add skew=SKEW to LIVE above.
+SKEW = {"MPO": 0.6, "FPO": 0.5}     # python -m dgpt.lab.tails, fitted on 2022-2026
+SKEWED = replace(LIVE, skew=SKEW)
+
 # Every model the lab grades by name. LIVE has to be one of them.
-MODELS = {"2026": MODEL_2026, "live": LIVE}
+MODELS = {"2026": MODEL_2026, "live": LIVE, "skewed": SKEWED}

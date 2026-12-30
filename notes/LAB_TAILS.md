@@ -8,31 +8,31 @@ from resampling events, over the live model; one that includes zero is not a fin
 
 | draw | log score gain (higher is better) | better in | winner (lower is better) | top 10 | fitted on everything |
 |---|---|---|---|---|---|
-| Live: normal | — | — | 2.877 | 0.0655 | — |
-| Normal, spread refitted (control) | -0.0000 [-0.0027, +0.0027] | 65 of 111 | -0.0106 [-0.0243, +0.0044] | 0.0652 | spread x0.97 |
-| Fat tails, no lean (control) | +0.0065 [+0.0024, +0.0120] | 67 of 111 | +0.0703 [+0.0384, +0.0974] | 0.0655 | amount 0.08 |
-| Skewed | +0.0139 [+0.0093, +0.0195] | 83 of 111 | -0.0198 [-0.0579, +0.0225] | 0.0651 | amount 0.6 |
-| Skewed, spread refitted | +0.0142 [+0.0094, +0.0196] | 80 of 111 | -0.0129 [-0.0602, +0.0399] | 0.0650 | amount 0.6; spread x0.97 |
+| Live: normal | — | — | 2.876 | 0.0653 | — |
+| Normal, spread refitted (control) | +0.0003 [-0.0027, +0.0033] | 63 of 111 | -0.0144 [-0.0297, +0.0025] | 0.0650 | spread x0.97 |
+| Fat tails, no lean (control) | +0.0059 [+0.0019, +0.0114] | 69 of 111 | +0.0740 [+0.0398, +0.1026] | 0.0653 | amount 0.08 |
+| Skewed | +0.0131 [+0.0086, +0.0185] | 83 of 111 | -0.0235 [-0.0626, +0.0206] | 0.0649 | amount 0.6 |
+| Skewed, spread refitted | +0.0132 [+0.0085, +0.0185] | 76 of 111 | -0.0185 [-0.0668, +0.0351] | 0.0648 | amount 0.6; spread x0.97 |
 
-The lean on its own: skewed over normal, both with the spread refitted, +0.0142 [+0.0092, +0.0204]; skewed over fat tails, +0.0075 [+0.0054, +0.0097].
+The lean on its own: skewed over normal, both with the spread refitted, +0.0129 [+0.0080, +0.0188]; skewed over fat tails, +0.0072 [+0.0051, +0.0094].
 
 | season | skewed over live, log score | winner |
 |---|---|---|
-| 2022 | +0.0089 [-0.0019, +0.0195] | -0.0447 [-0.1176, +0.0390] |
-| 2023 | +0.0218 [+0.0128, +0.0317] | +0.0351 [-0.0593, +0.1459] |
-| 2024 | +0.0115 [+0.0062, +0.0171] | -0.0888 [-0.1587, -0.0140] |
-| 2025 | +0.0053 [-0.0007, +0.0114] | -0.0038 [-0.0835, +0.0878] |
-| 2026 | +0.0222 [+0.0082, +0.0421] | +0.0124 [-0.0734, +0.1031] |
+| 2022 | +0.0088 [-0.0017, +0.0188] | -0.0588 [-0.1450, +0.0390] |
+| 2023 | +0.0184 [+0.0111, +0.0262] | +0.0175 [-0.0754, +0.1257] |
+| 2024 | +0.0113 [+0.0061, +0.0168] | -0.0934 [-0.1624, -0.0194] |
+| 2025 | +0.0046 [-0.0010, +0.0103] | +0.0011 [-0.0838, +0.1028] |
+| 2026 | +0.0223 [+0.0081, +0.0422] | +0.0199 [-0.0688, +0.1121] |
 
 Misses in live spreads, good weeks / bad weeks. A normal is 0 and 0, and puts 2.3%, 0.6% and 0.13% past each side.
 
 | | player-events | size | lean | heaviness | past 2 | past 2.5 | past 3 |
 |---|---|---|---|---|---|---|---|
-| all | 12,229 | 0.97 | +0.44 | +1.22 | 167 / 322 | 34 / 126 | 2 / 55 |
-| rated 1030+ | 2,554 | 0.98 | +0.44 | +0.99 | 41 / 67 | 6 / 31 | 0 / 14 |
-| under 1030 | 9,675 | 0.97 | +0.45 | +1.28 | 126 / 255 | 28 / 95 | 2 / 41 |
-| 3 common rounds | 9,801 | 0.95 | +0.36 | +0.54 | 119 / 236 | 25 / 92 | 1 / 38 |
-| 4 common rounds | 2,078 | 1.07 | +0.73 | +3.08 | 47 / 80 | 9 / 33 | 1 / 17 |
+| all | 12,229 | 0.97 | +0.43 | +1.14 | 165 / 322 | 32 / 122 | 2 / 54 |
+| rated 1030+ | 2,554 | 0.97 | +0.39 | +0.66 | 42 / 64 | 6 / 30 | 0 / 12 |
+| under 1030 | 9,675 | 0.96 | +0.44 | +1.27 | 123 / 258 | 26 / 92 | 2 / 42 |
+| 3 common rounds | 9,801 | 0.95 | +0.36 | +0.54 | 117 / 240 | 23 / 91 | 1 / 38 |
+| 4 common rounds | 2,078 | 1.06 | +0.67 | +2.82 | 47 / 76 | 9 / 30 | 1 / 16 |
 | *a normal expects* | 12,229 | 1.00 | | | 278 / 278 | 76 / 76 | 17 / 17 |
 | *the skewed draw expects* | 12,229 | 1.00 | | | 176 / 387 | 34 / 169 | 5 / 74 |
 
@@ -40,43 +40,43 @@ Win chances by the live model's odds: winners expected against winners, one per 
 
 | live odds | player-events | won | live expected | skewed expected |
 |---|---|---|---|---|
-| 0% to 1% | 9,723 | 10 | 17.8 | 10.9 |
-| 1% to 3% | 1,262 | 23 | 21.1 | 18.4 |
-| 3% to 10% | 712 | 40 | 38.5 | 41.3 |
-| 10% to 25% | 135 | 23 | 19.9 | 24.1 |
-| 25% to 100% | 39 | 15 | 13.7 | 16.4 |
+| 0% to 1% | 9,707 | 10 | 18.2 | 11.1 |
+| 1% to 3% | 1,266 | 22 | 21.2 | 18.5 |
+| 3% to 10% | 726 | 40 | 38.8 | 41.7 |
+| 10% to 25% | 133 | 24 | 19.2 | 23.5 |
+| 25% to 100% | 39 | 15 | 13.6 | 16.3 |
 
-The live favourite's average chance: 23.0% live, 27.9% skewed; they won 26.1%.
+The live favourite's average chance: 22.8% live, 27.8% skewed; they won 26.1%.
 
 ## FPO: 111 events graded, 5,027 player-events
 
 | draw | log score gain (higher is better) | better in | winner (lower is better) | top 10 | fitted on everything |
 |---|---|---|---|---|---|
 | Live: normal | — | — | 2.038 | 0.1029 | — |
-| Normal, spread refitted (control) | +0.0018 [-0.0049, +0.0085] | 63 of 111 | -0.0247 [-0.0428, -0.0044] | 0.1024 | spread x0.95 |
-| Fat tails, no lean (control) | +0.0009 [-0.0023, +0.0042] | 59 of 111 | +0.0422 [+0.0290, +0.0536] | 0.1027 | amount 0.06 |
-| Skewed | +0.0033 [+0.0003, +0.0067] | 61 of 111 | -0.0273 [-0.0460, -0.0068] | 0.1025 | amount 0.5 |
-| Skewed, spread refitted | +0.0052 [-0.0010, +0.0115] | 71 of 111 | -0.0336 [-0.0633, -0.0010] | 0.1024 | amount 0.45; spread x0.95 |
+| Normal, spread refitted (control) | +0.0018 [-0.0048, +0.0085] | 64 of 111 | -0.0247 [-0.0428, -0.0044] | 0.1025 | spread x0.95 |
+| Fat tails, no lean (control) | +0.0008 [-0.0023, +0.0042] | 58 of 111 | +0.0424 [+0.0293, +0.0537] | 0.1028 | amount 0.06 |
+| Skewed | +0.0034 [+0.0004, +0.0068] | 62 of 111 | -0.0275 [-0.0462, -0.0073] | 0.1026 | amount 0.5 |
+| Skewed, spread refitted | +0.0052 [-0.0009, +0.0115] | 71 of 111 | -0.0340 [-0.0637, -0.0012] | 0.1024 | amount 0.45; spread x0.95 |
 
-The lean on its own: skewed over normal, both with the spread refitted, +0.0033 [+0.0003, +0.0067]; skewed over fat tails, +0.0025 [-0.0006, +0.0055].
+The lean on its own: skewed over normal, both with the spread refitted, +0.0034 [+0.0004, +0.0067]; skewed over fat tails, +0.0025 [-0.0005, +0.0056].
 
 | season | skewed over live, log score | winner |
 |---|---|---|
-| 2022 | +0.0115 [+0.0024, +0.0223] | -0.0619 [-0.1199, +0.0102] |
-| 2023 | -0.0009 [-0.0121, +0.0084] | -0.0355 [-0.0941, +0.0289] |
-| 2024 | +0.0027 [-0.0048, +0.0101] | -0.0063 [-0.0435, +0.0404] |
-| 2025 | +0.0036 [-0.0006, +0.0081] | -0.0167 [-0.0379, +0.0062] |
-| 2026 | +0.0018 [-0.0020, +0.0052] | -0.0316 [-0.0515, -0.0073] |
+| 2022 | +0.0115 [+0.0024, +0.0223] | -0.0618 [-0.1198, +0.0106] |
+| 2023 | -0.0008 [-0.0120, +0.0085] | -0.0361 [-0.0942, +0.0275] |
+| 2024 | +0.0028 [-0.0047, +0.0101] | -0.0068 [-0.0437, +0.0397] |
+| 2025 | +0.0036 [-0.0006, +0.0082] | -0.0167 [-0.0380, +0.0063] |
+| 2026 | +0.0019 [-0.0019, +0.0053] | -0.0317 [-0.0517, -0.0072] |
 
 Misses in live spreads, good weeks / bad weeks. A normal is 0 and 0, and puts 2.3%, 0.6% and 0.13% past each side.
 
 | | player-events | size | lean | heaviness | past 2 | past 2.5 | past 3 |
 |---|---|---|---|---|---|---|---|
-| all | 5,179 | 0.95 | +0.19 | +0.29 | 82 / 118 | 13 / 37 | 2 / 15 |
-| rated 955+ | 1,396 | 0.96 | +0.18 | +0.16 | 29 / 31 | 3 / 9 | 0 / 2 |
-| under 955 | 3,783 | 0.94 | +0.20 | +0.34 | 53 / 87 | 10 / 28 | 2 / 13 |
-| 3 common rounds | 3,896 | 0.92 | +0.12 | +0.04 | 52 / 81 | 8 / 17 | 1 / 3 |
-| 4 common rounds | 1,222 | 1.03 | +0.35 | +0.76 | 29 / 37 | 5 / 20 | 1 / 12 |
+| all | 5,179 | 0.95 | +0.19 | +0.29 | 82 / 119 | 12 / 37 | 2 / 15 |
+| rated 955+ | 1,396 | 0.96 | +0.18 | +0.16 | 29 / 32 | 3 / 9 | 0 / 2 |
+| under 955 | 3,783 | 0.94 | +0.20 | +0.34 | 53 / 87 | 9 / 28 | 2 / 13 |
+| 3 common rounds | 3,896 | 0.92 | +0.13 | +0.04 | 52 / 82 | 7 / 17 | 1 / 3 |
+| 4 common rounds | 1,222 | 1.03 | +0.35 | +0.75 | 29 / 37 | 5 / 20 | 1 / 12 |
 | *a normal expects* | 5,179 | 1.00 | | | 118 / 118 | 32 / 32 | 7 / 7 |
 | *the skewed draw expects* | 5,179 | 1.00 | | | 92 / 147 | 21 / 57 | 3 / 21 |
 
@@ -84,11 +84,11 @@ Win chances by the live model's odds: winners expected against winners, one per 
 
 | live odds | player-events | won | live expected | skewed expected |
 |---|---|---|---|---|
-| 0% to 1% | 3,524 | 1 | 6.4 | 4.1 |
-| 1% to 3% | 630 | 9 | 10.9 | 9.0 |
-| 3% to 10% | 581 | 29 | 33.5 | 32.8 |
-| 10% to 25% | 223 | 41 | 34.5 | 36.8 |
-| 25% to 100% | 69 | 31 | 25.7 | 28.2 |
+| 0% to 1% | 3,526 | 1 | 6.4 | 4.2 |
+| 1% to 3% | 623 | 9 | 10.8 | 8.9 |
+| 3% to 10% | 588 | 30 | 33.9 | 33.2 |
+| 10% to 25% | 220 | 40 | 33.9 | 36.2 |
+| 25% to 100% | 70 | 31 | 26.0 | 28.5 |
 
-The live favourite's average chance: 30.3% live, 33.3% skewed; they won 36.9%.
+The live favourite's average chance: 30.3% live, 33.4% skewed; they won 36.0%.
 

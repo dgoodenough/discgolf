@@ -66,14 +66,15 @@ def scores(model: "scoremodel.ScoreModel", rng: np.random.Generator, division: s
     else:
         own = part(head)
     out = scoremodel.scores(rng, (c, n0), model.expected(division, rtg[None, head], field_avg[:, None], rounds),
-                            sd[head], own, rounds)
+                            sd[head], own, rounds, model.lean(division))
     if n0 < n:
         full = np.full((c, n), np.inf)
         full[:, :n0] = out
         r, j = np.nonzero(plays[:, n0:])
         j = j + n0
         own = None if levels is None else scoremodel.Levels(levels.sd[j], levels.draw[r, j])
-        full[r, j] = scoremodel.scores(rng, (r.size,), model.expected(division, rtg[j], field_avg[r], rounds), sd[j], own, rounds)
+        full[r, j] = scoremodel.scores(rng, (r.size,), model.expected(division, rtg[j], field_avg[r], rounds), sd[j], own, rounds,
+                                       model.lean(division))
         out = full
     out[~plays] = np.inf
     return out

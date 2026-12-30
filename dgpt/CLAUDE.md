@@ -340,6 +340,12 @@ The test suite runs `MODEL_2026` unless a test asks for `shipped_model`
 before it simulates; the movers panel reads it to say "model change" rather
 than "field drift".
 
+`ScoreModel.skew` draws bad weeks that run further than good ones, **off as shipped**: add
+`skew=SKEW` to `scoremodel.LIVE` to turn it on (notes/MODEL_IDEAS.md §15). `scoremodel.SKEWED`
+is the forecast with it on, for the lab and the tests. A draw site for a singles event that has
+not started passes `model.lean(division)` to `scoremodel.scores`; events in progress, doubles
+and the play-in pass nothing and stay normal, because nothing has been graded there.
+
 `throws.py` reads where every throw of an archived card landed (PDGA Live's public
 throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:
 `python -m dgpt.throws --season 2026`, resumable. A hole is kept only if its

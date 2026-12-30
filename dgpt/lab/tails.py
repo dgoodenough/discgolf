@@ -85,6 +85,10 @@ def loglik(z: np.ndarray, shape: str, amount: float, scale: float = 1.0) -> np.n
     return np.interp(z / scale, GRID, table(shape, amount)[0]) - math.log(scale)
 
 
+def quantile(shape: str, amount: float, p: float) -> float:
+    return float(np.interp(p, 1 - table(shape, amount)[1], GRID))
+
+
 def win_chances(mean: np.ndarray, sd: np.ndarray, shape: str, amount: float, scale: float = 1.0) -> np.ndarray:
     """P(lowest total) for each player of a field."""
     log, worse = table(shape, amount)
@@ -101,7 +105,7 @@ def draw(rng: np.random.Generator, size, shape: str, amount: float) -> np.ndarra
     if amount == 0:
         return rng.standard_normal(size)
     if shape == "skewed":
-        return math.sqrt(1 - amount ** 2) * rng.standard_normal(size) + amount * (rng.standard_exponential(size) - 1)
+        return scoremodel.leaning(rng, size, amount)
     v = 1 / amount
     return rng.standard_t(v, size) / math.sqrt(v / (v - 2))
 

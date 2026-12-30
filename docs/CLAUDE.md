@@ -20,7 +20,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `core.js` | `state`, the `$` helper, every display formatter, the bundle loaders (`loadDiv`, `loadDetail`), the season store (`setSeason`, `src`), `playoffNames`, and the URL hash (`readHash`, `writeHash`) |
 | `tooltip.js` | the scrub `probe()` and the `data-tip` marks |
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
-| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, the EuroTour rows' what-if (`cardSeason`, `cardOdds`), and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the score model moves ratings), else `rating`, plus `players[].course_shift[event]` when present, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one, else `meta.round_sd`, and `expected()` for the strokes: the browser's one copy of `dgpt/scoremodel.py`. `meta.season_share` of that spread lasts all season (`seasonPart`): `samplePoints` returns draws ordered by the player's season, so take one season's events with one `seasonIndex(n)`, never independent picks |
+| `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, the EuroTour rows' what-if (`cardSeason`, `cardOdds`), and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the score model moves ratings), else `rating`, plus `players[].course_shift[event]` when present, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one, else `meta.round_sd`, and `expected()` for the strokes: the browser's one copy of `dgpt/scoremodel.py`. `meta.season_share` of that spread lasts all season (`seasonPart`): `samplePoints` returns draws ordered by the player's season, so take one season's events with one `seasonIndex(n)`, never independent picks. `meta.skew`, in the bundle only when the pipeline's skewed draw is on (it ships off), makes bad draws run further: draw with `noise(k)` and take chances from `below(k)`, never `randn` and `PHI`, for a player's score |
 | `movers.js` | the biggest-movers panel |
 | `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
 | `theme.js` | the Dark / Light control (standalone; see above) |
@@ -316,8 +316,9 @@ in either direction.
 
 `tests/js/` tests the site against bundles the real pipeline writes for a small
 made-up 2027 season, at three moments: `preseason`, `live` (an event in
-progress) and `playoffs`. So a field renamed in `dgpt/export.py` but not here,
-or the other way round, fails. Two steps, ~10s and ~30s:
+progress) and `playoffs`, plus `skewed`, the first again with the skewed draw on
+(for `sim.test.mjs` alone). So a field renamed in `dgpt/export.py` but not here,
+or the other way round, fails. Two steps, ~50s and ~60s:
 
 ```
 export SITE_BUNDLES=/tmp/site-bundles

@@ -525,7 +525,7 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     rounds = season2027.CUP_ROUNDS
     total = scoremodel.scores(
         rng, (c, n), drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], rounds),
-        drawer.model.spread(drawer.division, rtg, rounds), drawer.levels, rounds)
+        drawer.model.spread(drawer.division, rtg, rounds), drawer.levels, rounds, drawer.model.lean(drawer.division))
     total = total + np.array(post.stroke_values, dtype=float)[seed]
     total = np.where(champ, total, np.inf)
     acc.cup_win += np.bincount(total.argmin(axis=1)[fcnt > 0], minlength=n)

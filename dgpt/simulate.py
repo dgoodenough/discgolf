@@ -1414,7 +1414,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
         cup_mu = drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], config.CUP_ROUNDS)
-        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd, levels, config.CUP_ROUNDS) + stroke_vals[seed_bucket]
+        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd, levels, config.CUP_ROUNDS,
+                                      drawer.model.lean(drawer.division)) + stroke_vals[seed_bucket]
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
