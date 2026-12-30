@@ -263,7 +263,7 @@ the evictable results cache. A few event-divisions per refresh
 2026`, since live scoring still serves finished events. A season the pipeline
 never ran has no schedule file: `--discover` builds `data/archive/<season>/
 schedule.csv` from PDGA's public event search (2022 to 2025 are archived this
-way; their classes come from event names, and only 2025 has `throws.csv`). The lab
+way; their classes come from event names, and 2022 and 2023 have no `throws.csv`). The lab
 and the live model read every season. `ages.py` reads
 `data/player_ages.csv` (ages as a published list printed them on a date, matched
 to PDGA numbers by exact name through the archive); a player not on it has no
@@ -312,7 +312,8 @@ place a change to what ties a player's events together shows
 (`notes/LAB_SEASON.md`). `lab/tails.py` grades the shape of the draw itself
 (`notes/LAB_TAILS.md`), and `lab/livetails.py` the same over the holes left in
 an event in progress, on `formreplay`'s replay (`notes/LAB_LIVETAILS.md`); `lab/livespread.py` grades how wide that
-draw is (`notes/LAB_LIVESPREAD.md`). `lab/holes.py` reads every hole of every card: what a hole
+draw is (`notes/LAB_LIVESPREAD.md`). `lab/factors.py` refits the whole model without each part in
+turn, to find duplicates and overfitting (`notes/LAB_FACTORS.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
@@ -354,7 +355,7 @@ only inside `ScoreModel.remaining`, so nothing before an event starts moves, and
 cannot see it.
 
 `throws.py` reads where every throw of an archived card landed (PDGA Live's public
-throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:
+throw feed, one request per card) into `data/archive/<season>/throws.csv`, daily for the live season and by hand for another:
 `python -m dgpt.throws --season 2026`, resumable. A hole is kept only if its
 throws and penalties add up to its score. **The feet in it leak the outcome**: a
 made putt always has its distance, a missed one mostly not, so never condition on
@@ -387,15 +388,21 @@ rating every score is drawn at (`players[].model_rating`); the shown rating
 stays official. `python -m dgpt.record` lists every player's components.
 
 `signals.py` is the live model's small signals (`ScoreModel.signals`,
-`signals.WEIGHT`; notes/LAB_SIGNALS.md). Five are about the player and move the
-model rating with the lag. Three are about the player at a course, so
+`signals.WEIGHT`; notes/LAB_SIGNALS.md). Four are about the player and move the
+model rating with the lag. Two are about the player at a course, so
 `ScoreModel.at_event` gives each event its own ratings
 (`players[].course_shift` in the bundle); the course comes from the season file's
 `venues`, by calendar id. Doubles, the play-in and events with no venue use the
 plain model rating. Refit with `python -m dgpt.lab.core` first (`points_per_stroke`,
 `record.WEIGHT`), then `python -m dgpt.lab.signals`, and paste the block it ends with. `python -m dgpt.signals --event 270022` lists who moves and why.
-`throws.csv` is not collected by the refresh: run `python -m dgpt.throws --season
-<year>` now and then to keep `style` current.
+Both divisions run the same signals, at their own weights: one goes only when it adds
+nothing in either. `signals.RETIRED` (`style`, `par4`) were taken out that way; nothing live
+computes them, but `lab/signals.py` and `lab/factors.py` still measure them every run, so
+trying them again is `python -m dgpt.lab.factors` (notes/MODEL_IDEAS.md §17). What that
+needs is collected by the daily workflow: `archive.record` in the refresh, `throws.csv` in a
+step of its own after the publish (`python -m dgpt.throws --limit 4`), and `python -m
+dgpt.archive --check` turns the run red when an event over two weeks old has not left its
+cards, at-event ratings, layouts or throws.
 
 `availability.py` is long absences (injury, family, a break): each player is
 available, out, or gone for the season (`Model.away`: decided at the turn of the

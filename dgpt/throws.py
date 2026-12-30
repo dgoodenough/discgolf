@@ -30,7 +30,11 @@ hole's score), `part` (some holes are missing or do not add up; those holes
 are left empty), or `none` (the feed has nothing for the card). A failed
 request writes nothing for its event-division, which is retried next time.
 
-    python -m dgpt.throws --season 2026        # by hand; resumes where it stopped
+The daily workflow reads the live season's new events, a few a day, after the site is
+out (.github/workflows/refresh.yml); `python -m dgpt.archive --check` says what is missing.
+
+    python -m dgpt.throws                      # the live season; resumes where it stopped
+    python -m dgpt.throws --season 2024        # or an earlier one
 """
 from __future__ import annotations
 
@@ -45,7 +49,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
-from . import archive, live_api
+from . import archive, config, live_api
 
 FEED = "https://www.pdga.com/api/v1/feat/live-scores/{score_id}/throw-timelines"
 FIELDS = ["season", "tournament_id", "division", "round", "pdga_number", "state", "throws"]
@@ -192,11 +196,11 @@ def collect(year: int, limit: int | None = None) -> Counter:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--season", type=int, default=config.SEASON, help="default: the live one")
     ap.add_argument("--limit", type=int, help="event-divisions to read this run")
     args = ap.parse_args()
     total = collect(args.season, args.limit)
-    print(dict(total))
+    print(dict(total) or "throws: nothing new")
     if total["failed events"]:
         raise SystemExit(1)
 

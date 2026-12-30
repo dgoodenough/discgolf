@@ -1,6 +1,6 @@
 """The small things a rating leaves out, each worth a little: the score model's `signals`.
 
-Eight facts about a player, or a player at a course, move the rating they are
+Six facts about a player, or a player at a course, move the rating they are
 drawn at. None is worth much alone; held close to zero until the archive
 supports them, together they beat the model without them at every distance
 tested, from the next event to a year out (dgpt/lab/signals.py,
@@ -12,8 +12,6 @@ About the player, the same at every event (ScoreModel.ratings):
     number     PDGA number, a stand-in for how new they are, per 50,000 past 100,000
     age        years past 30, per 10. Published, or estimated (dgpt/ageest.py);
                a player with none counts as average
-    style      strokes a round their long game loses to their rating, less what
-               their putting does, over every archived throw
     untested   rating points over CENTRE, per 10, while few of the rounds behind
                them were at tour events. All of it with none in the last year, half
                with UNTESTED_HALF, a quarter with three times that. A high rating
@@ -21,10 +19,14 @@ About the player, the same at every event (ScoreModel.ratings):
 
 About the player at one event, so only where we know the course (ScoreModel.at_event):
 
-    par4       their record on par 4s times how many this course has
     length     their record on long holes times how long these are
     course     the rating gap, times how much more or less a stroke is worth at
                a course this hard
+
+Both divisions run the same signals, each at its own weights. Two more were live for a
+day and are RETIRED, because beside the rest they added nothing in either division
+(notes/MODEL_IDEAS.md §16-17): `style`, their long game against their putting, and `par4`,
+their record on par 4s. The lab still measures both on every run, to try them again.
 
 The course is last year's at the same place, named by hand for each event in
 the season file's `venues` (data/seasons/<year>.json). An event with none there
@@ -33,8 +35,7 @@ player's last event was on another continent is unknown until the week, and
 before then it is the same guess for everyone, which moves nobody.
 
 Everything is read from the tracked archive, which the refresh keeps current as
-events finish. The exception is throws.csv (style), which is updated by hand
-(python -m dgpt.throws); until it is, style rests on older events, not on nothing.
+events finish.
 
     python -m dgpt.signals [--division FPO] [--event 270022]    # who moves, and why
 """
@@ -47,9 +48,10 @@ from functools import lru_cache
 
 import numpy as np
 
-PLAYER = ("trend", "number", "age", "style", "untested")
-EVENT = ("par4", "length", "course")
+PLAYER = ("trend", "number", "age", "untested")
+EVENT = ("length", "course")
 NAMES = PLAYER + EVENT
+RETIRED = ("style", "par4")                # measured and graded by the lab, never drawn with
 CENTRE = {"MPO": 1000.0, "FPO": 930.0}     # a middling tour rating, where `course` and `untested` start
 UNTESTED_HALF = 6.0                        # tour rounds in the last year
 WHOLE_RANGE = ("untested",)                # held to the most seen, not the 99th percentile: the few it is for are past that
@@ -59,18 +61,18 @@ WHOLE_RANGE = ("untested",)                # held to the most seen, not the 99th
 # from, and the 1st and 99th percentiles it is held within, so nobody is
 # extrapolated past the players it was learned from.
 WEIGHT = {
-    "MPO": {"trend": 0.38, "number": -0.032, "age": 0.422, "style": -0.022, "untested": 0.504,
-            "par4": 0.276, "length": 0.77, "course": -0.718},
-    "FPO": {"trend": 0.051, "number": -0.318, "age": 0.099, "style": 0.056, "untested": 0.154,
-            "par4": 0.128, "length": 0.729, "course": -0.942},
+    "MPO": {"trend": 0.38, "number": -0.033, "age": 0.418, "untested": 0.505,
+            "length": 0.766, "course": -0.736},
+    "FPO": {"trend": 0.048, "number": -0.319, "age": 0.11, "untested": 0.148,
+            "length": 0.724, "course": -0.944},
 }
 RANGE = {
-    "MPO": {"trend": (0.125, -1.2, 2.0), "number": (-0.448, -1.833, 2.036), "age": (-0.336, -1.2, 1.12), "style": (-0.024, -2.678, 1.976),
+    "MPO": {"trend": (0.125, -1.2, 2.0), "number": (-0.448, -1.833, 2.036), "age": (-0.336, -1.2, 1.12),
             "untested": (0.34, 0.0, 5.6),
-            "par4": (-0.001, -0.294, 0.239), "length": (-0.005, -0.782, 0.837), "course": (0.057, -0.511, 0.832)},
-    "FPO": {"trend": (0.401, -1.4, 4.3), "number": (-0.013, -1.693, 2.752), "age": (-0.144, -1.34, 1.64), "style": (-0.044, -4.1, 2.935),
+            "length": (-0.005, -0.782, 0.837), "course": (0.057, -0.511, 0.832)},
+    "FPO": {"trend": (0.401, -1.4, 4.3), "number": (-0.013, -1.693, 2.752), "age": (-0.144, -1.34, 1.64),
             "untested": (0.243, 0.0, 4.8),
-            "par4": (0.001, -0.223, 0.234), "length": (-0.007, -0.645, 0.611), "course": (-0.073, -0.991, 1.012)},
+            "length": (-0.007, -0.645, 0.611), "course": (-0.073, -0.991, 1.012)},
 }
 
 
@@ -80,31 +82,20 @@ def untested(entries, when: dt.date, rating: float, division: str) -> float:
     return max(rating - CENTRE[division], 0.0) / 10 / (1 + rounds / UNTESTED_HALF)
 
 
-def player_values(entries, pdga: int, when: dt.date, rating: float, division: str, style: float, ages) -> list[float]:
+def player_values(entries, pdga: int, when: dt.date, rating: float, division: str, ages) -> list[float]:
     """The PLAYER signals on `when`, from what was known then. NaN: not known."""
     from . import ageest
     from .lab import holes, lag
     slope = holes.HOLE_SLOPE[division]
     age = ageest.model_age(int(pdga), when, *ages)
     return [lag.values(entries, when, rating, slope)["trend_180"] / 10, (pdga - 100000) / 50000,
-            np.nan if age is None else (age - 30) / 10, style,
+            np.nan if age is None else (age - 30) / 10,
             untested(entries, when, rating, division)]
 
 
 def load_ages() -> tuple:
     from . import ageest, ages
     return ageest.load_estimates(), ageest.load_overrides(), ages.load(), ageest.load_withheld()
-
-
-def add_style(events, only=None) -> None:
-    """Fill e.record["style"] from the throws of every event before each one."""
-    from . import archive
-    from .lab import throwtest
-    years = [y for y in sorted({e.start.year for e in events}) if (archive.season_dir(y) / "throws.csv").exists()]
-    throwtest.split(events, throwtest._cards(years))
-    throwtest.add_history(events, window=None, only=only)
-    for e in events if only is None else only:
-        e.record["style"] = e.record["t_long_game"] - e.record["t_putting"]
 
 
 def course_scale(e, history) -> float:
@@ -131,9 +122,8 @@ def strokes(division: str, values: dict, weights: dict) -> np.ndarray:
 @dataclasses.dataclass
 class _Today:
     entries: dict      # pdga -> lab ledger entries
-    style: dict        # pdga -> strokes a round
-    skill: dict        # par4 / length -> {pdga: skill}
-    venues: dict       # calendar id -> {par4, length, course}
+    skill: dict        # {pdga: skill on long holes}
+    venues: dict       # calendar id -> {length, course}
 
 
 @lru_cache(maxsize=None)
@@ -160,17 +150,15 @@ def _today(when: dt.date) -> dict[str, _Today]:
         for cal, tid in known.items():
             if tid in by_tid:
                 visits[div, cal] = dataclasses.replace(by_tid[tid], start=when, end=when, ids=None, record={})
-    add_style(events + list(probes.values()), only=list(probes.values()))
-    holes.add_skills(events + list(probes.values()) + list(visits.values()), names=("par4", "length"))
+    holes.add_skills(events + list(probes.values()) + list(visits.values()), names=("length",))
     out = {}
     for div, probe in probes.items():
         history = [e for e in events if e.division == div and e.end < when]
         who = [int(p) for p in probe.pdga]
         out[div] = _Today(
             entries={p: x for (d, p), x in book.items() if d == div},
-            style=dict(zip(who, probe.record["style"])),
-            skill={n: dict(zip(who, probe.skill[n])) for n in ("par4", "length")},
-            venues={cal: {**{n: float(np.mean(v.exposure[n])) for n in ("par4", "length")}, "course": course_scale(v, history)}
+            skill=dict(zip(who, probe.skill["length"])),
+            venues={cal: {"length": float(np.mean(v.exposure["length"])), "course": course_scale(v, history)}
                     for (d, cal), v in visits.items() if d == div})
     return out
 
@@ -184,8 +172,7 @@ def today(division: str, pdga_numbers, ratings, when: dt.date | None = None) -> 
     for p, r in zip(pdga_numbers, ratings):
         now = lag.Entry(when, when, float(r), 0.0, 0)
         past = know.entries.get(int(p), []) if know else []
-        rows.append(player_values(past + [now], int(p), when, float(r), division,
-                                  know.style.get(int(p), 0.0) if know else 0.0, ages))
+        rows.append(player_values(past + [now], int(p), when, float(r), division, ages))
     return dict(zip(PLAYER, np.array(rows, dtype=float).reshape(-1, len(PLAYER)).T))
 
 
@@ -209,7 +196,7 @@ def at_course(division: str, pdga_numbers, ratings, event_id: int, when: dt.date
     course = know.venues.get(int(event_id)) if know else None
     if course is None:
         return None
-    out = {n: np.array([know.skill[n].get(int(p), 0.0) for p in pdga_numbers]) * course[n] for n in ("par4", "length")}
+    out = {"length": np.array([know.skill.get(int(p), 0.0) for p in pdga_numbers]) * course["length"]}
     out["course"] = (np.asarray(ratings, dtype=float) - CENTRE[division]) / 10 * course["course"]
     return out
 

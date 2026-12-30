@@ -50,7 +50,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (978 tests, ~45s) for the pipeline, and
+- Tests: `python -m pytest tests -q` (987 tests, ~50s) for the pipeline, and
   `tests/js/` for the site, in a browser (`docs/CLAUDE.md`, "Tests"). CI runs
   both on every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
@@ -70,11 +70,12 @@ one when you are working in the area it covers:
 | `notes/LAB_HORIZON.md` | judging rating drift or anything about forecasting months ahead: the same grades from 3, 6 and 9-12 months out (`python -m dgpt.lab.horizon`; read with MODEL_IDEAS §2) |
 | `notes/LAB_HOLES.md` | collecting hole attributes, or judging a hole-type skill: how big one must be to matter (`python -m dgpt.lab.holeaudit`; read with MODEL_IDEAS §3) |
 | `notes/LAB_THROWS.md` | judging throw data, or how a player scores (driving, putting): which parts repeat and whether they help (`python -m dgpt.lab.throwtest`; read with MODEL_IDEAS §3) |
-| `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, long game against putting, par 4s, long holes, course difficulty), or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
+| `notes/LAB_SIGNALS.md` | changing the small signals the live model adds to a rating (trend, PDGA number, age, untested ratings, long holes, course difficulty), or the retired ones, or refitting them (`python -m dgpt.lab.signals`; read with MODEL_IDEAS §6) |
 | `notes/LAB_CORE.md` | refitting what a stroke is worth in rating points, the tour premium or the rating lag, or checking the spread (`python -m dgpt.lab.core`; read with MODEL_IDEAS §8) |
 | `notes/LAB_TAILS.md` | changing the shape of the draw (normal, skewed, fat-tailed), or judging longshots' win odds (`python -m dgpt.lab.tails`; read with MODEL_IDEAS §15) |
 | `notes/LAB_LIVETAILS.md` | changing the shape of the draw over the holes left in a live event (`python -m dgpt.lab.livetails`; read with MODEL_IDEAS §15 and §13) |
 | `notes/LAB_LIVESPREAD.md` | changing how uncertain the holes left in a live event are (`python -m dgpt.lab.livespread`; read with MODEL_IDEAS §13) |
+| `notes/LAB_FACTORS.md` | adding to or trimming the score model: what each part adds beside all the others, on seasons its fit never saw, for scores, event winners and Cup odds (`python -m dgpt.lab.factors`, ~9 min; read with MODEL_IDEAS §16 and §17) |
 | `notes/LAB_SEASON.md` | changing how much of the spread lasts all season, long absences, players who do not come back, or anything else that ties a player's events together: whole seasons, graded (`python -m dgpt.lab.season`; read with MODEL_IDEAS §7) |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |

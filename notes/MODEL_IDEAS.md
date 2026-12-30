@@ -1086,6 +1086,7 @@ worse: the pull is what makes them safe to use.
 
 Refit after each block of 2027 events, and regrade before trusting a new weight.
 **Refitted on five seasons in §8**, which also tested these weights on 2022-24.
+**par4 and style came out in §17.**
 
 ## 7. What lasts all season: wrong ratings and long absences (2026-12-28)
 
@@ -1535,6 +1536,68 @@ mid-event would move that event's odds, so do it between events.
 **What switching both on moved,** on the 2027 forecast of 2026-12-30 (20,000 seasons, before / after): Win Cup,
 Gannon Buhr 46.6% / 52.1%, Eveliina Salonen 23.7% / 25.3%, and everyone under 1% together 16.1% / 11.6% MPO and
 6.6% / 5.2% FPO. No. 1 seeds move by 0.8 points at most, Cup chances by 1.7. It takes no longer to run.
+
+## 16. Every part beside the others (2026-12-30)
+
+**Status:** studied; trimmed by the owner's rule in §17. The numbers here are the study as first run, with
+throws for 2025 and 2026 only; the report is since rerun. The owner's question: with this much added, is anything
+counted twice or fitted to noise? [LAB_FACTORS.md](LAB_FACTORS.md), `python -m dgpt.lab.factors`: every number refitted
+from nothing without the season it is graded on, each part alone and last in, beside 200 random traits put
+through the same fit.
+
+- **Not overfitted as a whole.** What the full model gains over a bare one (rating, one stroke value, one spread) on
+  seasons it never saw is 95% of what it gains on the ones it was fitted on in MPO and 92% in FPO. Fitted only on
+  earlier seasons, 95% and 82%.
+- **Score accuracy is where the gain is.** +0.048 a player at the event in MPO and +0.050 in FPO; 2.3 and 4.8
+  points more of the variance explained months ahead.
+- **Cup odds are better, and mostly not from the ratings.** The log loss of making the points cut falls 17% MPO and 32% FPO
+  from 2026's model. Over half of what the full model gains over the bare one is the season-long share (graded at its
+  shipped value, which has seen every season). Absences add 5 and 15 on top, from the end of the season before.
+  Players leaving for good adds nothing that shows.
+- **Event winners are not picked measurably better.** The change from 2026's model is +0.033 [-0.053, +0.120] MPO and
+  +0.013 [-0.081, +0.099] FPO: 114 winners a division cannot show a gain this size, or rule one out. The MPO
+  odds are better matched to what happened: favorites were expected to win 32.2 and won 31, where 2026's model had
+  26.5 against 29. FPO's favorites won more than any version expected (42.5 against 37.7).
+- **Winning the Cup cannot be graded** (five a division). What moves it most is what to be careful of: on the
+  2027 forecast, taking out the spread by rating costs Gannon Buhr 9 points of 52, the skew 6, age 5.
+- **Dead weight.** Last in, these do no better than a random trait. Both divisions: long game against putting, and the
+  par-4 record. MPO: the PDGA number (age has it). FPO: age (the PDGA number has it), the premium (the lag and the
+  number have it), the trend, and the untested rating (the course and the number have it).
+- **A trimmed model does as well.** Parts chosen without the season being graded: MPO -0.0004 and 0.0000 for the
+  full model over it; FPO -0.0001 at the event and -0.0028 [-0.0044, -0.0012] months ahead, so trimmed is a little
+  better. The same parts were chosen every time but for course difficulty and the stroke in MPO and the premium in
+  FPO. On the 2027 forecast trimming moves MPO Cup chances by 2 points at most and FPO's by 5, Salonen's Win Cup
+  from 24% to 22%.
+
+The spread by rating is the one part with a mark against it: it gains clearly on scores in both divisions and slightly
+hurts MPO's Cup cut (-2.5 [-5.6, -0.4]), one interval in some thirty, so watched rather than changed.
+
+## 17. Two parts out, and what a retest needs (2026-12-30)
+
+**Status:** live for 2027 (owner's call). The rule: **both divisions run the same parts, each at its own weights, and
+a part goes only when it adds nothing in either.** §16's per-division trims are not made.
+
+- **Out:** the long game against putting (`style`) and the par-4 record (`par4`). The other weights hardly move when
+  refitted without them (no more than 0.02).
+- **Checked on a third season first.** `style` had been judged on throws from 2025 and 2026. PDGA Live still serves
+  2024's, now in the archive; with them it is no better: alone, at or below zero at every distance in both divisions
+  (LAB_SIGNALS.md); last in beside the rest, -0.0001 MPO and -0.0006 FPO, and the par-4 record -0.0002 and -0.0001
+  (LAB_FACTORS.md). Nothing is served for 2022 or 2023.
+- **Nothing else qualifies.** Each of the ten that stay adds something in at least one division.
+- **What moved** on the 2027 forecast: MPO next to nothing (Gannon Buhr 52% to win the Cup before and after). FPO
+  Cup chances by 3 points at most, Eveliina Salonen's Win Cup from 25% to 22%.
+- **Not one structure yet:** the narrower live spread (§13) is MPO only. FPO missed its bar on winners.
+
+**The retest.** `signals.RETIRED` are still measured and graded whenever `python -m dgpt.lab.signals` or
+`python -m dgpt.lab.factors` runs, the second ending in the rule applied to every part, in or out. What that needs, and
+who keeps it:
+
+- cards, layouts, at-event ratings: the refresh (`archive.record`), as before;
+- throws: collected by hand until now, so 2027 would have had none. The daily workflow reads the new events' after
+  the publish, four event-divisions a day;
+- ages: files kept by hand, all tracked;
+- `python -m dgpt.archive --check`, last in the daily run, is red when an event over two weeks old is missing any of the
+  first two. All of 2024 to 2026 passes.
 
 ## Backlog (unfleshed — one-liners to expand later)
 

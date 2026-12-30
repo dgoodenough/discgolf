@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import datetime as dt
 
 from dgpt import archive, config, live_api
 from tests.conftest import load_payload, round_payload, row
@@ -113,6 +114,23 @@ def test_the_refresh_archives_a_bounded_number_per_run(tiny_world, fake_api, mon
     monkeypatch.setattr(archive, "MAX_EVENTS_PER_RUN", 1)
     assert archive.record("2026-12-27").split("; ")[0].endswith("left")
     assert len(_read(archive.season_dir(config.SEASON) / "events.csv")) == 1
+
+
+def test_the_check_names_what_a_finished_event_has_not_left(tiny_world, fake_api, monkeypatch):
+    tid = tiny_world.completed_tid
+    ended = next(r["end_date"] for r in archive.season_events(config.SEASON) if int(r["tournament_id"]) == tid)
+    later = (dt.date.fromisoformat(ended) + dt.timedelta(days=archive.GRACE + 1)).isoformat()
+    mine = lambda day: [x for x in archive.gaps(config.SEASON, day) if x.startswith(f"{tid} MPO")]
+    assert mine(ended) == [] and mine(later)[0].endswith("not archived")      # two weeks to arrive
+    archive.record(later)
+    assert "throws" in mine(later)[0] and "not archived" not in mine(later)[0]
+    folder = archive.season_dir(config.SEASON)
+    key = {"season": config.SEASON, "tournament_id": tid, "division": "MPO"}
+    archive._append(folder / "throws.csv", ["season", "tournament_id", "division"], [key])
+    assert not any("throws" in x for x in mine(later))
+    monkeypatch.setattr(archive, "_read", lambda path, real=archive._read: [] if path.name == "layouts.csv" else
+                        [{**r, "layout_id": "9"} for r in real(path)] if path.name == "rounds.csv" else real(path))
+    assert "pars or lengths" in mine(later)[0]
 
 
 # --------------------------------------------------- a season the pipeline never ran
