@@ -37,7 +37,6 @@ const PROJ_VIEWS = {
     kicker: "2027 DGPT EuroTour Projection",
     h1: "Who earns a 2028 Tour Card?",
     lede: "Projected from the announced 2027 EuroTour schedule",
-    warn: "Highly experimental",
     caveat: "No results · a partial field · displacement not modelled",
     banner: `Nothing here has been played. The calendar is real, but every result, field
       and points total below is simulated from today's ratings and <b>last season's
@@ -300,7 +299,6 @@ async function renderProjection(view) {
       `top ${m.full_cards} take a Full Tour Card, top ${m.card_through} a EuroTour Card`;
   }
   $("#stakes-line").innerHTML =
-    `<span class="exp-chip">${view.warn}</span> ` +
     `${m.roster_size} ${state.div.toUpperCase()} players simulated through ` +
     `${d.schedule.length} announced events`;
 

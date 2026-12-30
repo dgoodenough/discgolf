@@ -728,12 +728,6 @@ td.sw-cell { width: 128px; padding-top: 2px; padding-bottom: 2px; }
 }
 .exp-text { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--ink); max-width: 88ch; }
 .exp-text b { font-weight: 700; }
-.exp-chip {
-  display: inline-block; font-size: var(--fs-caption); font-weight: 700;
-  text-transform: uppercase; letter-spacing: .6px; padding: 1px 6px; margin-right: 4px;
-  border: 1px solid var(--pend); border-radius: var(--radius);
-  background: var(--pend-fill); color: var(--pend-fill-ink);
-}
 .both-tag { font-size: var(--fs-caption); color: var(--pend); cursor: help; white-space: nowrap; }
 
 /* Assumptions panel — the column guide's shape, because it does the same job:

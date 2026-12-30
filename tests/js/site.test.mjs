@@ -279,11 +279,16 @@ visit("a phone: players on the first screen, tabs behind More, tips on a tap", "
   assert.ok(first.y + first.height < PHONE.viewport.height, `the first player is ${Math.round(first.y)}px down`);
   assert.equal(await page.locator("[data-view=whatif]").isVisible(), false);
   await go(page, "whatif");
-  const bid = await page.locator('[data-key="p_cut"] .wi-tile-v').innerText();
-  assert.ok(parseFloat(bid) > 15 && parseFloat(bid) < 85, `it starts on the bubble, not at ${bid}`);
+  const [, who] = /starts from (.+)'s projected/.exec(await page.innerText("#view-whatif"));
+  const bid = bundle("preseason/2027_mpo.json").players.find((p) => p.name === who).p_cut;
+  assert.ok(bid > 0.3 && bid < 0.7, `it starts from ${who}, whose Auto Bid is ${bid}, not from the bubble`);
   assert.match(await page.locator('[data-key="winnings"] .wi-tile-v').innerText(), /^\$[\d,]+$/);
   assert.match(await page.innerText("#view-more"), /What if/);
-  await page.locator("#view-whatif [data-tip]").first().tap();
+  // clear of the screen's edge first: a tap that has to scroll there closes what it opened
+  const mark = page.locator("#view-whatif [data-tip]").first();
+  await mark.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(100);
+  await mark.tap();
   assert.ok(await page.locator("#spark-tip").isVisible(), "the explanation did not open");
   assert.ok((await page.innerText("#spark-tip")).length > 10);
 });
