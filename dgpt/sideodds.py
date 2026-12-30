@@ -270,7 +270,7 @@ def _event_stats(tid: int, division: str, n_sims: int, rng, *, state: dict | Non
     done = 0
     while done < n_sims:
         c = min(CHUNK, n_sims - done)
-        scores = mu[None, :] + rng.normal(0.0, 1.0, (c, n)) * sd[None, :]
+        scores = scoremodel.scores(rng, (c, n), mu, sd, skew=model.lean(division))
         order = np.argsort(scores, axis=1)
         wins += np.bincount(order[:, 0], minlength=n)
         place = np.empty_like(order)

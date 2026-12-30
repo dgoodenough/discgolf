@@ -166,7 +166,9 @@ def test_off_or_without_a_lie_the_model_answers_as_before():
     rtg, rem = np.array([1040.0, 1000.0, 960.0]), np.array([1.0, 0.5, 1 / 18])
     standing = scoremodel.Standing.of(3, {1: (-1.0, 0.1, 0.0)})
     for model in (scoremodel.MODEL_2026, SHIPPED_MODEL):
-        want = model.expected("MPO", rtg, 1000.0, rem), model.spread("MPO", rtg, rem)
+        want = model.remaining("MPO", rtg, 1000.0, rem)
+        if model.live_spread is None:
+            np.testing.assert_array_equal(want, (model.expected("MPO", rtg, 1000.0, rem), model.spread("MPO", rtg, rem)))
         on = replace(model, lies=True)
         for got in (model.remaining("MPO", rtg, 1000.0, rem, standing),
                     on.remaining("MPO", rtg, 1000.0, rem, None)):

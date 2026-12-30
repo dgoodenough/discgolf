@@ -309,7 +309,10 @@ rating's lag at several cutoffs. `lab/horizon.py` grades forecasting an event
 months ahead, from what was known 3, 6 or 9-12 months before (the rating drift
 question; `notes/LAB_HORIZON.md`). `lab/season.py` grades whole seasons, the only
 place a change to what ties a player's events together shows
-(`notes/LAB_SEASON.md`). `lab/holes.py` reads every hole of every card: what a hole
+(`notes/LAB_SEASON.md`). `lab/tails.py` grades the shape of the draw itself
+(`notes/LAB_TAILS.md`), and `lab/livetails.py` the same over the holes left in
+an event in progress, on `formreplay`'s replay (`notes/LAB_LIVETAILS.md`); `lab/livespread.py` grades how wide that
+draw is (`notes/LAB_LIVESPREAD.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
@@ -338,6 +341,17 @@ The test suite runs `MODEL_2026` unless a test asks for `shipped_model`
 `LIVE.signature()` in `predictions/model_changes.csv`, recorded by the refresh
 before it simulates; the movers panel reads it to say "model change" rather
 than "field drift".
+
+`ScoreModel.skew` draws bad weeks that run further than good ones (notes/MODEL_IDEAS.md §15);
+`scoremodel.NORMAL` is the forecast without it, for the lab. A draw site passes
+`model.lean(division, cls)` to `scoremodel.scores`, for a whole event and for the holes left of one
+in progress alike, so its odds do not move when it starts. Doubles (`cls`, paired up or not) and the
+play-in stay normal, because nothing has been graded there.
+
+`ScoreModel.live_spread` narrows the spread over the holes left of an MPO event in progress
+(notes/MODEL_IDEAS.md §13). It acts
+only inside `ScoreModel.remaining`, so nothing before an event starts moves, and `python -m dgpt.lab`
+cannot see it.
 
 `throws.py` reads where every throw of an archived card landed (PDGA Live's public
 throw feed, one request per card) into `data/archive/<season>/throws.csv`, by hand:

@@ -158,6 +158,7 @@ RATING_COLUMNS = ("rating", "rating_course", "rating_course_oracle")
 class Prediction:
     mu: np.ndarray      # (n,) expected strokes per round relative to the field
     sd: np.ndarray      # (n,) spread of the event total per sqrt(round)
+    skew: float = 0.0   # how far bad totals run past good ones (scoremodel.leaning); 0 is a normal
 
 
 @dataclass
@@ -323,7 +324,8 @@ class Shipped(Candidate):
         rating = self.model.ratings(e.division, e.pdga, e.rating, components={
             **{name: e.record.get(name, np.zeros(e.n)) for name in lag.RECORD_FEATURES}, **e.signals})
         mu = self.model.expected(e.division, rating, rating.mean(), 1)
-        return Prediction(mu=mu, sd=np.broadcast_to(self.model.spread(e.division, rating, 1), (e.n,)))
+        return Prediction(mu=mu, sd=np.broadcast_to(self.model.spread(e.division, rating, 1), (e.n,)),
+                          skew=self.model.lean(e.division))
 
     def describe(self) -> str:
         return self.model.signature()

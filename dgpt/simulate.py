@@ -748,14 +748,15 @@ class _Drawer:
             plays = np.broadcast_to(in_field, (c, n))
             left, sd = self.model.remaining(self.division, rtg, favg, rem, self.live.standing.get(ev_i))
             mu = cur + left + self.live.tie[ev_i]
-            scores = scoremodel.scores(self.rng, (c, n), mu, sd, levels, rem)
+            scores = scoremodel.scores(self.rng, (c, n), mu, sd, levels, rem, self.model.lean(self.division, row["cls"]))
             scores = np.where(in_field[None, :], scores, np.inf)
         else:
             n_rounds = self.events_meta[ev_i]["rounds"]
             fsum = (plays * rtg).sum(axis=1)
             fcnt = plays.sum(axis=1)
             avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-            scores = guests.scores(self.model, self.rng, self.division, rtg, plays, avg, n_rounds, levels, self.roster.n0)
+            scores = guests.scores(self.model, self.rng, self.division, rtg, plays, avg, n_rounds, levels,
+                                   self.roster.n0, row["cls"])
         if first_chunk:
             played = np.where(plays, scores, np.nan)
             meta = self.events_meta[ev_i]
@@ -1414,7 +1415,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         fcnt = champ_field.sum(axis=1)
         favg = np.where(fcnt > 0, (champ_field * rtg[None, :]).sum(axis=1) / np.maximum(fcnt, 1), 1000.0)
         cup_mu = drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], config.CUP_ROUNDS)
-        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd, levels, config.CUP_ROUNDS) + stroke_vals[seed_bucket]
+        cup_total = scoremodel.scores(cup_rng, (c, n), cup_mu, cup_sd, levels, config.CUP_ROUNDS,
+                                      drawer.model.lean(drawer.division)) + stroke_vals[seed_bucket]
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
@@ -1478,9 +1480,9 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
             ])
         # for singles this is exactly favg_live; for doubles, the team average
         favg_unit = float(opp_r.mean()) if len(opp_r) else favg_live
-        pre_sd = model.flat_spread(ev_rounds)
+        pre_sd, lean = model.flat_spread(ev_rounds), model.lean(division, remaining[ev_i]["cls"])
         opp_draws = scoremodel.scores(rng_pre, (PRE_DRAWS, len(opp_r)),
-                                      model.expected(division, opp_r, favg_unit, ev_rounds), pre_sd)
+                                      model.expected(division, opp_r, favg_unit, ev_rounds), pre_sd, skew=lean)
         per: dict[int, dict] = {}
         for j in range(roster.n):
             if not in_field[j]:
@@ -1498,7 +1500,7 @@ def _live_projections(drawer: _Drawer, roster: _Roster, live: _LiveState,
             # against this field, ignoring the score so far. Comparing it to
             # mean_pts is the over/under-performing story the day tracker tells.
             pre_mu = model.expected(division, unit_rtg[j], favg_unit, ev_rounds)
-            pre_scores = scoremodel.scores(rng_pre, (PRE_DRAWS,), pre_mu, pre_sd)
+            pre_scores = scoremodel.scores(rng_pre, (PRE_DRAWS,), pre_mu, pre_sd, skew=lean)
             beat = (opp_draws < pre_scores[:, None]).sum(axis=1)
             pre_place = np.clip(beat + 1, 1, LIVE_CAP)
             per[roster.pdga_numbers[j]] = {

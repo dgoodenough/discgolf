@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 
+import numpy as np
 import pytest
 
 from dgpt import config, livecheck, liveodds, ratings, schedule, sideodds
@@ -257,3 +258,19 @@ def test_side_event_places_are_logged_for_the_whole_field(side, fake_api):
     # everyone's mean place averages to the middle of the board, exactly
     assert sum(float(r["mean_place"]) for r in rows) / n == pytest.approx((n + 1) / 2, abs=0.1)
     assert all(int(r["q10"]) <= int(r["q50"]) <= int(r["q90"]) <= n for r in rows)
+
+
+def test_the_skewed_draw_reaches_odds_only_events_and_the_cup(side, fake_api, monkeypatch):
+    """Off, the numbers are the ones a plain normal gives; on, the leader gains and the last of them loses."""
+    from dataclasses import replace
+
+    from dgpt import scoremodel
+    stage(fake_api)
+    odds = lambda: sideodds._event_stats(TID, "MPO", 40_000, np.random.default_rng(1))[0]
+    off = odds()
+    monkeypatch.setattr(scoremodel, "LIVE", replace(scoremodel.LIVE, skew={"MPO": 0.0, "FPO": 0.0}))
+    assert odds() == off
+    monkeypatch.setattr(scoremodel, "LIVE", replace(scoremodel.LIVE, skew={"MPO": 0.6, "FPO": 0.5}))
+    on = odds()
+    assert sum(p["win"] for p in on.values()) == pytest.approx(1.0, abs=0.001)
+    assert on[9001]["win"] > off[9001]["win"] + 0.005 and on[9004]["win"] < off[9004]["win"]

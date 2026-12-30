@@ -9,7 +9,8 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
 | 2026's published constants (reference) | -0.0046 [-0.0091, +0.0003] | 50 of 111 | 2.869 | 0.0659 | 0.79 |
-| The live forecast's model | +0.0312 [+0.0229, +0.0408] | 88 of 111 | 2.886 | 0.0655 | 0.82 |
+| The live forecast's model | +0.0494 [+0.0384, +0.0616] | 97 of 111 | 2.864 | 0.0649 | 0.81 |
+| Score model: normal | +0.0361 [+0.0274, +0.0457] | 92 of 111 | 2.888 | 0.0654 | 0.83 |
 | Baseline: rating, refitted | — | — | 2.891 | 0.0665 | 0.81 |
 | + spread by rating | +0.0095 [+0.0039, +0.0156] | 78 of 111 | 2.897 | 0.0662 | 0.79 |
 | + recent form | +0.0078 [+0.0051, +0.0104] | 73 of 111 | 2.883 | 0.0659 | 0.81 |
@@ -35,7 +36,8 @@ How to read it: **log score gain** is the change in mean log-likelihood per play
 Weights fitted on every archived event of the division:
 
 - **2026's published constants (reference)**: 6.00 rating points a stroke; sigma 4.20
-- **The live forecast's model**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.419/number -0.101/age 0.37/style -0.021/par4 0.338/length 0.769/course -0.533, FPO trend 0.049/number -0.335/age 0.058/style 0.057/par4 0.091/length 0.714/course -1.02; season-long share of the spread 0.19/0.27
+- **The live forecast's model**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.38/number -0.032/age 0.422/style -0.022/untested 0.504/par4 0.276/length 0.77/course -0.718, FPO trend 0.051/number -0.318/age 0.099/style 0.056/untested 0.154/par4 0.128/length 0.729/course -0.942; season-long share of the spread 0.19/0.27; skewed 0.6/0.5; variance of a live event's last round MPO 0.74
+- **Score model: normal**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.38/number -0.032/age 0.422/style -0.022/untested 0.504/par4 0.276/length 0.77/course -0.718, FPO trend 0.051/number -0.318/age 0.099/style 0.056/untested 0.154/par4 0.128/length 0.729/course -0.942; season-long share of the spread 0.19/0.27; variance of a live event's last round MPO 0.74
 - **Baseline: rating, refitted**: 6.38 rating points a stroke; sigma 4.47
 - **+ spread by rating**: 6.38 rating points a stroke; sigma 4.36 -2.39 per 100 rating points
 - **+ recent form**: 6.37 rating points a stroke; form -0.33 strokes per 10 points; sigma 4.43
@@ -63,7 +65,8 @@ Weights fitted on every archived event of the division:
 | candidate | log score gain [95%] | beat baseline | winner | top 10 | 80% range |
 |---|---|---|---|---|---|
 | 2026's published constants (reference) | -0.0183 [-0.0288, -0.0083] | 50 of 111 | 2.022 | 0.1033 | 0.77 |
-| The live forecast's model | +0.0405 [+0.0273, +0.0533] | 80 of 111 | 2.039 | 0.1027 | 0.83 |
+| The live forecast's model | +0.0440 [+0.0303, +0.0578] | 82 of 111 | 2.022 | 0.1026 | 0.82 |
+| Score model: normal | +0.0402 [+0.0272, +0.0532] | 81 of 111 | 2.042 | 0.1028 | 0.83 |
 | Baseline: rating, refitted | — | — | 2.048 | 0.1037 | 0.80 |
 | + spread by rating | +0.0116 [+0.0057, +0.0179] | 73 of 111 | 2.036 | 0.1033 | 0.79 |
 | + recent form | +0.0184 [+0.0117, +0.0255] | 74 of 111 | 2.058 | 0.1023 | 0.80 |
@@ -89,7 +92,8 @@ Weights fitted on every archived event of the division:
 Weights fitted on every archived event of the division:
 
 - **2026's published constants (reference)**: 7.30 rating points a stroke; sigma 4.20
-- **The live forecast's model**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.419/number -0.101/age 0.37/style -0.021/par4 0.338/length 0.769/course -0.533, FPO trend 0.049/number -0.335/age 0.058/style 0.057/par4 0.091/length 0.714/course -1.02; season-long share of the spread 0.19/0.27
+- **The live forecast's model**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.38/number -0.032/age 0.422/style -0.022/untested 0.504/par4 0.276/length 0.77/course -0.718, FPO trend 0.051/number -0.318/age 0.099/style 0.056/untested 0.154/par4 0.128/length 0.729/course -0.942; season-long share of the spread 0.19/0.27; skewed 0.6/0.5; variance of a live event's last round MPO 0.74
+- **Score model: normal**: rating points a stroke MPO 6.2 / FPO 7.3; spread 4.5, by rating; rating lag MPO 0.24/0.3/0.14, FPO 0.22/0.34/0.14; signals MPO trend 0.38/number -0.032/age 0.422/style -0.022/untested 0.504/par4 0.276/length 0.77/course -0.718, FPO trend 0.051/number -0.318/age 0.099/style 0.056/untested 0.154/par4 0.128/length 0.729/course -0.942; season-long share of the spread 0.19/0.27; variance of a live event's last round MPO 0.74
 - **Baseline: rating, refitted**: 7.99 rating points a stroke; sigma 4.63
 - **+ spread by rating**: 7.99 rating points a stroke; sigma 4.55 -1.58 per 100 rating points
 - **+ recent form**: 8.00 rating points a stroke; form -0.44 strokes per 10 points; sigma 4.55

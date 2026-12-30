@@ -238,7 +238,7 @@ class _Drawer:
         rtg = self.at[ei]
         fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        return guests.scores(self.model, self.rng, self.division, rtg, plays, avg, rnds, self.levels, self.n0)
+        return guests.scores(self.model, self.rng, self.division, rtg, plays, avg, rnds, self.levels, self.n0, ev.cls)
 
     def _record_meta(self, ei: int, plays: np.ndarray) -> None:
         m = self.meta[ei]
@@ -525,7 +525,7 @@ def _one_chunk(spec, drawer, att, post, acc, rng, c, n, rows_ix, first, kit=None
     rounds = season2027.CUP_ROUNDS
     total = scoremodel.scores(
         rng, (c, n), drawer.model.expected(drawer.division, rtg[None, :], favg[:, None], rounds),
-        drawer.model.spread(drawer.division, rtg, rounds), drawer.levels, rounds)
+        drawer.model.spread(drawer.division, rtg, rounds), drawer.levels, rounds, drawer.model.lean(drawer.division))
     total = total + np.array(post.stroke_values, dtype=float)[seed]
     total = np.where(champ, total, np.inf)
     acc.cup_win += np.bincount(total.argmin(axis=1)[fcnt > 0], minlength=n)

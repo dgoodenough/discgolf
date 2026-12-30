@@ -9,12 +9,13 @@ model itself changed, not just which model ships.
 from __future__ import annotations
 
 import hashlib
+import sys
 from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from dgpt import project, scoremodel, season2027, simulate, standings
+from dgpt import guests, project, scoremodel, season2027, simulate, standings
 from tests.test_project_2027 import N_SIMS as PROJ_SIMS
 from tests.test_project_2027 import world  # noqa: F401  (fixture)
 
@@ -68,6 +69,147 @@ def test_the_pipeline_ships_spread_by_rating_the_rating_lag_the_signals_and_4_5(
     assert SHIPPED_MODEL.signals is signals.WEIGHT
     assert SHIPPED_MODEL.spread_level == 4.5
     assert SHIPPED_MODEL is scoremodel.MODELS["live"]       # so the lab grades it
+
+
+def test_the_skewed_draw_ships():
+    from tests.conftest import SHIPPED_MODEL
+    assert SHIPPED_MODEL.skew is scoremodel.SKEW and SHIPPED_MODEL.lean("MPO") == 0.6
+    assert "skewed 0.6/0.5" in SHIPPED_MODEL.signature() and SHIPPED_MODEL.bundle("FPO")["skew"] == 0.5
+    off = scoremodel.MODELS["normal"]                       # the lab still says what it is worth
+    assert off == replace(SHIPPED_MODEL, skew=None) and "skew" not in off.bundle("MPO")
+    assert len(off.notes()) == len(SHIPPED_MODEL.notes()) - 1
+
+
+@pytest.mark.parametrize("share", [None, 0.27])
+def test_a_skewed_total_keeps_its_average_and_spread_and_leans(share):
+    m = replace(scoremodel.MODEL_2026, season_share=share and {"MPO": share, "FPO": share}, skew={"MPO": 0.6, "FPO": 0.5})
+    rng, rated = np.random.default_rng(3), np.array([1000.0, 1040.0])
+    spread = np.broadcast_to(m.spread("MPO", rated, 3), (2,))
+    levels = m.season_levels(rng, "MPO", rated, 400_000)
+    t = scoremodel.scores(rng, (400_000, 2), 5.0, spread, levels, 3, m.lean("MPO"))
+    assert t.mean() == pytest.approx(5.0, abs=0.05)
+    assert t.std() == pytest.approx(spread[0], rel=0.01)
+    lean = (((t - t.mean()) / t.std()) ** 3).mean()
+    assert lean == pytest.approx(2 * 0.6 ** 3, abs=0.03)     # the whole total's, however it is shared out
+
+
+def test_a_player_with_nothing_left_keeps_the_score_they_have():
+    m = replace(scoremodel.MODEL_2026, season_share={"MPO": 0.2, "FPO": 0.2}, skew={"MPO": 0.6, "FPO": 0.5})
+    rng, rated, left = np.random.default_rng(1), np.array([1000.0, 1040.0, 1020.0]), np.array([0.0, 0.5, 0.0])
+    for levels in (None, m.season_levels(rng, "MPO", rated, 500)):
+        with np.errstate(all="raise"):
+            t = scoremodel.scores(rng, (500, 3), np.array([-9.0, -8.0, -7.0]), m.spread("MPO", rated, left), levels, left, 0.6)
+        assert (t[:, 0] == -9).all() and (t[:, 2] == -7).all() and t[:, 1].std() > 1
+
+
+def test_odds_do_not_step_when_the_event_starts():
+    """Drawn as an event to come, and as one in progress with nobody off the tee."""
+    on = replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})
+    rated = np.linspace(1045, 985, 30)
+
+    def favorite(model, started):
+        rng, n = np.random.default_rng(2), 60_000
+        if started:
+            left, sd = model.remaining("MPO", rated, rated.mean(), np.full(30, 3.0))
+            t = scoremodel.scores(rng, (n, 30), left, sd, skew=model.lean("MPO", "elite"))
+        else:
+            t = guests.scores(model, rng, "MPO", rated, np.ones((n, 30), bool), np.full(n, rated.mean()), 3, None, 30, "elite")
+        return (t.argmin(axis=1) == 0).mean()
+    assert favorite(on, True) == pytest.approx(favorite(on, False), abs=0.008)
+    assert favorite(on, True) > favorite(scoremodel.MODEL_2026, True) + 0.02
+
+
+def test_singles_and_the_cup_lean_started_or_not_and_doubles_never(tiny_world, world, monkeypatch):  # noqa: F811
+    """The tiny world has all of them: an event in progress, one to come, doubles and the Cup."""
+    seen, real = set(), scoremodel.scores
+
+    def watched(rng, shape, expected, spread, levels=None, rounds=0.0, skew=0.0):
+        by = sys._getframe(1)
+        seen.add((by.f_code.co_name, skew))
+        return real(rng, shape, expected, spread, levels, rounds, skew)
+    monkeypatch.setattr(scoremodel, "scores", watched)
+    _use(monkeypatch, skew={"MPO": 0.6, "FPO": 0.5})
+    res = _sim(tiny_world)
+    assert res.p_cup_win.sum() == pytest.approx(1.0)
+    assert sum(p["win"] for p in res.live_stats[tiny_world.live_tid].values()) == pytest.approx(1.0, abs=0.01)
+    # in progress, what was expected of them there, to come, and the Cup
+    assert {f for f, k in seen if k == 0.6} == {"_draw_singles", "_live_projections", "scores", "_simulate"}
+    assert {f for f, k in seen if not k} == {"_draw_doubles"}
+    seen.clear()
+    assert _proj(world, "FPO").p_cup_win.sum() == pytest.approx(1.0)
+    assert {k for _, k in seen} == {0.0, 0.5}                 # its doubles has no teams yet
+
+
+def test_a_doubles_event_nobody_has_paired_does_not_lean():
+    on = replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})
+    rated, plays = np.linspace(1040, 990, 12), np.ones((50, 12), bool)
+    draw = lambda m, cls: guests.scores(m, np.random.default_rng(4), "MPO", rated, plays, np.full(50, 1015.0), 3, None, 8, cls)
+    assert (draw(on, "doubles") == draw(scoremodel.MODEL_2026, "doubles")).all()
+    assert (draw(on, "elite") != draw(scoremodel.MODEL_2026, "elite")).all()
+
+
+def test_the_narrower_live_spread_ships():
+    from tests.conftest import SHIPPED_MODEL
+    assert SHIPPED_MODEL.live_spread is scoremodel.LIVE_SPREAD and set(SHIPPED_MODEL.live_spread) == {"MPO"}
+    assert "live event's last round MPO 0.74" in SHIPPED_MODEL.signature()
+    assert SHIPPED_MODEL.bundle("MPO") == replace(SHIPPED_MODEL, live_spread=None).bundle("MPO")   # the browser draws nothing live
+
+
+def test_the_narrower_live_spread_is_only_what_is_left_of_an_mpo_event():
+    off = scoremodel.MODEL_2026
+    on = replace(off, live_spread={"MPO": 0.74})
+    rated, left = np.full(7, 1010.0), np.array([4.0, 3.0, 2.0, 1.0, 0.5, 1 / 18, 0.0])
+    ask = lambda m, div: m.remaining(div, rated, 1000.0, left)
+    (mean, sd), (was_mean, was) = ask(on, "MPO"), ask(off, "MPO")
+    assert (mean == was_mean).all() and sd[-1] == 0
+    np.testing.assert_allclose((sd[:-1] / was[:-1]) ** 2, [1, 1, 0.87, 0.74, 0.74, 0.74])
+    np.testing.assert_array_equal(ask(on, "FPO"), ask(off, "FPO"))
+    np.testing.assert_array_equal(on.spread("MPO", rated, 1.0), off.spread("MPO", rated, 1.0))   # not started
+
+
+def test_the_narrower_live_spread_moves_only_the_event_in_progress(tiny_world, monkeypatch):
+    seen, real = {}, scoremodel.scores
+
+    def watched(rng, shape, expected, spread, *a, **k):
+        seen.setdefault(sys._getframe(1).f_code.co_name, []).append(np.array(spread, float))
+        return real(rng, shape, expected, spread, *a, **k)
+    monkeypatch.setattr(scoremodel, "scores", watched)
+    _use(monkeypatch)
+    off, was = _sim(tiny_world), seen.copy()
+    seen.clear()
+    _use(monkeypatch, live_spread={"MPO": 0.74})
+    on = _sim(tiny_world)
+    assert was.keys() == seen.keys()
+    for name in was:
+        same = all((a == b).all() for a, b in zip(was[name], seen[name]))
+        assert same == (name != "_draw_singles"), name
+    leader = lambda res: max(p["win"] for p in res.live_stats[tiny_world.live_tid].values())
+    assert leader(on) > leader(off)
+
+
+def test_with_a_lie_known_the_rest_of_the_round_is_narrower_too():
+    standing = scoremodel.Standing.of(1, {0: (0.4, 0.3, 0.5)})
+    ask = lambda **k: replace(scoremodel.MODEL_2026, lies=True, **k).remaining("MPO", np.array([1000.0]), 1000.0, np.array([0.5]), standing)[1][0] ** 2
+    assert (ask(live_spread={"MPO": 0.74}) - 0.3) / (ask() - 0.3) == pytest.approx(0.74)
+
+
+def test_a_skew_of_nothing_changes_nothing(tiny_world, world, monkeypatch):  # noqa: F811
+    _use(monkeypatch, skew={"MPO": 0.0, "FPO": 0.0})
+    assert _sim_digest(_sim(tiny_world)) == GOLDEN_SIM
+    assert _proj_digest(_proj(world)) == GOLDEN_PROJ
+
+
+def test_the_lab_grades_a_skewed_model_as_skewed():
+    from dgpt.lab import backtest, models, tails
+    from tests.test_lab import _season
+    e = _season(n_events=3)[-1]
+    p = models.Shipped("x", "x", (), model=replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})).predict(e)
+    plain = models.Prediction(p.mu, p.sd)
+    lean, normal = (backtest._grade(e, q, np.random.default_rng(1)) for q in (p, plain))
+    z = (e.score - e.score.mean() - e.rounds * p.mu) / (p.sd * np.sqrt(e.rounds))
+    assert np.allclose(lean["ll_each"] - normal["ll_each"],
+                       tails.loglik(z, "skewed", p.skew) - tails.loglik(z, "normal", 0.0), atol=1e-4)
+    assert lean["winner"] != normal["winner"]
 
 
 def test_the_suite_runs_the_2026_model_unless_asked():

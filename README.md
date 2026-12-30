@@ -27,7 +27,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   model is fitted on every tour event from 2022 to 2026, against the ratings
   players held at the time: about 6.2 rating points equal one stroke per round
   in MPO (7.3 in FPO), with a 4.5-stroke event-level round spread, narrower for
-  higher-rated players and wider for lower-rated ones. Each player is drawn
+  higher-rated players and wider for lower-rated ones, and bad weeks that run
+  further than good ones (`notes/LAB_TAILS.md`). Each player is drawn
   at a *model rating*: their rating,
   moved by part of how far they have beaten or trailed it at tour events in
   the last six months, since PDGA ratings lag, or against a rating that has
@@ -52,7 +53,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   against the real entry list); 2027's is added once one is listed.
 - **Live events, modeled mid-round.** During play, each player's current
   score is locked in and only their remaining holes are simulated, so odds
-  track the actual tournament instead of resetting to priors.
+  track the actual tournament instead of resetting to priors. In MPO those holes
+  get less luck than their share of a whole event (`notes/LAB_LIVESPREAD.md`).
 - **The live race, kept as a series.** The simulation answers "who wins this
   tournament" every time it runs; those answers are now recorded, so the
   **Event odds** tab draws every contender's win probability through the event

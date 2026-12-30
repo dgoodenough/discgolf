@@ -168,7 +168,7 @@ def simulate(division: str, evs, ids: list[int], rating: np.ndarray, model, play
             here = plays(k, c, start)
             avg = (here * rating).sum(axis=1) / np.maximum(here.sum(axis=1), 1)
             s = scoremodel.scores(rng, (c, n), model.expected(division, rating[None, :], avg[:, None], e.rounds),
-                                  model.spread(division, rating, e.rounds), levels, e.rounds)
+                                  model.spread(division, rating, e.rounds), levels, e.rounds, model.lean(division))
             place = postseason.rank_of(-np.where(here, s, np.inf), rows, n)
             places.append(np.where(here, place, 0))
         out.append(_ranks(_season_points(division, evs, places), rng))

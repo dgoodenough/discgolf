@@ -4,12 +4,12 @@ import "./globals.mjs";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { bundle, seed } from "./bundles.mjs";
-import { cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, replay, roundSd, seasonPart } from "../../docs/js/sim.js";
+import { below, cardEvent, cardMove, cardOdds, cardSeason, DROP_CLASSES, dropIn, dropInPrep, eventProj, expected, noise, replay, roundSd, seasonPart } from "../../docs/js/sim.js";
 
 beforeEach(() => seed(7));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} against ${b}`);
 
-for (const [name, { meta, rows }] of Object.entries(bundle("model.json"))) {
+for (const [name, { meta, rows, below: chances }] of Object.entries(bundle("model.json"))) {
   test(`the score model is scoremodel.py's (${name})`, () => {
     for (const r of rows) {
       const at = `rating ${r.rating}, ${r.rounds} rounds`;
@@ -19,9 +19,23 @@ for (const [name, { meta, rows }] of Object.entries(bundle("model.json"))) {
       const part = seasonPart(meta, sd, r.rounds, 1);
       near(part.shift, r.season, 1e-9, `season, ${at}`);
       near(Math.hypot(part.shift, part.sd), r.spread, 1e-9, `season and event together, ${at}`);
+      if (meta.skew) near(part.skew * part.sd, Math.min(meta.skew * r.spread, 0.95 * part.sd), 1e-9, `lean, ${at}`);   // scoremodel.MAX_SKEW
+      else assert.equal(part.skew, 0);
     }
+    const at = below(meta.skew || 0);
+    for (const [x, p] of chances) near(at(x), p, 0.0004 + 0.02 * Math.min(p, 1 - p), `P(under ${x})`);
   });
 }
+
+test("a leaning draw keeps its average and spread, and matches its own odds", () => {
+  for (const k of [0, 0.5, 0.6, 0.95]) {
+    const n = 200000, x = Float64Array.from({ length: n }, () => noise(k));
+    const mean = x.reduce((s, v) => s + v, 0) / n;
+    near(mean, 0, 0.01, `mean at ${k}`);
+    near(x.reduce((s, v) => s + (v - mean) ** 2, 0) / n, 1, 0.02, `variance at ${k}`);
+    for (const t of [-2, -1, 0, 2]) near(x.filter((v) => v < t).length / n, below(k)(t), 0.004, `under ${t} at ${k}`);
+  }
+});
 
 for (const div of ["mpo", "fpo"]) {
   test(`${div}: somebody wins every kind of event, once`, () => {
@@ -95,7 +109,9 @@ for (const div of ["mpo", "fpo"]) {
       const at = `${p.name} ${JSON.stringify(t.settled)}`;
       assert.ok(Math.abs(t.p_any - p.p_any) > 0.08, `${at}: too small a change to test`);
       near(cardMove(p.p_any, was.any, now.any), t.p_any, 0.08, `a card, ${at}`);
-      near(cardMove(p.p_full, was.full, now.full), t.p_full, 0.06, `Full Tour Card, ${at}`);
+      // reads about 0.04 high for a player at everything, and
+      // the two simulations behind it are 0.015 apart by luck alone
+      near(cardMove(p.p_full, was.full, now.full), t.p_full, 0.08, `Full Tour Card, ${at}`);
       assert.deepEqual(cardOdds(season, t.settled), now, "the same clicks, the same answer");
     }
   });

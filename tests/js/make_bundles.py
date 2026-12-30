@@ -37,6 +37,7 @@ import pytest
 
 from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, poolnames, prizes, project, ratings, refresh, scoremodel,
                   season2027)
+from dgpt.lab import tails
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
 
@@ -316,6 +317,8 @@ def test_model():
                 expected = model.expected(div, ratings, 1000.0, rounds)
                 rows += [{"rating": float(r), "rounds": rounds, "expected": float(e), "spread": float(s),
                           "season": float(f)} for r, e, s, f in zip(ratings, expected, spread, felt)]
-            out[f"{name} {div}"] = {"meta": model.bundle(div), "rows": rows}
+            worse = tails.table("skewed", model.lean(div))[1]
+            out[f"{name} {div}"] = {"meta": model.bundle(div), "rows": rows, "below": [
+                [x, float(1 - np.interp(x, tails.GRID, worse))] for x in (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0)]}
     Path(OUT).mkdir(parents=True, exist_ok=True)
     (Path(OUT) / "model.json").write_text(json.dumps(out))

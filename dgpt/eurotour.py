@@ -336,4 +336,4 @@ def _scores(rng, division, rtg, field_avg, rounds, levels, c, part: slice) -> np
     model, r = scoremodel.LIVE, rtg[part]
     own = None if levels is None else scoremodel.Levels(levels.sd[part], levels.draw[:, part])
     return scoremodel.scores(rng, (c, r.size), model.expected(division, r[None, :], field_avg[:, None], rounds),
-                             model.spread(division, r, rounds), own, rounds)
+                             model.spread(division, r, rounds), own, rounds, model.lean(division))

@@ -3,6 +3,7 @@
 Every score the forecast simulates, whoever simulates it, is
 
     expected strokes against the field  +  spread x a standard normal draw
+    (or, with `skew`, a draw whose bad weeks run further than its good ones)
 
 and a score model is what answers the three questions in that line:
 
@@ -38,7 +39,7 @@ noise, so no event's odds move and every season's do.
 
 A live event asks one more question: `remaining`, the two above for the rounds
 still to play, given where a player's disc lies on the hole they are on
-(dgpt/lies.py). It answers differently only with `lies` switched on.
+(dgpt/lies.py). It answers differently only with `lies` or `live_spread` switched on.
 
 One thing a new kind of model must also do is reach the browser: `bundle()` is
 all docs/js/sim.js knows about it.
@@ -109,6 +110,21 @@ class ScoreModel:
                         the same all season instead of new every event: how
                         far they are from the rating held on the forecast date
                         (dgpt/lab/season.py). None: every event starts afresh
+    skew                {division: amount} how far a bad event runs past a good
+                        one: the share of an event's spread that is one-sided
+                        (`leaning`), same average, same spread. Singles events
+                        and the Cup, before they start (notes/LAB_TAILS.md) and
+                        over whatever a player has left once they have
+                        (notes/LAB_LIVETAILS.md); doubles and the play-in, which
+                        nobody has graded, stay normal. None: a normal
+    live_spread         {division: share} the variance over the last round of a
+                        live event, as a share of what `spread` says: rounds
+                        share a week, so what is left of an event varies less
+                        than its part of the whole (`easing`,
+                        notes/LAB_LIVESPREAD.md). A division left out keeps
+                        `spread`, and so does an event with three rounds or more
+                        to go, so nothing moves when one starts. `form` splits
+                        week from luck itself and does not use it. None: `spread`
     """
     points_per_stroke: dict
     spread_level: float
@@ -118,6 +134,8 @@ class ScoreModel:
     form: dict | None = None
     signals: dict | None = None
     season_share: dict | None = None
+    skew: dict | None = None
+    live_spread: dict | None = None
 
     # ------------------------------------------------- the three questions
 
@@ -168,6 +186,11 @@ class ScoreModel:
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
 
+    def lean(self, division: str, cls: str | None = None) -> float:
+        """What to hand `scores` as `skew` for an event of class `cls`, whole or
+        in progress. Doubles never lean, paired up yet or not."""
+        return 0.0 if self.skew is None or cls == "doubles" else self.skew[division]
+
     def season_levels(self, rng: np.random.Generator, division: str, ratings, sims: int) -> "Levels | None":
         """How much better or worse than their rating each player is in each of
         `sims` seasons. None when the model has no such thing."""
@@ -190,7 +213,7 @@ class ScoreModel:
         they are having, and what is left is that much less uncertain.
         """
         if self.form is None or form is None:
-            week, spread_over = 0.0, lambda r: self.spread(division, ratings, r)
+            week, spread_over = 0.0, lambda r: self.spread(division, ratings, r) * self._easing(division, r)
         else:
             week, spread_over = self._week(division, ratings, form)
         expected, spread = self.expected(division, ratings, field, rounds) + week * rounds, spread_over(rounds)
@@ -201,6 +224,10 @@ class ScoreModel:
         with_lie = standing.to_par + self.expected(division, ratings, field, left) + week * left
         spread_lie = np.sqrt(spread_over(rest) ** 2 + standing.variance)
         return np.where(standing.known, with_lie, expected), np.where(standing.known, spread_lie, spread)
+
+    def _easing(self, division: str, rounds):
+        share = (self.live_spread or {}).get(division)
+        return 1.0 if share is None else easing(share, rounds)
 
     def _week(self, division: str, ratings, form: Form):
         """(strokes a round each player's week is worth, their spread over r rounds).
@@ -251,6 +278,11 @@ class ScoreModel:
                 f"{d} " + "/".join(f"{n} {w:g}" for n, w in self.signals[d].items()) for d in DIVISIONS))
         if self.season_share is not None:
             parts.append("season-long share of the spread " + "/".join(f"{self.season_share[d]:g}" for d in DIVISIONS))
+        if self.skew is not None:
+            parts.append("skewed " + "/".join(f"{self.skew[d]:g}" for d in DIVISIONS))
+        if self.live_spread is not None:
+            parts.append("variance of a live event's last round " + ", ".join(
+                f"{d} {self.live_spread[d]:g}" for d in DIVISIONS if d in self.live_spread))
         if self.lies:
             parts.append("lies on the hole in play")
         if self.form is not None:
@@ -265,6 +297,8 @@ class ScoreModel:
             out["sd_shape"] = self.spread_shape[division]
         if self.season_share is not None:
             out["season_share"] = self.season_share[division]
+        if self.skew is not None:
+            out["skew"] = self.skew[division]
         return out
 
     def notes(self) -> list[str]:
@@ -284,6 +318,9 @@ class ScoreModel:
         if self.season_share is not None:
             out.append("Today's ratings are all a forecast has for events months away: each simulated season "
                        "makes every player a little better or worse than today's rating throughout.")
+        if self.skew is not None:
+            out.append("Bad weeks run further from the forecast than good ones, as they have at tour "
+                       "events since 2022.")
         return out
 
 
@@ -297,19 +334,44 @@ class Levels:
     draw: np.ndarray          # (sims, n) strokes a round, positive is worse
 
 
+MAX_SKEW = 0.95               # of the noise that is new at an event; 1 would be all one-sided
+
+
+def easing(share: float, rounds):
+    """What the spread over the `rounds` left of a live event is multiplied by: the
+    root of `share` for a round or less, up to 1 at three rounds, where spread_level
+    was fitted, and past it."""
+    return np.sqrt(share + (1 - share) * (np.clip(rounds, 1.0, FORM_ROUNDS) - 1) / (FORM_ROUNDS - 1))
+
+
+def leaning(rng: np.random.Generator, shape, amount) -> np.ndarray:
+    """Draws with mean 0 and standard deviation 1 that lean toward the high, bad
+    side: a normal plus an exponential, `amount` the standard deviation of the
+    exponential. 0 is a normal."""
+    return np.sqrt(1 - np.square(amount)) * rng.normal(0.0, 1.0, shape) + amount * (rng.standard_exponential(shape) - 1.0)
+
+
 def scores(rng: np.random.Generator, shape: tuple, expected, spread,
-           levels: Levels | None = None, rounds=0.0) -> np.ndarray:
+           levels: Levels | None = None, rounds=0.0, skew: float = 0.0) -> np.ndarray:
     """Simulated totals: `expected` plus normal noise of `spread`.
 
     With `levels`, the part of that noise a player carries all season comes
     from there, over the `rounds` being drawn, and the rest is new; `spread`
     stays the standard deviation of the two together.
+
+    With `skew` (ScoreModel.lean), the total leans by that amount. A player's
+    season is a normal, so the part new at the event leans enough more for both.
     """
-    noise = rng.normal(0.0, 1.0, shape)
-    if levels is None:
-        return expected + noise * spread
-    felt = np.minimum(rounds, np.sqrt(1 - OWN_NOISE) * spread / np.maximum(levels.sd, 1e-9))
-    return expected + levels.draw * felt + noise * np.sqrt(np.square(spread) - np.square(levels.sd * felt))
+    own = spread
+    if levels is not None:
+        felt = np.minimum(rounds, np.sqrt(1 - OWN_NOISE) * spread / np.maximum(levels.sd, 1e-9))
+        own = np.sqrt(np.square(spread) - np.square(levels.sd * felt))
+        expected = expected + levels.draw * felt
+    if not skew:
+        return expected + rng.normal(0.0, 1.0, shape) * own
+    # nothing left to play is no spread, and a score that is simply known
+    amount = np.minimum(MAX_SKEW, skew * spread / np.where(own > 0, own, 1.0))
+    return expected + leaning(rng, shape, amount) * own
 
 
 # ------------------------------------------------------------------ the models
@@ -329,6 +391,14 @@ SHAPE_2026 = {
     "FPO": {"center": 945.0, "a": 1.0143, "b": -0.003128, "lo": 0.845, "hi": 1.273},
 }
 
+# Bad weeks run further than good ones (notes/MODEL_IDEAS.md §15): event and Win Cup
+# odds move from longshots to favorites. `python -m dgpt.lab.tails`, on 2022-2026.
+SKEW = {"MPO": 0.6, "FPO": 0.5}
+
+# Less luck in the holes left of a live event (§13). MPO only: in FPO it improves
+# scores and not winner odds. `python -m dgpt.lab.livespread`, on 2022-2026.
+LIVE_SPREAD = {"MPO": 0.74}
+
 # What the forecast runs (notes/MODEL_IDEAS.md §2-§3 and §8 have the grades).
 # Changes from 2026's model, each graded on the ratings players held at the time
 # and fitted on 2022-2026 but for the spread's shape:
@@ -341,11 +411,17 @@ SHAPE_2026 = {
 #   for 2027, a stroke worth 6.2 rating points in MPO (notes/LAB_CORE.md)
 #   for 2027, a season-long share of the spread: seasons fitted alone run from 0.15
 #   to 0.21 in MPO and 0.23 to 0.30 in FPO (notes/LAB_SEASON.md)
+#   for 2027, the skewed draw, and in MPO the narrower spread in live events
 LIVE = replace(MODEL_2026, points_per_stroke={"MPO": 6.2, "FPO": 7.3}, spread_level=4.5,
-               spread_shape=SHAPE_2026, lag=record.WEIGHT, signals=signals.WEIGHT, season_share={"MPO": 0.19, "FPO": 0.27})
+               spread_shape=SHAPE_2026, lag=record.WEIGHT, signals=signals.WEIGHT, season_share={"MPO": 0.19, "FPO": 0.27},
+               skew=SKEW, live_spread=LIVE_SPREAD)
 #
 # Built, graded and switched off: `lies`, the throws made on the hole in play
 # (dgpt/lies.py, notes/MODEL_IDEAS.md §4). To turn it on, add lies=True above.
 
-# Every model the lab grades by name. LIVE has to be one of them.
-MODELS = {"2026": MODEL_2026, "live": LIVE}
+# LIVE with every total drawn from a normal again: what the lean is worth, in the lab.
+NORMAL = replace(LIVE, skew=None)
+
+# Every model the lab grades by name. LIVE has to be one of them. (`live_spread`
+# moves only events in progress, which `python -m dgpt.lab` does not grade.)
+MODELS = {"2026": MODEL_2026, "live": LIVE, "normal": NORMAL}
