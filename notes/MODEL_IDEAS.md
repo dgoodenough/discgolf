@@ -1536,6 +1536,40 @@ mid-event would move that event's odds, so do it between events.
 Gannon Buhr 46.6% / 52.1%, Eveliina Salonen 23.7% / 25.3%, and everyone under 1% together 16.1% / 11.6% MPO and
 6.6% / 5.2% FPO. No. 1 seeds move by 0.8 points at most, Cup chances by 1.7. It takes no longer to run.
 
+## 16. Every part beside the others (2026-12-30)
+
+**Status:** studied; the trimming it points to is not made. The owner's question: with this much added, is anything
+counted twice or fitted to noise? [LAB_FACTORS.md](LAB_FACTORS.md), `python -m dgpt.lab.factors`: every number refitted
+from nothing without the season it is graded on, each part alone and last in, beside 200 random traits put
+through the same fit.
+
+- **Not overfitted as a whole.** What the full model gains over a bare one (rating, one stroke value, one spread) on
+  seasons it never saw is 95% of what it gains on the ones it was fitted on in MPO and 92% in FPO. Fitted only on
+  earlier seasons, 95% and 82%.
+- **Score accuracy is where the gain is.** +0.048 a player at the event in MPO and +0.050 in FPO; 2.3 and 4.8
+  points more of the variance explained months ahead.
+- **Cup odds are better, and mostly not from the ratings.** The log loss of making the points cut falls 17% MPO and 32% FPO
+  from 2026's model. Over half of what the full model gains over the bare one is the season-long share (graded at its
+  shipped value, which has seen every season). Absences add 5 and 15 on top, from the end of the season before.
+  Players leaving for good adds nothing that shows.
+- **Event winners are not picked measurably better.** The change from 2026's model is +0.033 [-0.053, +0.120] MPO and
+  +0.013 [-0.081, +0.099] FPO: 114 winners a division cannot show a gain this size, or rule one out. The MPO
+  odds are better matched to what happened: favorites were expected to win 32.2 and won 31, where 2026's model had
+  26.5 against 29. FPO's favorites won more than any version expected (42.5 against 37.7).
+- **Winning the Cup cannot be graded** (five a division). What moves it most is what to be careful of: on the
+  2027 forecast, taking out the spread by rating costs Gannon Buhr 9 points of 52, the skew 6, age 5.
+- **Dead weight.** Last in, these do no better than a random trait. Both divisions: long game against putting, and the
+  par-4 record. MPO: the PDGA number (age has it). FPO: age (the PDGA number has it), the premium (the lag and the
+  number have it), the trend, and the untested rating (the course and the number have it).
+- **A trimmed model does as well.** Parts chosen without the season being graded: MPO -0.0004 and 0.0000 for the
+  full model over it; FPO -0.0001 at the event and -0.0028 [-0.0044, -0.0012] months ahead, so trimmed is a little
+  better. The same parts were chosen every time but for course difficulty and the stroke in MPO and the premium in
+  FPO. On the 2027 forecast trimming moves MPO Cup chances by 2 points at most and FPO's by 5, Salonen's Win Cup
+  from 24% to 22%.
+
+The spread by rating is the one part with a mark against it: it gains clearly on scores in both divisions and slightly
+hurts MPO's Cup cut (-2.5 [-5.6, -0.4]), one interval in some thirty, so watched rather than changed.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

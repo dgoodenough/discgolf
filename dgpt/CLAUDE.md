@@ -312,7 +312,8 @@ place a change to what ties a player's events together shows
 (`notes/LAB_SEASON.md`). `lab/tails.py` grades the shape of the draw itself
 (`notes/LAB_TAILS.md`), and `lab/livetails.py` the same over the holes left in
 an event in progress, on `formreplay`'s replay (`notes/LAB_LIVETAILS.md`); `lab/livespread.py` grades how wide that
-draw is (`notes/LAB_LIVESPREAD.md`). `lab/holes.py` reads every hole of every card: what a hole
+draw is (`notes/LAB_LIVESPREAD.md`). `lab/factors.py` refits the whole model without each part in
+turn, to find duplicates and overfitting (`notes/LAB_FACTORS.md`). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
