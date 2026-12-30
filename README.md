@@ -83,7 +83,9 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   calibration), on the **Scorecard** tab or with `python -m dgpt.evaluate`.
 - **A EuroTour projection, clearly labelled as a guess.** The **EuroTour** tab
   projects the 2027 EuroTour from the announcement, today's ratings and 2026's
-  attendance rates; see [what it assumes](#the-experimental-tabs) below.
+  attendance rates; see [what it assumes](#the-experimental-tabs) below. Its
+  rows open to a what-if too: decide which events a player enters and their
+  Tour Card odds follow.
 - **And one for a player who doesn't exist.** The **What if** tab drops an
   invented player into the projected 2027 field: set a rating and how many
   DGPT, DGPT+, major and JomezPro events they enter, and their odds are

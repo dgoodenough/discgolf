@@ -11,7 +11,8 @@
 
 import { $, agoText, bust, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, state, updatedAt } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
-import { playerLink, probClass, sparkCell, wireSparkTips } from "./cells.js";
+import { placeTag, playerLink, probClass, sparkCell, wireSparkTips } from "./cells.js";
+import { cardEvent, cardMove, cardOdds, cardSeason } from "./sim.js";
 
 /* ==========================================================================
    AN EXPERIMENTAL TAB
@@ -37,7 +38,6 @@ const PROJ_VIEWS = {
     kicker: "2027 DGPT EuroTour Projection",
     h1: "Who earns a 2028 Tour Card?",
     lede: "Projected from the announced 2027 EuroTour schedule",
-    warn: "Highly experimental",
     caveat: "No results · a partial field · displacement not modelled",
     banner: `Nothing here has been played. The calendar is real, but every result, field
       and points total below is simulated from today's ratings and <b>last season's
@@ -218,40 +218,82 @@ function projCols(d) {
   ];
 }
 
-/* Expanded row: the season this player is projected to play. The forecast
-   tab's expander answers "what have they banked and what if they skip X";
-   here there is nothing banked and no what-if worth offering, so the useful
-   question is the one attendance actually decides — which events is the model
-   sending them to, and what is each worth. */
-function projDetailHtml(p, d) {
-  const byEi = {};
-  for (const e of d.schedule) if (e.ei != null) byEi[e.ei] = e;
-  const rows = p.att.map((a, i) => {
-    const e = byEi[i];
-    if (!e) return "";
-    return `<tr class="${a < 0.5 ? "not-att" : ""}">
-      <td class="ev-date">${projDates(e.start, e.end)}</td>
-      <td>${e.short}</td>
-      <td>${PROJ_CLS_LABEL[e.cls] || e.cls}</td>
-      <td class="num ${probClass(a)}">${fmtPct(a)}</td>
-    </tr>`;
+/* Expanded row: the what-if, as on the forecast tab. Which events the model
+   sends them to, what each is worth if they play it, and boxes to decide for
+   them.
+
+   One difference from the forecast's: there a season's events are mostly
+   settled by registration, and here most are a coin weighted by last season. So
+   a box only settles its own event, and the events nobody has touched keep the
+   chance in the Plays column. */
+function projDetailHtml(p, d, season) {
+  const rows = season.events.map((e, ei) => {
+    const s = cardEvent(season, ei);
+    return `<tr>
+      <td><input type="checkbox" class="wf-box" data-ei="${ei}" aria-label="Plays ${e.short}"></td>
+      <td>${e.short} <span class="chip" ${tipAttrs(d.meta.categories[e.et_cat].label)}>Cat ${e.et_cat}</span>
+        <span class="ev-date">${projDates(e.start, e.end)}</span></td>
+      <td class="num wf-plays"></td>
+      <td class="num dim">${Math.round(s.p10)}${placeTag(s.pl90)}</td>
+      <td class="num">${Math.round(s.p50)}${placeTag(s.pl50)}</td>
+      <td class="num">${Math.round(s.p90)}${placeTag(s.pl10)}</td>
+      <td class="num ${s.win >= 0.1 ? "pos" : "dim"}">${fmtPct(s.win)}</td></tr>`;
   }).join("");
-  const extra =
-    `<div><p class="band">Season shape</p>
-        <p class="hint">Full Tour Card ${fmtPctExact(p.p_full)} · EuroTour Card
-          ${fmtPctExact(p.p_card)} · either ${fmtPctExact(p.p_any)} · wins the
-          EuroTour ${fmtPctExact(p.p_first)}</p></div>`;
-  return `<div class="detail-grid">
-    <div>
-      <p class="band">Projected attendance</p>
-      <table class="table-ledger detail-tbl"><thead><tr>
-        <th>Dates</th><th>Event</th><th>Type</th><th class="num">Plays</th>
+  const stat = (key, label, v) => `<span class="stat" data-odds="${key}"></span>
+    <span class="stat-label">${label} <span class="dim">(model ${fmtPct(v)})</span></span>
+    <span class="wf-swing" data-swing="${key}"></span>`;
+  return `<p class="exact-odds">Unrounded: A card <b>${fmtPctExact(p.p_any)}</b> · Full Tour Card
+      <b>${fmtPctExact(p.p_full)}</b> · EuroTour Card <b>${fmtPctExact(p.p_card)}</b> · Wins it
+      <b>${fmtPctExact(p.p_first)}</b></p>
+    <div class="detail-grid"><div>
+      <div class="band">What-if — tick the events they'll play; projected points if they do</div>
+      <table class="table-ledger detail-tbl wf-tbl"><thead><tr>
+        <th></th><th>Event</th><th class="num" ${tipAttrs(`Chance they play, from how often they played ${d.meta.base_season}'s European tour stops. "yes" or "no" once you decide`)}>Plays</th>
+        <th class="num" ${tipAttrs("10th-percentile points: a bad week")}>10th</th><th class="num">Med</th><th class="num">90th</th>
+        <th class="num" ${tipAttrs("Chance of winning the event")}>Win%</th>
       </tr></thead><tbody>${rows}</tbody></table>
-      <p class="hint">${p.exp_starts.toFixed(1)} starts projected, from how often
-        they played ${d.meta.base_season}'s European tour stops.</p>
-    </div>
-    ${extra}
-  </div>`;
+      <div class="wf-scenario">
+        ${stat("any", "A card", p.p_any)}
+        ${stat("full", "Full Tour Card", p.p_full)}
+        <button class="btn" data-wf="all">plays them all</button>
+        <button class="btn" data-wf="reset">reset to model</button>
+      </div>
+      <p class="hint">A click settles that event. The rest keep the chance under Plays, even
+        when ticked. Best ${d.meta.pools.map((x) => `${x.keep} in category ${x.cats[0]}`).join(", ")} count.</p>
+    </div></div>`;
+}
+
+function wireCards(detail, p, season) {
+  const boxes = [...detail.querySelectorAll(".wf-box")];
+  const model = cardOdds(season);
+  let settled = {};
+  const show = () => {
+    for (const box of boxes) {
+      const ei = +box.dataset.ei, tr = box.closest("tr"), plays = tr.querySelector(".wf-plays");
+      box.checked = settled[ei] ?? p.att[ei] >= 0.5;
+      tr.classList.toggle("not-att", !box.checked);
+      plays.textContent = ei in settled ? (settled[ei] ? "yes" : "no") : fmtPct(p.att[ei]);
+      plays.classList.toggle("pos", settled[ei] === true);
+    }
+    const now = Object.keys(settled).length ? cardOdds(season, settled) : model;
+    for (const [key, was] of [["any", p.p_any], ["full", p.p_full]]) {
+      const v = cardMove(was, model[key], now[key]), by = v - was;
+      const stat = detail.querySelector(`[data-odds="${key}"]`), swing = detail.querySelector(`[data-swing="${key}"]`);
+      stat.textContent = fmtPct(v);
+      stat.className = `stat ${probClass(v)}`;
+      swing.textContent = Math.abs(by) < 0.01 ? "" : `${by > 0 ? "▲ +" : "▼ −"}${Math.round(Math.abs(by) * 100)}%`;
+      swing.className = `wf-swing ${by > 0 ? "pos" : "neg"}`;
+    }
+  };
+  for (const box of boxes) {
+    box.addEventListener("change", () => { settled[box.dataset.ei] = box.checked; show(); });
+  }
+  detail.querySelector("[data-wf=all]").addEventListener("click", () => {
+    settled = Object.fromEntries(boxes.map((b) => [b.dataset.ei, true]));
+    show();
+  });
+  detail.querySelector("[data-wf=reset]").addEventListener("click", () => { settled = {}; show(); });
+  show();
 }
 
 function projToggleDetail(tr, d) {
@@ -266,9 +308,13 @@ function projToggleDetail(tr, d) {
   detail.className = "detail";
   const td = document.createElement("td");
   td.colSpan = tr.children.length;
-  td.innerHTML = projDetailHtml(p, d);
+  // a bundle from before the what-if has no lines to play against
+  const season = d.meta.lines ? cardSeason(d, p) : null;
+  td.innerHTML = `<div class="detail-inner">${season ? projDetailHtml(p, d, season)
+    : '<p class="hint">The what-if for this player arrives with the next daily refresh.</p>'}</div>`;
   detail.appendChild(td);
   tr.after(detail);
+  if (season) wireCards(detail, p, season);
 }
 
 /* ---------- the view ---------- */
@@ -300,7 +346,6 @@ async function renderProjection(view) {
       `top ${m.full_cards} take a Full Tour Card, top ${m.card_through} a EuroTour Card`;
   }
   $("#stakes-line").innerHTML =
-    `<span class="exp-chip">${view.warn}</span> ` +
     `${m.roster_size} ${state.div.toUpperCase()} players simulated through ` +
     `${d.schedule.length} announced events`;
 
@@ -337,7 +382,7 @@ async function renderProjection(view) {
       <table class="table-ledger" id="proj-${view.view}-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
     </div>
     <p class="dim" style="font-size:.75rem;margin-top:6px">${rows.length} of ${m.roster_size}
-      players shown · click a column to sort · click a row for their projected schedule ·
+      players shown · click a column to sort · click a row for a what-if ·
       tap or hover a sparkline for exact odds.</p>`;
 
   el.querySelectorAll("th.sortable").forEach((th) =>

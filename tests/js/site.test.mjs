@@ -279,13 +279,40 @@ visit("a phone: players on the first screen, tabs behind More, tips on a tap", "
   assert.ok(first.y + first.height < PHONE.viewport.height, `the first player is ${Math.round(first.y)}px down`);
   assert.equal(await page.locator("[data-view=whatif]").isVisible(), false);
   await go(page, "whatif");
-  const bid = await page.locator('[data-key="p_cut"] .wi-tile-v').innerText();
-  assert.ok(parseFloat(bid) > 15 && parseFloat(bid) < 85, `it starts on the bubble, not at ${bid}`);
+  const [, who] = /starts from (.+)'s projected/.exec(await page.innerText("#view-whatif"));
+  const bid = bundle("preseason/2027_mpo.json").players.find((p) => p.name === who).p_cut;
+  assert.ok(bid > 0.3 && bid < 0.7, `it starts from ${who}, whose Auto Bid is ${bid}, not from the bubble`);
   assert.match(await page.locator('[data-key="winnings"] .wi-tile-v').innerText(), /^\$[\d,]+$/);
   assert.match(await page.innerText("#view-more"), /What if/);
-  await page.locator("#view-whatif [data-tip]").first().tap();
+  // clear of the screen's edge first: a tap that has to scroll there closes what it opened
+  const mark = page.locator("#view-whatif [data-tip]").first();
+  await mark.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(100);
+  await mark.tap();
   assert.ok(await page.locator("#spark-tip").isVisible(), "the explanation did not open");
   assert.ok((await page.innerText("#spark-tip")).length > 10);
+});
+
+visit("a EuroTour row plays what-if", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(`${url}#mpo/euro`);
+  const p = bundle("preseason/et_mpo.json").players.find((q) => q.p_any < 0.6);
+  await page.click(`#proj-euro-table tr[data-pdga="${p.pdga}"] td >> nth=0`);
+  const odds = async () => parseFloat((await page.innerText("[data-odds=any]")).replace(/[<>%]/g, ""));
+  const model = await odds();
+  assert.ok(Math.abs(model - 100 * p.p_any) < 1, `starts at ${model}, not the forecast's`);
+  assert.equal(await page.locator(".wf-box").count(), p.att.length);
+  await page.click("[data-wf=all]");
+  assert.equal(await page.locator(".wf-box:checked").count(), p.att.length);
+  assert.ok(await odds() > model + 5, "playing everything gained them nothing");
+  assert.match(await page.innerText("[data-swing=any]"), /▲/);
+  await page.click("[data-wf=reset]");
+  assert.equal(await odds(), model);
+  // the event they are likeliest to play, clicked until it says they don't
+  const ei = p.att.indexOf(Math.max(...p.att)), plays = page.locator(".wf-plays").nth(ei);
+  assert.match(await plays.innerText(), /%/);
+  for (let i = 0; i < 2 && await plays.innerText() !== "no"; i++) await page.click(`.wf-box[data-ei="${ei}"]`);
+  assert.equal(await plays.innerText(), "no");
+  assert.ok(await odds() < model, "staying home cost them nothing");
 });
 
 visit("What if follows its sliders", "preseason", DESKTOP, async (page, url) => {

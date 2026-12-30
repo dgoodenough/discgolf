@@ -15,7 +15,8 @@ writes today, and a field renamed on either side of the seam fails here.
     playoffs    everything through the first playoff banked
 
 `dropin.json` is an invented player simulated inside the full field, for the
-test that holds the What-if tab to it.
+test that holds the What-if tab to it. `cards.json` is the same for the
+EuroTour rows' what-if: real players made to play, or skip, some events.
 
 `model.json` is the score model's own answers, for the test that holds the
 browser's copy of it (docs/js/sim.js) to dgpt/scoremodel.py.
@@ -130,6 +131,8 @@ def test_preseason(tmp_path, monkeypatch, fake_api, season_2027):
     _keep("preseason")
     with monkeypatch.context() as patch:
         (Path(OUT) / "dropin.json").write_text(json.dumps(_dropped_in(patch)))
+    with monkeypatch.context() as patch:
+        (Path(OUT) / "cards.json").write_text(json.dumps(_made_to_play(patch)))
 
 
 def _dropped_in(patch) -> dict:
@@ -173,6 +176,49 @@ def _dropped_in(patch) -> dict:
             found[div.lower()].append({
                 "rating": at["rating"], "mean_pts": float(res.mean_points[i]), "mean_rank": float(res.mean_rank[i]),
                 "p_cut": float(res.p_cut[i]), "p_champ": float(res.p_champ[i]), "p_cup_win": float(res.p_cup_win[i])})
+    return found
+
+
+def _made_to_play(patch) -> dict:
+    """What a click in a EuroTour row estimates, simulated outright: one player
+    in the race for a card, settled at some events and as forecast at the rest."""
+    now, attendance, paths = {}, project._attendance, availability.paths
+
+    def enters(spec, evs, roster, *rest):
+        out = attendance(spec, evs, roster, *rest)
+        now["i"] = [r["pdga_number"] for r in roster].index(now["pdga"])
+        for ei, plays in now["settled"].items():
+            out[ei, now["i"]] = plays
+        return out
+
+    class Fit:
+        def __init__(self, absences, i):
+            self.absences, self.i, self.gone = absences, i, absences.gone
+
+        def draw(self, rng, c):
+            out = self.absences.draw(rng, c)
+            for ei in now["settled"]:
+                out[ei][:, self.i] = False
+            return out
+
+    def absent(reading, pdga, *rest, **kw):
+        found = paths(reading, pdga, *rest, **kw)
+        return Fit(found, pdga.index(now["pdga"])) if now["pdga"] in pdga else found
+
+    patch.setattr(project, "_attendance", enters)
+    patch.setattr(availability, "paths", absent)
+    found = {}
+    for div in ("mpo", "fpo"):
+        table, sched = refresh.projection_base(div.upper(), [], [])
+        players = json.loads((export.DOCS_DATA / f"et_{div}.json").read_text())["players"]
+        racing = sorted(players, key=lambda p: abs(p["p_any"] - 0.5))
+        found[div] = []
+        for p, settled in ((racing[0], {2: False, 5: False}), (racing[1], dict.fromkeys(range(9), True))):
+            now.update(pdga=p["pdga"], settled=settled)
+            res = project.run(season2027.EUROTOUR, div.upper(), table, sched, n_sims=4000)
+            i = now["i"]
+            found[div].append({"pdga": p["pdga"], "settled": settled, "p_full": float(res.p_full[i]),
+                               "p_any": float(res.p_full[i] + res.p_card[i])})
     return found
 
 

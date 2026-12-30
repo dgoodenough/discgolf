@@ -325,8 +325,7 @@ async function renderWhatIf() {
       `${DRAWS.toLocaleString()} seasons per move · top ${m.cut} of ${m.field_size} ` +
       `qualify on points`;
   }
-  $("#stakes-line").innerHTML = `<span class="exp-chip">Highly experimental</span> ` +
-    `one invented ${m.division} player against ${m.roster_size} real ones`;
+  $("#stakes-line").innerHTML = `one invented ${m.division} player against ${m.roster_size} real ones`;
 
   el.innerHTML = `
     <div class="exp-banner">
