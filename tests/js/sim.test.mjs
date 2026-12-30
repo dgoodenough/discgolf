@@ -106,10 +106,11 @@ for (const div of ["mpo", "fpo"]) {
       const season = cardSeason(d, p);
       d.schedule.forEach((e) => { won[e.ei] += p.att[e.ei] * cardEvent(season, e.ei).win; });
     }
+    // the page has the top of the table; the rest win now and then
+    const titles = new Set(d.players.map((p) => p.nat)).size;
     d.schedule.forEach((e) => {
-      if (e.cls === "et_nat") near(won[e.ei], new Set(d.players.map((p) => p.nat)).size, 0.12, e.short);
-      else if (e.outside) assert.ok(won[e.ei] < 1.06, `${e.short}: ${won[e.ei]}`);
-      else near(won[e.ei], 1, 0.06, e.short);
+      const most = e.cls === "et_nat" ? titles * 1.06 : 1.06;
+      assert.ok(won[e.ei] < most && won[e.ei] > (e.tour === "both" ? 0 : 0.6 * most), `${e.short}: ${won[e.ei]} of ${most}`);
     });
   });
 }

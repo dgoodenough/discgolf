@@ -301,10 +301,10 @@ try { var t = localStorage.getItem("theme");
   DGPT's own figure. Category 1 is the only place to bank 250, and only once:
   winning both the European Championships and the European Open is worth no
   more than winning one. Category 3 drops one result at most, a floor for a
-  player who can't travel. The announcement had three events there and counted
-  all three; the Latvian Open came later, and we assume three still count. The
-  2028 cards are published too: a Full Tour Card to the top 6 MPO / 3 FPO, a
-  EuroTour Card through 24th / 12th.</p>
+  player who can't travel. The Latvian Open joined
+  it later, and three results still count. The 2028 cards are published too: a
+  Full Tour Card for the first 6 MPO / 3 FPO without one, then a EuroTour Card
+  for the next 24 / 12.</p>
 
   <p><b>Assumed on the EuroTour tab.</b> Only each category's win value is
   published, so the rest of the curve is ours: the DGPT per-place curve, scaled
@@ -314,35 +314,40 @@ try { var t = localStorage.getItem("theme");
   weekend is modelled as parallel single-country fields (entry by citizenship
   or residence, one championship per player), with the smallest federations
   pooled into one regional championship so a lone entrant can't win a national
-  title unopposed every season.</p>
+  title unopposed every season. Every country is assumed to apply for points.</p>
 
-  <p><b>The EuroTour tab's real blind spot is its roster.</b> It holds only
-  players in the 2026 DGPT World Standings, the source of its ratings and
-  attendance rates. Europeans who play only domestic events are missing, and a
-  real EuroTour would have plenty of them. At the three stops open to the whole
-  tour — the European Open and both European Elite Series events — the model
-  adds an outside field drawn from the rest of the standings; nowhere else can
-  it. Read the table as how the players we can see would fare, not as the
-  field.</p>
+  <p><b>Who is in it.</b> The Europeans in the 2026 DGPT World Standings, plus
+  every other rated European who played one of Europe's A-Tiers, national
+  championships or DGPT stops in 2026. How often each turns up is estimated from
+  who came back from 2025 to 2026. At an A-Tier that is mostly the host
+  country's players, then better ones and those who played A-Tiers last year.
+  Nobody can be at a EuroTour event and a US stop on the same weekend. Players
+  new in 2027 aren't in it, and neither are players from outside Europe, who can
+  score points but not earn these cards.</p>
 
   <p><b>Everything else is the main forecast's model:</b> the same ratings,
   spread, good and bad seasons, long absences and players who don't come back,
-  for the outside field too. How hard the course is counts at the Turku Open and
+  for everyone. How hard the course is counts at the Turku Open and
   the three shared stops. The other events have none we can use: the tour has not
   played there since 2022, or, in Tampere, only as half of a two-course event.</p>
 
-  <p><b>Displacement is not modelled.</b> A European who already holds a Full
-  Tour Card through the DGPT standings passes their EuroTour Card down, and a
-  Full Tour Card winner may take a EuroTour Card instead. Both only push cards
-  <i>further down</i>, so for a player just outside a band these odds are a
-  floor.</p>
+  <p><b>Who gets a card.</b> Each EuroTour season is played along with the same
+  season on the DGPT, so we know who earns a Full Tour Card there: the top 90 MPO
+  / 45 FPO in the World Standings, a high finish at an event, or playing the 2026
+  or 2027 Cup. Those players pass their place in the EuroTour standings to the
+  next one, as the rules say, and so does anyone who starts no EuroTour A-Tier.
+  Played on the final 2026 standings, this gives the same nine Full Tour Cards the
+  DGPT gave. We read the rule as also passing on the EuroTour Card of a player who
+  wins a Full one through the EuroTour. Cards from the Q-Series, the amateur
+  majors and exemptions aren't modelled, nor is a player with a Full Tour Card
+  choosing a EuroTour Card instead.</p>
 
   <p><b>Open a EuroTour row to decide a player's season.</b> Tick or untick an
   event and their Tour Card odds follow. Events you leave alone keep the
   forecast's chance that they play. It replays that player's season in your browser
   against the points each card took in the forecast, with everyone else's
-  season left as it was. On 40 choices also run through the full simulation, the odds of a
-  card were 2 to 3 points off on average, and 6 at worst.</p>
+  season left as it was. On 70 choices also run through the full simulation, the odds of a
+  card were 1 to 2 points off on average, and 7 at worst.</p>
 
   <p><b>What if runs the 2027 projection backwards.</b> Set a rating and a number
   of DGPT, DGPT+, major and JomezPro starts, and it reports the forecast's
@@ -375,6 +380,7 @@ try { var t = localStorage.getItem("theme");
   <div class="band">Changelog</div>
   <table class="table-ledger">
     <tbody>
+      <tr><td class="changelog-date">Dec 30</td><td><b>The EuroTour has its full field, and its Tour Cards pass down.</b> About 600 men and 120 women who play in Europe but not in the DGPT World Standings are now in it. Before, a national championship was a handful of players. A European who earns a Full Tour Card on the DGPT now passes their EuroTour place to the next player, as the rules say, so cards reach much further down: the last one goes to about 56th in MPO and 31st in FPO. Players also need a EuroTour A-Tier start to get a card, and can't be at a US stop the same weekend.</td></tr>
       <tr><td class="changelog-date">Dec 30</td><td><b>EuroTour rows have a what-if.</b> Open a player, choose which events they play, and see their Tour Card odds change, along with what each event is worth to them.</td></tr>
       <tr><td class="changelog-date">Dec 30</td><td><b>What if and EuroTour lose their "Highly experimental" labels.</b> What each one assumes is still at the top of its tab.</td></tr>
       <tr><td class="changelog-date">Dec 29</td><td><b>What if estimates winnings.</b> A new Winnings figure: the season's average prize money for your rating and schedule, at what each place paid in 2026.</td></tr>

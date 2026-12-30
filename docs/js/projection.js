@@ -9,7 +9,7 @@
    the 2027 DGPT projection (data/2027_<div>.json). That projection had a table
    of its own here until the live forecast rolled to 2027 and said the same. */
 
-import { $, agoText, bust, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, state, updatedAt } from "./core.js";
+import { $, agoText, bust, flagEmoji, fmtDShort, fmtPct, fmtPctExact, fmtPts, ordinal, state, updatedAt } from "./core.js";
 import { tipAttrs } from "./tooltip.js";
 import { placeTag, playerLink, probClass, sparkCell, wireSparkTips } from "./cells.js";
 import { cardEvent, cardMove, cardOdds, cardSeason } from "./sim.js";
@@ -22,8 +22,8 @@ import { cardEvent, cardMove, cardOdds, cardSeason } from "./sim.js";
    the page has to say so before it says anything else.
 
    So the design rule here is different from the rest of the site: the
-   uncertainty is the headline, not a footnote. It opens with a banner naming
-   what is missing, and an assumptions panel — served straight from the
+   uncertainty is the headline, not a footnote. It opens with a banner saying
+   what is published and what is estimated, and an assumptions panel — served straight from the
    model's own `meta.notes`, so the page cannot drift from what the code
    actually did — sits above the numbers rather than below them.
 
@@ -38,14 +38,9 @@ const PROJ_VIEWS = {
     kicker: "2027 DGPT EuroTour Projection",
     h1: "Who earns a 2028 Tour Card?",
     lede: "Projected from the announced 2027 EuroTour schedule",
-    caveat: "No results · a partial field · displacement not modelled",
-    banner: `Nothing here has been played. The calendar is real, but every result, field
-      and points total below is simulated from today's ratings and <b>last season's
-      attendance</b>. The scoring <b>is</b> published — three categories, 250 / 200 / 150 for a win, best six results — and so
-      are the 2028 card bands. The field isn't: only European players in the 2026 DGPT
-      World Standings are here, so Europeans who play only domestic events are missing.
-      <b>Displacement</b> isn't modelled either; it only passes cards further down, so for
-      a player just outside a band these odds are a floor.`,
+    banner: `Nothing here has been played. The schedule, the points for a win and the card rules
+      are published; who turns up is estimated from who played in Europe in the last two seasons.
+      A European who earns a Full Tour Card on the DGPT passes their place here to the next player.`,
   },
 };
 
@@ -110,14 +105,14 @@ function projNotesHtml(d, view) {
       <ul class="expl-list">
         <li>Player ratings as they stand today. Nobody is expected to improve or decline,
           though each simulated season is a little better or worse than the rating.</li>
-        <li>Attendance as a rate: each player plays the same <i>share</i> of these events as of
-          ${m.base_season}'s European tour stops, whatever is on in the US that week. Months lost to a long absence
-          don't count against that share, and some players won't be back at all.</li>
+        <li>Attendance at the three shared stops: DGPT players play the same <i>share</i> of them as of
+          ${m.base_season}'s European tour stops. Months lost to a long absence don't count against
+          that share, and some players won't be back at all.</li>
         <li>The score model: about ${m.rating_pts_per_stroke} rating points per stroke per
           round in ${m.division}, fitted on every tour event from 2022 to ${m.base_season}, with a
           ${m.round_sd}-stroke event-level spread${m.sd_shape ? " that narrows as rating rises" : ""}.</li>
-        <li>The ${m.base_season} field: ${m.roster_size} players with a standings row and a
-          rating. No 2027 rookies.</li>
+        <li>The ${m.base_season} field: ${m.roster_size} rated Europeans who played in Europe or on the
+          DGPT that year. No 2027 rookies.</li>
       </ul>
     </div>
   </details>`;
@@ -194,29 +189,36 @@ function projCols(d) {
   const flagCol = { key: "country", label: "Nat.", hide: "t4", num: false, get: (p) => p.country || "zz",
     cell: (p) => p.country ? `<span class="flag" title="${p.country}">${flagEmoji(p.country)}</span>` : "", dir0: "asc" };
   const common = [
-    { key: "rank26", label: `'${String(m.base_season).slice(2)}`, title: `Current position in the ${m.base_season} standings. Context only: this projection starts everyone at zero and carries over only rating and attendance rate`, num: true, get: (p) => p.rank26, cell: (p) => `<span class="dim">${p.rank26}</span>`, dir0: "asc" },
+    { key: "rank26", label: `'${String(m.base_season).slice(2)}`, title: `Position in the ${m.base_season} DGPT World Standings; a dash for players who weren't in them. Context only: everyone starts this projection at zero`, num: true, get: (p) => p.rank26 ?? Infinity, cell: (p) => `<span class="dim">${p.rank26 ?? "—"}</span>`, dir0: "asc" },
     flagCol,
     { key: "name", label: "Player", num: false, get: (p) => p.name.toLowerCase(), cell: playerLink, dir0: "asc" },
     { key: "rating", label: "Rating", hide: "t4", num: true, title: "Current PDGA rating. The model starts from it and moves it a little for recent results, age and the course", get: (p) => p.rating || 0, cell: (p) => `<span class="dim">${p.rating || ""}</span>`, dir0: "desc" },
     { key: "mean_pts", label: "Proj. pts", title: "Average 2027 season-end points across all simulated seasons", num: true, get: (p) => p.mean_pts, cell: (p) => `<b>${fmtPts(p.mean_pts)}</b>`, dir0: "desc" },
   ];
   const sparkCol = (tier) => ({ key: "spark", label: "Finish distribution", hide: tier, num: false, sortable: false,
-    title: `Final 2027 standings position across all ${m.n_sims.toLocaleString()} simulated seasons: one bar per position, green inside the top ${m.cut}, last bar ${m.max_hist_rank}th or worse`,
-    cell: (p) => sparkCell(p, m) });
+    title: `Final 2027 standings position across all ${m.n_sims.toLocaleString()} simulated seasons: one bar per position, green down to ${ordinal(m.cut)}, the average place of the last card, last bar ${m.max_hist_rank}th or worse (its bar is cut off at the top)`,
+    cell: (p) => sparkCell(p, m, true) });
   const tail = [
     { key: "exp_starts", label: "Proj. starts", hide: "t4", title: "Projected events played across the season", num: true, get: (p) => p.exp_starts, cell: (p) => `<span class="dim">${p.exp_starts.toFixed(1)}</span>`, dir0: "desc" },
     { key: "mean_rank", label: "Proj. rank", hide: "t4", num: true, title: "Average final position in the projected standings", get: (p) => p.mean_rank, cell: (p) => `<span class="dim">${p.mean_rank.toFixed(1)}</span>`, dir0: "asc" },
   ];
   return [
     ...common,
-    { key: "p_any", label: "A card", title: `P(top ${m.card_through}: a 2028 card of either kind). Displacement isn't modelled and only passes cards further down, so this is a floor`, num: true, get: (p) => p.p_any, cell: (p) => `<b class="${probClass(p.p_any)}">${fmtPct(p.p_any)}</b>`, dir0: "desc" },
-    { key: "p_full", label: "Full Tour Card", hide: "t1", title: `P(top ${m.full_cards}: a 2028 Full Tour Card — every DGPT event in the US and Europe)`, num: true, get: (p) => p.p_full, cell: (p) => `<span class="${probClass(p.p_full)}">${fmtPct(p.p_full)}</span>`, dir0: "desc" },
-    { key: "p_card", label: "EuroTour Card", hide: "t2", title: `P(${m.full_cards + 1}th–${m.card_through}th: a 2028 EuroTour Card — every DGPT and EuroTour event in Europe, plus up to three US Elite Series stops)`, num: true, get: (p) => p.p_card, cell: (p) => `<span class="${probClass(p.p_card)}">${fmtPct(p.p_card)}</span>`, dir0: "desc" },
+    { key: "p_any", label: "A card", title: "P(a 2028 card of either kind)", num: true, get: (p) => p.p_any, cell: (p) => `<b class="${probClass(p.p_any)}">${fmtPct(p.p_any)}</b>`, dir0: "desc" },
+    { key: "p_full", label: "Full Tour Card", hide: "t1", title: `P(a 2028 Full Tour Card: every DGPT event in the US and Europe). Earned on the DGPT, or as one of the first ${m.full_cards} in these standings without one. Open a row for the split`, num: true, get: (p) => p.p_full, cell: (p) => `<span class="${probClass(p.p_full)}">${fmtPct(p.p_full)}</span>`, dir0: "desc" },
+    { key: "p_card", label: "EuroTour Card", hide: "t2", title: `P(a 2028 EuroTour Card: every DGPT and EuroTour event in Europe, plus up to three US Elite Series stops). One of the first ${m.euro_cards} in these standings without a Full Tour Card`, num: true, get: (p) => p.p_card, cell: (p) => `<span class="${probClass(p.p_card)}">${fmtPct(p.p_card)}</span>`, dir0: "desc" },
     { key: "p_first", label: "Wins it", hide: "t3", title: "P(finishes first in the EuroTour standings)", num: true, get: (p) => p.p_first, cell: (p) => `<span class="${probClass(p.p_first)}">${fmtPct(p.p_first)}</span>`, dir0: "desc" },
     sparkCol("t1"),
     ...tail,
   ];
 }
+
+/* Where a player's Full Tour Card would come from. */
+const cardRoads = (p, m) => p.p_dgpt >= 0.9995
+  ? "Already has a 2028 Full Tour Card, from playing the 2026 Powerball Cup. Their place here goes to the next player."
+  : `Full Tour Card from the DGPT <b>${fmtPctExact(p.p_dgpt)}</b>, from these standings
+      <b>${fmtPctExact(p.p_full - p.p_dgpt)}</b>. The DGPT gives one for a top ${m.world_cut} in the World
+      Standings, a high finish at an event, or playing the Cup.`;
 
 /* Expanded row: the what-if, as on the forecast tab. Which events the model
    sends them to, what each is worth if they play it, and boxes to decide for
@@ -245,10 +247,11 @@ function projDetailHtml(p, d, season) {
   return `<p class="exact-odds">Unrounded: A card <b>${fmtPctExact(p.p_any)}</b> · Full Tour Card
       <b>${fmtPctExact(p.p_full)}</b> · EuroTour Card <b>${fmtPctExact(p.p_card)}</b> · Wins it
       <b>${fmtPctExact(p.p_first)}</b></p>
+    <p class="hint">${cardRoads(p, d.meta)}</p>
     <div class="detail-grid"><div>
       <div class="band">What-if — tick the events they'll play; projected points if they do</div>
       <table class="table-ledger detail-tbl wf-tbl"><thead><tr>
-        <th></th><th>Event</th><th class="num" ${tipAttrs(`Chance they play, from how often they played ${d.meta.base_season}'s European tour stops. "yes" or "no" once you decide`)}>Plays</th>
+        <th></th><th>Event</th><th class="num" ${tipAttrs(`Chance they play. "yes" or "no" once you decide`)}>Plays</th>
         <th class="num" ${tipAttrs("10th-percentile points: a bad week")}>10th</th><th class="num">Med</th><th class="num">90th</th>
         <th class="num" ${tipAttrs("Chance of winning the event")}>Win%</th>
       </tr></thead><tbody>${rows}</tbody></table>
@@ -259,7 +262,8 @@ function projDetailHtml(p, d, season) {
         <button class="btn" data-wf="reset">reset to model</button>
       </div>
       <p class="hint">A click settles that event. The rest keep the chance under Plays, even
-        when ticked. Best ${d.meta.pools.map((x) => `${x.keep} in category ${x.cats[0]}`).join(", ")} count.</p>
+        when ticked. Best ${d.meta.pools.map((x) => `${x.keep} in category ${x.cats[0]}`).join(", ")} count,
+        and a card from these standings needs a start at a EuroTour A-Tier.</p>
     </div></div>`;
 }
 
@@ -308,8 +312,8 @@ function projToggleDetail(tr, d) {
   detail.className = "detail";
   const td = document.createElement("td");
   td.colSpan = tr.children.length;
-  // a bundle from before the what-if has no lines to play against
-  const season = d.meta.lines ? cardSeason(d, p) : null;
+  // a bundle from before the DGPT's cards were in it can't be played
+  const season = d.meta.finish_cards ? cardSeason(d, p) : null;
   td.innerHTML = `<div class="detail-inner">${season ? projDetailHtml(p, d, season)
     : '<p class="hint">The what-if for this player arrives with the next daily refresh.</p>'}</div>`;
   detail.appendChild(td);
@@ -343,7 +347,7 @@ async function renderProjection(view) {
     const mins = Math.max(0, Math.round((Date.now() - f.getTime()) / 60000));
     $("#meta-line").innerHTML =
       `projected ${agoText(mins)} · ${m.n_sims.toLocaleString()} simulated seasons · ` +
-      `top ${m.full_cards} take a Full Tour Card, top ${m.card_through} a EuroTour Card`;
+      `${m.full_cards} Full Tour Cards and ${m.euro_cards} EuroTour Cards, down the standings to about ${ordinal(m.cut)}`;
   }
   $("#stakes-line").innerHTML =
     `${m.roster_size} ${state.div.toUpperCase()} players simulated through ` +
@@ -357,7 +361,7 @@ async function renderProjection(view) {
   rows.sort((a, b) => {
     const av = col.get(a), bv = col.get(b);
     const cmp = av < bv ? -1 : av > bv ? 1 : 0;
-    return (sort.dir === "asc" ? cmp : -cmp) || a.rank26 - b.rank26;
+    return (sort.dir === "asc" ? cmp : -cmp) || (a.rank26 ?? 1e9) - (b.rank26 ?? 1e9);
   });
 
   const head = cols.map((c) => {
@@ -372,10 +376,7 @@ async function renderProjection(view) {
     "</tr>").join("");
 
   el.innerHTML = `
-    <div class="exp-banner">
-      <p class="exp-title">${view.caveat}</p>
-      <p class="exp-text">${view.banner}</p>
-    </div>
+    <p class="pv-intro">${view.banner}</p>
     ${projNotesHtml(d, view)}
     ${projScheduleHtml(d)}
     <div class="table-wrap">

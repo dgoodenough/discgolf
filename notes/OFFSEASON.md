@@ -53,7 +53,7 @@ the source note too.
 - [ ] **Play-in seats from signup placeholders** — check signup lists weekly for placeholder entries naming a qualification spot, and feed them to the participation model as seats not yet assigned. (source: notes/SEASON_ROLLOVER.md §5b item 18) — Owner: rollover
 - [ ] **Backfill 2027 PDGA ids** — 3 of 29 points events known (Cherry Blossom 109873, Blue Ridge 109368, Tulsa 109619; the rest aren't on the PDGA yet, 2026-12-19); re-search as the PDGA creates events. (source: notes/SEASON_ROLLOVER.md §5b item 16) — Owner: rollover
 - [x] **Confirm five age-list names** — Rainers Bolodis, Kona Montgomery, Anniken Steen, Ben Callaway (spelled differently in the archive) and KJ Nybo (retired, PDGA 28903) had no exact match; Joshua Anthon and Linus Carlsson matched outside the archived Worlds field. — Owner: needs you — **Done 2026-12-27:** all seven confirmed by the owner and noted in `note`; all 116 rows carry a PDGA number.
-- [ ] **EuroTour Tour Card displacement** — resolve the ET card race jointly with 2028 Full Tour Card qualification. Parked: high coupling for a one-or-two-spot payoff. (source: notes/MODEL_IDEAS.md §Backlog) — Owner: needs you
+- [x] **EuroTour Tour Card displacement** — done 2026-12-30: the EuroTour is played on the DGPT projection's own seasons and Full Tour Cards earned there pass down (notes/MODEL_IDEAS.md §10)
 
 ## Pipeline & hardening
 

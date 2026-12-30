@@ -27,7 +27,8 @@ ENTERS        PDGA REST (events, player-statistics, players)   PDGA live scoring
                  |
 KEPT BY HAND  seasons/<year>.json, base_curves_2025.csv, schedule_2027.csv,
               tourcard_2026_<div>.csv, known_fields.json, flagged_snapshots.csv,
-              tourcards_2027/{rules.json, europe_standings_*}, simulate.py constants,
+              tourcards_2027/{rules.json, europe_standings_*}, tourcards_2028/rules.json,
+              euro_starts.csv (PDGA live scoring, by hand), simulate.py constants,
               docs/js/seasons.js, docs/archive/2026/, player_ages.csv,
               player_age_{evidence,estimates}.csv (python -m dgpt.ageest build),
               player_age_overrides.csv, hole_attributes.csv (empty until someone fills it in),
@@ -88,7 +89,7 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 |---|---|
 | tracked on main, written by hand | `data/archive/<season>/throws.csv` (PDGA's throw feed, `python -m dgpt.throws --season <season>`; read only by `dgpt/lab/throwtest.py`) |
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
-| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `lie_strokes.csv`, `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
+| tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `lie_strokes.csv`, `euro_starts.csv`, `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | the score models in `scoremodel.py` (numbers from `calibrate` and the lab), `LIVE` in `seasons.js` |
 | CI cache, one Actions entry per ISO week, evictable | `data/cache/{results,live,flight}/`, `amplan_events.json`, `events_<year>.json` (finished years, for the planners' likely repeats), `pdga_session.json`, `ratings_fetch_stamp`, `invariant_violations.txt` |
 | site branch, regenerated, then the reader's service worker | everything in `docs/data/` |

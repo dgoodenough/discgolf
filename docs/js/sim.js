@@ -105,8 +105,9 @@ function eventField(d, e, selfPdga) {
       out.push({ r, a: q.att[ei], s: roundSd(d.meta, r) });
     }
   }
-  if (e.outside) {                 // entrants with no row: how many, and how good
-    const { n, rq } = e.outside, each = Math.ceil(n / rq.length);
+  const unlisted = e.outside_nat ? e.outside_nat[own] : e.outside;
+  if (unlisted) {                  // entrants with no row: how many, and how good
+    const { n, rq } = unlisted, each = Math.ceil(n / rq.length);
     for (const r of rq) {
       for (let i = 0; i < each; i++) out.push({ r, a: n / rq.length / each, s: roundSd(d.meta, r) });
     }
@@ -360,6 +361,13 @@ function cardEvent(season, ei) {
    The rest keep the forecast's own chance, which includes the seasons a player
    misses entirely (`p_gone`): those come all at once, not an event at a time.
 
+   There are two roads to a Full Tour Card (dgpt/eurotour.py). The DGPT's is a
+   high finish at a shared event, or anything else they do on that tour, mostly
+   the World Standings. That second chance is `p_dgpt_else` at their usual number
+   of shared events and `p_dgpt_apart` with none. The other road is the EuroTour
+   standings, open to anyone who starts an A-Tier and has no Full card yet; the
+   EuroTour Cards then go down the same list.
+
    As in replay(), the line to beat is the one the OTHER players make, so each
    season is tested against the band's last place and the next one down,
    weighted by how often the forecast has this player holding one of the places
@@ -368,20 +376,32 @@ function cardEvent(season, ei) {
 function cardOdds({ meta, p, events, drawn, gone }, settled = {}) {
   const cats = Object.entries(meta.categories).map(([cat, c]) => ({ cat: +cat, keep: c.keep, pts: [] }));
   const of = events.map((e) => cats.find((c) => c.cat === e.et_cat));
-  const held = { first: p.p_first, full: p.p_full, any: p.p_any };
+  const top = events.map((e) => (e.tour === "both" && meta.finish_cards[e.cls]) || 0);
+  const usual = events.reduce((n, e, ei) => n + (e.tour === "both" ? p.att[ei] : 0), 0);
+  // what each shared event leaves of the chance of no card
+  const each = usual > 0 && p.p_dgpt_apart < 1 ? ((1 - p.p_dgpt_else) / (1 - p.p_dgpt_apart)) ** (1 / usual) : 1;
+  const open = 1 - p.p_dgpt;       // seasons without a card from the DGPT
+  const held = { first: p.p_first, full: open && (p.p_full - p.p_dgpt) / open, any: open && (p.p_any - p.p_dgpt) / open };
   const odds = { first: 0, full: 0, any: 0, mean_pts: 0 };
   for (let i = 0; i < CARD_SEASONS; i++) {
     for (const c of cats) c.pts.length = 0;
+    let dgpt = usual > 0 ? p.p_dgpt_apart : p.p_dgpt_else, eligible = false;
     drawn.forEach((x, ei) => {
-      if (settled[ei] ?? (!gone[i] && x.luck[i] < p.att[ei] / (1 - (p.p_gone || 0)))) of[ei].pts.push(x.pts[x.pick[i]]);
+      if (!(settled[ei] ?? (!gone[i] && x.luck[i] < p.att[ei] / (1 - (p.p_gone || 0))))) return;
+      const k = x.pick[i];
+      of[ei].pts.push(x.pts[k]);
+      if (events[ei].tour === "both") dgpt = x.places[k] <= top[ei] ? 1 : 1 - (1 - dgpt) * each;
+      if (events[ei].cls === "et_a") eligible = true;
     });
     let total = 0;
     for (const c of cats) total += bestOf(c.pts, c.keep);
     odds.mean_pts += total / CARD_SEASONS;
-    for (const band in held) {
+    const beats = (band) => {
       const [last, next] = meta.lines[band];
-      odds[band] += (held[band] * shareBelow(next, total) + (1 - held[band]) * shareBelow(last, total)) / CARD_SEASONS;
-    }
+      return held[band] * shareBelow(next, total) + (1 - held[band]) * shareBelow(last, total);
+    };
+    odds.first += beats("first") / CARD_SEASONS;
+    for (const band of ["full", "any"]) odds[band] += (dgpt + (1 - dgpt) * (eligible ? beats(band) : 0)) / CARD_SEASONS;
   }
   return odds;
 }

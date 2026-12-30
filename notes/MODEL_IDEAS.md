@@ -1207,7 +1207,7 @@ its table already. Two gaps, both closed:
 
 - **The outside field** at the three shared stops was drawn afresh at each one, with no
   season-long level and nobody gone for the year. It is now drawn as the DGPT projection
-  draws the same players (`project._Outside`).
+  draws the same players (§10 went further: it is the same draw).
 - **The Turku Open** has a course: 2024 and 2025 were both played at Luolavuori.
 
 Checked against the DGPT projection, which has the same events with everyone in its
@@ -1233,6 +1233,56 @@ Left alone:
   as Idlewild, 8 MPO and 8 FPO players' two chances add to more than 100%. The others have
   5 and 1. So Europeans who tour the US are a little too present in the EuroTour.
 
+## 10. The EuroTour's field and its Tour Cards (2026-12-30)
+
+**Status:** live (`dgpt/eurotour.py`, `dgpt/eurofield.py`). Replaces §9's outside field
+and the clashing-weekend gap. The DGPT projection's numbers did not move.
+
+**The field.** The table held only Europeans in the DGPT World Standings: 153 MPO, 52 FPO.
+Another 600 and 123 played a European A-Tier, national championship or DGPT stop in 2026
+and are rated at least 930 / 800. Their starts are in `data/euro_starts.csv` (44 events,
+2025-26, PDGA live scoring).
+
+Attendance is fitted on who of the Europeans seen in 2025 played what in 2026:
+
+| | model | check |
+|---|---|---|
+| A-Tiers | logistic: rating, home, same half of Europe, last season's A-Tiers, DGPT stops, nationals | each event left out: loss 0.179 against 0.247 for a flat rate (MPO), 0.276 against 0.352 (FPO) |
+| European Championships | logistic: rating, rank at home, DGPT stops | one edition on file, so not checked |
+| National championships | flat 0.56 / 0.63 | nothing on file beat a flat rate on a country left out |
+
+**The cards** are data/tourcards_2028/rules.json. Both tours are now one simulated season:
+the DGPT run hands over (`eurotour.Feed`) each European's level, who earned a Full Tour
+Card, who was out or at a US stop in each EuroTour week, and the scores at the three shared
+events. Checks:
+
+- The rule on the final 2026 standings, with the official list of who qualified another
+  way, deals exactly the 6 + 3 Full cards the DGPT did (a test).
+- Europeans with a Full card from the DGPT: 18.3 MPO / 12.7 FPO a season, against 17 / 13
+  on this year's official list.
+- The last MPO Full card goes to the 19th European on average; in 2026 it was the 20th.
+  FPO: 11th or 12th, against 7th.
+
+**Readings of the rules** (listed in the rules file): the DGPT page's three rows headed
+2026 are taken as 2027 results, and a Full card won through the EuroTour also passes its
+EuroTour Card on. Without the second, the EuroTour Cards would stop 6 / 3 places sooner.
+
+**The row what-if** follows the same rules: a click that brings a high finish at a shared
+event brings a Full card, and each shared event played or skipped moves the chance through
+the World Standings between what it is now and what it would be without any of them
+(`p_dgpt_apart`). On 70 clicks also simulated in full, the chance of a card was 1.2 (MPO)
+and 1.6 (FPO) points off on average, a Full one 1.3 and 0.9, and 8 at worst. The worst are
+a player sent to two A-Tiers they rarely play, where a click says a little too much.
+
+Left alone:
+
+- **Newcomers.** About a third of an A-Tier's entrants weren't seen in Europe the year
+  before. Fields are a little small for it, and nobody new can take a card.
+- **Which countries' championships count** (applications closed 2026-12-31): all of them
+  are assumed to. Only Finland, Sweden, Norway, Estonia and Denmark ran one as an A-Tier in
+  2026, which the rules require. Redo once the list is out.
+- **Electing down** to a EuroTour Card would take one from someone at the bottom of the band.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._
@@ -1251,22 +1301,6 @@ _Add new hunches here as they come up; promote to a full section when we dig in.
   in both directions — it lets in players who could not qualify, and it leaves
   out the past champion who plays nothing else. Not urgent: the tab is
   experimental and the season is a year away.
-
-- **Model EuroTour Tour Card displacement.** The 2028 card bands are published
-  (`season2027.ET_CARDS`: MPO top 6 Full / top 24 EuroTour, FPO top 3 / top
-  12), but so is a displacement rule the model ignores. A European who has
-  already earned a Full Tour Card through the DGPT World Standings passes their
-  EuroTour Card spot down, and a Full Tour Card winner may elect to take a
-  EuroTour Card instead if they expect less US travel. Both only ever push
-  cards further down the standings, so today's `p_card` is a floor for anyone
-  just outside a band and the page says so. Modelling it properly means
-  simulating 2028 Full Tour Card qualification off the 2027 World Standings —
-  which the DGPT tab already simulates — and then resolving the two races
-  together, plus a behavioural guess about who elects down. The join is the
-  interesting part and the guess is the reason it has not been done: the two
-  tabs currently share a roster and a score model but not a season, and wiring
-  them together for a rule that moves one or two spots is a lot of coupling for
-  the payoff.
 
 - **[Done, 2026-08] Consume real playoff rosters, then re-enable playoff
   registration tracking.** Shipped, though not the way this entry expected:

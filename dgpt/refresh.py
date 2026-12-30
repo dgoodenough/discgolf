@@ -86,10 +86,12 @@ def project_season(division: str, table: list[dict], sched: list[dict], n_sims: 
     forecast. The failure is printed and the previously published bundle stays
     up until the next run fixes it.
     """
+    feed = None
     for spec in (season2027.DGPT, season2027.EUROTOUR):
         try:
             res = project.run(spec, division, *projection_base(division, table, sched),
-                              n_sims=n_sims)
+                              n_sims=n_sims, feed=feed)
+            feed = res.feed          # the EuroTour is played on the DGPT's seasons
             project.export(res)
         except Exception as e:  # noqa: BLE001 - an experimental tab never fails the run
             print(f"  {spec.label} {division} projection skipped ({e})")

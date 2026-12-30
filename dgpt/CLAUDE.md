@@ -60,7 +60,9 @@ standings.compute()     per division, from banked results
      -> sideodds.record()   the same, for no-points events (Throw Pink; the USDGC
                             too in 2026, a points major from 2027)
   -> project.run()      the What-if and EuroTour projections (from the frozen
-                        2026 table since the rollover: refresh.projection_base)
+                        2026 table since the rollover: refresh.projection_base).
+                        The EuroTour's is eurotour.run(), played on the DGPT
+                        run's own seasons (its `feed`)
      -> whatif.Kit         the drop-in summary the What-if tab reads
 movers / feed / liveodds.write_json()
 pastodds.write()        docs/data/odds/: every event so far, from the odds log, never fatal
@@ -160,10 +162,22 @@ Its Winnings are `prizes.py`: `data/prizes_2026.csv` is what each place paid
 at every 2026 event, off the PDGA event pages, read once by hand
 (`python -m dgpt.prizes --season <year>`) and never by the refresh. It is emitted
 only for a tour with a postseason. The EuroTour's rows have a what-if of their
-own (`cardSeason` in `sim.js`), and `project.py` gives its bundle what that
+own (`cardSeason` in `sim.js`), and `project.export` gives its bundle what that
 needs: `meta.lines` (points at the edge of each card band), `meta.curves`,
-`schedule[].outside`, and each player's `nat`, `course_shift` and `p_gone`.
+`meta.finish_cards`, `schedule[].outside` / `outside_nat` (opponents with no row
+on the page), and each player's `nat`, `course_shift`, `p_gone`, `p_dgpt` (a Full
+Tour Card from the DGPT) and `p_dgpt_else` (without a finish at a shared event).
 `make_bundles.py` simulates the same clicks outright (`cards.json`).
+
+`eurotour.py` is the EuroTour projection. Everything that ties the two tours
+together comes over from the DGPT run in `eurotour.Feed`, chunk by chunk, so the
+shared events and each player's season are the same ones; only the EuroTour's own
+events are drawn there. Who gets a card is `data/tourcards_2028/rules.json`, read
+once off the DGPT's pages, and `tests/test_eurotour_2027.py` holds the rule to the
+cards the DGPT really gave in 2026. `eurofield.py` is who else plays: `python -m
+dgpt.eurofield build` reads `data/euro_starts.csv` from PDGA live scoring by hand
+(add the new season's events to `EVENTS` first), `fit` prints the attendance
+numbers to copy in. No refresh fetches it (notes/MODEL_IDEAS.md §10).
 
 `asis.py` rides along with `simulate.run` the same way: while an event is live
 it freezes it where it stands (`live_api.counted_standing`: complete rounds in
