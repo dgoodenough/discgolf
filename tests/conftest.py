@@ -27,6 +27,7 @@ from dgpt import (ageest, amplan, archive, availability, calibrate, config, expo
                   live_api, liveodds, modelchange, movers, oddslog, pdga_api, points, pool, poolnames, project,
                   racecal, ratings, record, repeats, roundquality, schedule, scorecard, scoremodel,
                   season2027, sideodds, snapshot, swings, tourplan)
+from dgpt.lab import home as lab_home
 
 PAYLOADS = Path(__file__).parent / "fixtures" / "payloads"
 
@@ -61,6 +62,7 @@ REPO_OUTPUTS = {
         (ratings, ("FETCH_STAMP",)),
         (pdga_api, ("SESSION_CACHE",)),
         (ageest, ("CACHE",)),
+        (lab_home, ("CACHE",)),
     )
     for attr in attrs
 }
