@@ -1599,6 +1599,32 @@ who keeps it:
 - `python -m dgpt.archive --check`, last in the daily run, is red when an event over two weeks old is missing any of the
   first two. All of 2024 to 2026 passes.
 
+## 18. Home-field advantage (2026-12-30)
+
+**Status:** studied, not added. [LAB_HOME.md](LAB_HOME.md), `python -m dgpt.lab.home`. The owner's question: the big
+factor other sports models have and this one does not. The measures and the bar were written down before the first look.
+
+- **Playing better: probably real in MPO, small, and no help to the forecast.** The same player scores 0.50 strokes a
+  round better (-0.50 [-0.84, -0.12]) within 100 miles of home than elsewhere: about 3 rating points. More than dealt-out
+  homes give (-0.33 to +0.19), and there in four seasons of five. For US players at US events alone it is 0.44, just short
+  of clear of zero.
+  FPO points the same way and shows nothing (-0.20 [-0.92, +0.46], from 342 starts near home).
+- **Why it does not help.** One start in ten is near home, and the forecast's gain is -0.0001 MPO and -0.0003 FPO against a
+  bar of 0.0005. Against the field, players near home are only 0.22 better (-0.22 [-0.51, +0.11]): some are locals
+  in for one week, a little worse than their rating. Taking the player's own average distance off first, which is what the same-player
+  number asks for, does no better (0.0000 and -0.0003; tried once, not in the report).
+- **Its neighbors** fail too: miles, own state, another continent, hours of clock, rounds played on the course, record on
+  the course. Rounds on the course comes closest in MPO (+0.0008 [-0.0000, +0.0018]) but goes
+  away within a player: people who have been before are better players than their rating, wherever they play.
+- **Turning up: clear, in both divisions, every season.** Tour regulars play 17-29% more of the events within 250 miles of
+  home than their own rate says, and 15-22% fewer beyond 2,000. Over that rate and the event's draw, distance takes 2% off
+  the log loss of who plays (MPO 0.0101 [0.0030, 0.0178], FPO 0.0123 [0.0008, 0.0254], seasons left out). The
+  forecast knows a player's rate and which side of the ocean they are from, not how far they live. What
+  it would do to Cup odds is not measured, and once an event's list is out it does nothing.
+- **Caveats.** PDGA shows today's hometown on every past event, so anyone who has moved is misplaced: the effects are more
+  likely too small than too big. One player-event in twenty has no home on the map. Hometowns stay out of the
+  repo, which is public, and some of them are children's.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._
