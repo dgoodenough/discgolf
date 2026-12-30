@@ -8,38 +8,39 @@ the live numbers, on a season the fit never saw, with 95% intervals from resampl
 | | fitted on | points a stroke | premium | lag 0-60 days | lag 60-180 days |
 |---|---|---|---|---|---|
 | MPO | live | 6.20 | 0.24 | 0.30 | 0.14 |
-| MPO | every season | 6.26 | 0.23 | 0.29 | 0.13 |
-| MPO | 2022 alone | 6.47 | -0.02 | 0.29 | 0.16 |
-| MPO | 2023 alone | 6.55 | 0.22 | 0.34 | 0.13 |
-| MPO | 2024 alone | 6.08 | 0.34 | 0.30 | 0.13 |
-| MPO | 2025 alone | 6.16 | 0.19 | 0.30 | 0.08 |
-| MPO | 2026 alone | 6.12 | 0.24 | 0.19 | 0.12 |
+| MPO | every season | 6.10 | 0.21 | 0.28 | 0.12 |
+| MPO | 2022 alone | 6.05 | 0.00 | 0.28 | 0.16 |
+| MPO | 2023 alone | 6.40 | 0.19 | 0.32 | 0.12 |
+| MPO | 2024 alone | 5.99 | 0.32 | 0.29 | 0.12 |
+| MPO | 2025 alone | 6.08 | 0.17 | 0.30 | 0.06 |
+| MPO | 2026 alone | 6.03 | 0.20 | 0.19 | 0.10 |
 | FPO | live | 7.30 | 0.22 | 0.34 | 0.14 |
 | FPO | every season | 7.12 | 0.19 | 0.31 | 0.11 |
-| FPO | 2022 alone | 7.43 | -0.23 | 0.31 | 0.18 |
-| FPO | 2023 alone | 7.23 | 0.30 | 0.18 | 0.02 |
-| FPO | 2024 alone | 7.03 | 0.35 | 0.27 | 0.15 |
+| FPO | 2022 alone | 7.43 | -0.24 | 0.31 | 0.18 |
+| FPO | 2023 alone | 7.22 | 0.30 | 0.18 | 0.01 |
+| FPO | 2024 alone | 7.03 | 0.34 | 0.27 | 0.15 |
 | FPO | 2025 alone | 7.21 | 0.27 | 0.35 | 0.09 |
 | FPO | 2026 alone | 6.73 | 0.03 | 0.34 | 0.07 |
 
 | | season left out | gain over the live numbers |
 |---|---|---|
-| MPO | 2022 | -0.0002 |
-| MPO | 2023 | -0.0002 |
-| MPO | 2024 | -0.0008 |
-| MPO | 2025 | -0.0003 |
-| MPO | 2026 | -0.0005 |
-| MPO | all | -0.0004 [-0.0010, +0.0001] |
-| FPO | 2022 | -0.0039 |
-| FPO | 2023 | +0.0003 |
-| FPO | 2024 | +0.0005 |
+| MPO | 2022 | +0.0004 |
+| MPO | 2023 | -0.0016 |
+| MPO | 2024 | -0.0002 |
+| MPO | 2025 | +0.0004 |
+| MPO | 2026 | +0.0006 |
+| MPO | all | -0.0001 [-0.0007, +0.0006] |
+| FPO | 2022 | -0.0040 |
+| FPO | 2023 | +0.0004 |
+| FPO | 2024 | +0.0006 |
 | FPO | 2025 | -0.0010 |
 | FPO | 2026 | +0.0022 |
-| FPO | all | -0.0002 [-0.0020, +0.0014] |
+| FPO | all | -0.0002 [-0.0020, +0.0015] |
 
 ## 2. Is the spread right?
 
 The live model's typical miss, in units of the spread it claimed. 1.00 is right; above it, overconfident.
 
-- MPO: at the event 0.97, 2-4 months 0.98, 5-8 months 0.99, 9-12 months 1.00
+- MPO: at the event 0.97, 2-4 months 0.98, 5-8 months 0.98, 9-12 months 0.99
 - FPO: at the event 0.95, 2-4 months 0.96, 5-8 months 1.01, 9-12 months 1.03
+
