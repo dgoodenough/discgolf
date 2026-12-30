@@ -35,7 +35,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, pool, prizes, project, ratings, refresh, scoremodel,
+from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, poolnames, prizes, project, ratings, refresh, scoremodel,
                   season2027)
 from tests import world_2027 as w27
 from tests.conftest import event_payload, round_payload, row
@@ -81,8 +81,8 @@ def _pool(monkeypatch) -> None:
     held["MPO"].update({str(7001 + i): r for i, r in enumerate((1040, 1015, 990, 986))})
     ratings.RATINGS_FILE.write_text(json.dumps(held), encoding="utf-8")
     monkeypatch.setattr(ratings, "_memo", None)
-    monkeypatch.setattr(pool, "PROFILES", config.DATA_DIR / "player_pool.csv")
-    pool.save_profiles({7001 + i: (f"Newface {n}", "US") for i, n in enumerate(("One", "Two", "Three", "Four"))})
+    monkeypatch.setattr(poolnames, "PATH", config.DATA_DIR / "player_pool.csv")
+    poolnames.save({7001 + i: (f"Newface {n}", "US") for i, n in enumerate(("One", "Two", "Three", "Four"))})
 
 
 def _refresh(monkeypatch) -> None:

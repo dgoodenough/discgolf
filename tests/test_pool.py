@@ -6,7 +6,7 @@ import types
 import numpy as np
 import pytest
 
-from dgpt import countries, eurofield, export, fields, guests, pool, postseason, project, ratings, refresh, scoremodel, season2027, simulate, snapshot
+from dgpt import countries, eurofield, export, fields, guests, pool, poolnames, postseason, project, ratings, refresh, scoremodel, season2027, simulate, snapshot
 
 from .test_rollover_2027 import pre  # noqa: F401
 from . import world_2027 as w27
@@ -17,9 +17,9 @@ def _profiles(monkeypatch, tmp_path, rows):
     path.parent.mkdir(exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(pool.PROFILE_FIELDS)
+        w.writerow(poolnames.FIELDS)
         w.writerows(rows)
-    monkeypatch.setattr(pool, "PROFILES", path)
+    monkeypatch.setattr(poolnames, "PATH", path)
 
 
 # --------------------------------------------------- the fast way of drawing them
@@ -93,9 +93,9 @@ def test_a_published_list_has_nobody_from_the_pool_on_it():
 
 def test_a_blank_never_wipes_a_name_or_country(tmp_path, monkeypatch):
     _profiles(monkeypatch, tmp_path, [(7, "Ann Li", "FI")])
-    line = pool.save_profiles({7: ("", ""), 8: pool.profile({"first_name": " Bo", "last_name": "Ek ", "country": "Sweden"}),
-                               9: pool.profile({"first_name": "Cy", "last_name": None, "country": None})})
-    assert pool._profiles() == {7: ("Ann Li", "FI"), 8: ("Bo Ek", "SE"), 9: ("Cy", "")}
+    line = poolnames.save({7: ("", ""), 8: poolnames.profile({"first_name": " Bo", "last_name": "Ek ", "country": "Sweden"}),
+                               9: poolnames.profile({"first_name": "Cy", "last_name": None, "country": None})})
+    assert poolnames.load() == {7: ("Ann Li", "FI"), 8: ("Bo Ek", "SE"), 9: ("Cy", "")}
     assert line == "player pool: 3 profiles, 3 with a name, 2 with a country"
 
 
@@ -110,7 +110,7 @@ def test_a_fresh_ratings_file_is_still_swept_once_for_the_names(tmp_path, monkey
     monkeypatch.setattr(api, "PDGAClient", lambda: calls.append(1) or Client())
     monkeypatch.setattr(ratings, "RATINGS_FILE", tmp_path / "r" / "current_ratings.json")
     monkeypatch.setattr(ratings, "FETCH_STAMP", tmp_path / "r" / "stamp")
-    monkeypatch.setattr(pool, "PROFILES", tmp_path / "r" / "player_pool.csv")
+    monkeypatch.setattr(poolnames, "PATH", tmp_path / "r" / "player_pool.csv")
     for _ in range(3):
         monkeypatch.setattr(ratings, "_memo", None)
         ratings.refresh_if_stale()

@@ -33,15 +33,12 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import config, fields
+from . import config, fields, poolnames
 from .guests import Guests
+from .poolnames import KEEP
 
 STARTS = config.DATA_DIR / "atier_starts.csv"
-PROFILES = config.DATA_DIR / "player_pool.csv"
-PROFILE_FIELDS = ["pdga_number", "name", "country"]
 STARTS_FIELDS = ["season", "tournament_id", "host", "division", "pdga_number", "name", "country", "rating"]
-# Rated below this, a start is not worth a line: nobody reads it.
-KEEP = {"MPO": 930, "FPO": 800}
 
 SEARCH = ("https://www.pdga.com/tour/search?date_filter%5Bmin%5D%5Bdate%5D={y}-01-01"
           "&date_filter%5Bmax%5D%5Bdate%5D={y}-12-31&Tier%5B%5D=A&page={page}")
@@ -119,43 +116,9 @@ def _load(path) -> tuple[dict, ...]:
 FLOOR = {"MPO": 985, "FPO": 895}
 
 
-def _profiles() -> dict[int, tuple[str, str]]:
-    if not PROFILES.exists():
-        return {}
-    with open(PROFILES, newline="", encoding="utf-8") as f:
-        return {int(r["pdga_number"]): (r["name"], r["country"]) for r in csv.DictReader(f)}
-
-
-def profile(rec: dict) -> tuple[str, str]:
-    """(name, country code) from a player-statistics record. The PDGA leaves the
-    country out for players who keep it private."""
-    from . import lands
-    name = " ".join(f"{rec.get('first_name') or ''} {rec.get('last_name') or ''}".split())
-    where = str(rec.get("country") or "").strip()
-    return name, lands.ISO.get(where, where.upper() if len(where) == 2 else "")
-
-
-def save_profiles(found: dict[int, tuple[str, str]]) -> str:
-    """Keep what a sweep of the ratings gave: a field that came back empty
-    never wipes one on file, and nobody is dropped. Written only on a change."""
-    old = _profiles()
-    new = dict(old)
-    for n, (name, country) in found.items():
-        was = old.get(n, ("", ""))
-        new[n] = (name or was[0], country or was[1])
-    if new != old:
-        PROFILES.parent.mkdir(parents=True, exist_ok=True)
-        with open(PROFILES, "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f, lineterminator="\n")
-            w.writerow(PROFILE_FIELDS)
-            w.writerows((n, *new[n]) for n in sorted(new))
-    named, placed = sum(bool(v[0]) for v in new.values()), sum(bool(v[1]) for v in new.values())
-    return f"player pool: {len(new)} profiles, {named} with a name, {placed} with a country"
-
-
 def people() -> dict[int, tuple[str, str]]:
     """{pdga: (name, country)} of everyone we could add, "" for a country the PDGA doesn't give."""
-    out = _profiles()
+    out = poolnames.load()
     for r in _read():
         was = out.get(r["pdga_number"], ("", ""))
         out[r["pdga_number"]] = (was[0] or r["name"], was[1] or r["country"])
