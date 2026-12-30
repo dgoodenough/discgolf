@@ -238,7 +238,7 @@ class _Drawer:
         rtg = self.at[ei]
         fsum, fcnt = (plays * rtg).sum(axis=1), plays.sum(axis=1)
         avg = np.where(fcnt > 0, fsum / np.maximum(fcnt, 1), 1000.0)
-        return guests.scores(self.model, self.rng, self.division, rtg, plays, avg, rnds, self.levels, self.n0)
+        return guests.scores(self.model, self.rng, self.division, rtg, plays, avg, rnds, self.levels, self.n0, ev.cls)
 
     def _record_meta(self, ei: int, plays: np.ndarray) -> None:
         m = self.meta[ei]

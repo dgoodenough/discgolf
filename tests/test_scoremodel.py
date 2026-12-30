@@ -15,7 +15,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from dgpt import project, scoremodel, season2027, simulate, standings
+from dgpt import guests, project, scoremodel, season2027, simulate, standings
 from tests.test_project_2027 import N_SIMS as PROJ_SIMS
 from tests.test_project_2027 import world  # noqa: F401  (fixture)
 
@@ -94,23 +94,59 @@ def test_a_skewed_total_keeps_its_average_and_spread_and_leans(share):
     assert lean == pytest.approx(2 * 0.6 ** 3, abs=0.03)     # the whole total's, however it is shared out
 
 
-def test_only_singles_not_yet_started_and_the_cup_lean(tiny_world, world, monkeypatch):  # noqa: F811
+def test_a_player_with_nothing_left_keeps_the_score_they_have():
+    m = replace(scoremodel.MODEL_2026, season_share={"MPO": 0.2, "FPO": 0.2}, skew={"MPO": 0.6, "FPO": 0.5})
+    rng, rated, left = np.random.default_rng(1), np.array([1000.0, 1040.0, 1020.0]), np.array([0.0, 0.5, 0.0])
+    for levels in (None, m.season_levels(rng, "MPO", rated, 500)):
+        with np.errstate(all="raise"):
+            t = scoremodel.scores(rng, (500, 3), np.array([-9.0, -8.0, -7.0]), m.spread("MPO", rated, left), levels, left, 0.6)
+        assert (t[:, 0] == -9).all() and (t[:, 2] == -7).all() and t[:, 1].std() > 1
+
+
+def test_odds_do_not_step_when_the_event_starts():
+    """Drawn as an event to come, and as one in progress with nobody off the tee."""
+    on = replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})
+    rated = np.linspace(1045, 985, 30)
+
+    def favorite(model, started):
+        rng, n = np.random.default_rng(2), 60_000
+        if started:
+            left, sd = model.remaining("MPO", rated, rated.mean(), np.full(30, 3.0))
+            t = scoremodel.scores(rng, (n, 30), left, sd, skew=model.lean("MPO", "elite"))
+        else:
+            t = guests.scores(model, rng, "MPO", rated, np.ones((n, 30), bool), np.full(n, rated.mean()), 3, None, 30, "elite")
+        return (t.argmin(axis=1) == 0).mean()
+    assert favorite(on, True) == pytest.approx(favorite(on, False), abs=0.008)
+    assert favorite(on, True) > favorite(scoremodel.MODEL_2026, True) + 0.02
+
+
+def test_singles_and_the_cup_lean_started_or_not_and_doubles_never(tiny_world, world, monkeypatch):  # noqa: F811
     """The tiny world has all of them: an event in progress, one to come, doubles and the Cup."""
     seen, real = set(), scoremodel.scores
 
     def watched(rng, shape, expected, spread, levels=None, rounds=0.0, skew=0.0):
         by = sys._getframe(1)
-        seen.add((by.f_globals["__name__"].rpartition(".")[2], by.f_code.co_name, skew))
+        seen.add((by.f_code.co_name, skew))
         return real(rng, shape, expected, spread, levels, rounds, skew)
     monkeypatch.setattr(scoremodel, "scores", watched)
     _use(monkeypatch, skew={"MPO": 0.6, "FPO": 0.5})
-    assert _sim(tiny_world).p_cup_win.sum() == pytest.approx(1.0)
-    assert {(m, k) for m, _, k in seen if k} == {("guests", 0.6), ("simulate", 0.6)}     # to come, and the Cup
-    assert {f for m, f, k in seen if not k} >= {"_draw_singles", "_draw_doubles"}        # in progress, and doubles
-    assert not {f for m, f, k in seen if k} & {"_draw_singles", "_draw_doubles"}
+    res = _sim(tiny_world)
+    assert res.p_cup_win.sum() == pytest.approx(1.0)
+    assert sum(p["win"] for p in res.live_stats[tiny_world.live_tid].values()) == pytest.approx(1.0, abs=0.01)
+    # in progress, what was expected of them there, to come, and the Cup
+    assert {f for f, k in seen if k == 0.6} == {"_draw_singles", "_live_projections", "scores", "_simulate"}
+    assert {f for f, k in seen if not k} == {"_draw_doubles"}
     seen.clear()
     assert _proj(world, "FPO").p_cup_win.sum() == pytest.approx(1.0)
-    assert seen and {k for _, _, k in seen} == {0.5}
+    assert {k for _, k in seen} == {0.0, 0.5}                 # its doubles has no teams yet
+
+
+def test_a_doubles_event_nobody_has_paired_does_not_lean():
+    on = replace(scoremodel.MODEL_2026, skew={"MPO": 0.6, "FPO": 0.5})
+    rated, plays = np.linspace(1040, 990, 12), np.ones((50, 12), bool)
+    draw = lambda m, cls: guests.scores(m, np.random.default_rng(4), "MPO", rated, plays, np.full(50, 1015.0), 3, None, 8, cls)
+    assert (draw(on, "doubles") == draw(scoremodel.MODEL_2026, "doubles")).all()
+    assert (draw(on, "elite") != draw(scoremodel.MODEL_2026, "elite")).all()
 
 
 def test_a_skew_of_nothing_changes_nothing(tiny_world, world, monkeypatch):  # noqa: F811

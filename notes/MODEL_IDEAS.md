@@ -1477,13 +1477,13 @@ Four-round MPO events are also under-spread (misses 1.06 spreads, three-round 0.
 not fix. The biggest miss is no bad week: Nick Robertson, +87 on the field at 2026 Worlds, probably
 penalty scores.
 
-**What it covers.** Singles events that have not started and the Cup, in the forecast and both
-projections, and the browser's what-ifs (`sim.js`, held to the full simulation with the switch on in
-`tests/js`). Events in progress, doubles and the play-in stay normal.
+**What it covers.** Singles events and the Cup, before they start and over what each player has left once
+they have, in the forecast, both projections, odds-only events and the browser's what-ifs (`sim.js`, held to
+the full simulation with the switch on in `tests/js`). Doubles, paired up or not, and the play-in stay normal.
 
-**In progress (2026-12-30): passes too, not built.** `python -m dgpt.lab.livetails`;
-[LAB_LIVETAILS.md](LAB_LIVETAILS.md). As built, an event is skewed until it starts and normal once it has, so
-the favourite would drop about 6 points at the first tee in MPO and 2.5 in FPO (medians). A replay of 216
+**In progress (2026-12-30): passes too, and built the same way.** `python -m dgpt.lab.livetails`;
+[LAB_LIVETAILS.md](LAB_LIVETAILS.md). An event skewed until it starts and normal once it has
+would see its favourite drop about 6 points at the first tee in MPO and 2.5 in FPO (medians), which is how this was first built. A replay of 216
 event-divisions (2022-26, real tee times) grades the same amount on whatever a player has left, which
 removes the step. The bar, set before the first run: a score gain clear of zero, and winners no worse
 before the last round or in it.
@@ -1503,9 +1503,8 @@ before the last round or in it.
 - **By the last few holes** it changes nothing for winners. By season, MPO winners improve clearly in
   2022, 2024 and 2025; 2026 is level (+0.005 [-0.027, +0.041]).
 
-**To build it:** pass `model.lean(division)` where `_draw_singles` draws an event in progress, and in the Cup's
-live draw, `sideodds.py` and whatever the browser draws live. Not graded: doubles, the Cup's starting
-strokes, and the lean together with `lies` or `form`.
+**Not graded:** doubles, the Cup's starting strokes, and the lean together with `lies` or `form`. Turning it
+on mid-event would move that event's odds, so do it between events.
 
 **What it moves,** on the 2027 forecast of 2026-12-30 (20,000 seasons, off / on): Win Cup, Gannon Buhr
 46.6% / 52.2%, Eveliina Salonen 23.8% / 25.5%, and everyone under 1% together 16.1% / 11.7% MPO and 6.9% /

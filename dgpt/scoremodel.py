@@ -113,9 +113,10 @@ class ScoreModel:
     skew                {division: amount} how far a bad event runs past a good
                         one: the share of an event's spread that is one-sided
                         (`leaning`), same average, same spread. Singles events
-                        before they start, and the Cup; a live event, doubles and
-                        the play-in stay normal, which is all that was graded for
-                        them (notes/LAB_TAILS.md). None: a normal
+                        and the Cup, before they start (notes/LAB_TAILS.md) and
+                        over whatever a player has left once they have
+                        (notes/LAB_LIVETAILS.md); doubles and the play-in, which
+                        nobody has graded, stay normal. None: a normal
     """
     points_per_stroke: dict
     spread_level: float
@@ -176,9 +177,10 @@ class ScoreModel:
                            s["lo"], s["hi"])
         return self.spread_level * relative * np.sqrt(rounds)
 
-    def lean(self, division: str) -> float:
-        """What to hand `scores` as `skew` for a singles event not yet started."""
-        return 0.0 if self.skew is None else self.skew[division]
+    def lean(self, division: str, cls: str | None = None) -> float:
+        """What to hand `scores` as `skew` for an event of class `cls`, whole or
+        in progress. Doubles never lean, paired up yet or not."""
+        return 0.0 if self.skew is None or cls == "doubles" else self.skew[division]
 
     def season_levels(self, rng: np.random.Generator, division: str, ratings, sims: int) -> "Levels | None":
         """How much better or worse than their rating each player is in each of
@@ -344,7 +346,9 @@ def scores(rng: np.random.Generator, shape: tuple, expected, spread,
         expected = expected + levels.draw * felt
     if not skew:
         return expected + rng.normal(0.0, 1.0, shape) * own
-    return expected + leaning(rng, shape, np.minimum(MAX_SKEW, skew * spread / own)) * own
+    # nothing left to play is no spread, and a score that is simply known
+    amount = np.minimum(MAX_SKEW, skew * spread / np.where(own > 0, own, 1.0))
+    return expected + leaning(rng, shape, amount) * own
 
 
 # ------------------------------------------------------------------ the models

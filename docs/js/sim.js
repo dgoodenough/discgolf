@@ -277,7 +277,7 @@ function samplePlaces(d, p, e, n) {
       place = drawPlace(d, e, rating, field, mySd, level[i]);
     } else {
       const me = seasonPart(d.meta, mySd, e.rounds, level[i]);
-      const s = expected(d.meta, rating, e.rounds, e.field_avg_rating) + me.shift + me.sd * noise(team ? 0 : me.skew);
+      const s = expected(d.meta, rating, e.rounds, e.field_avg_rating) + me.shift + me.sd * noise(e.tid === d.meta.dbl_tid ? 0 : me.skew);
       const lam = Math.min(e.field_size, e.field_size * PHI(s / e.opp_score_sd));
       place = 1 + Math.min(poisson(lam), Math.round(e.field_size));
     }
