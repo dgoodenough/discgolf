@@ -1448,14 +1448,14 @@ model with §14 in it.
 
 The forecast draws every total from a normal. Real misses lean: over 12,229 MPO player-events, 2 were
 more than three spreads better than forecast and 54 more than three worse, where a normal says 17 and
-17. FPO is the same with less of it (2 and 15, against 7 and 7). Tried: a normal plus an exponential,
+17. FPO is the same with less of it (3 and 15, against 7 and 7). Tried: a normal plus an exponential,
 same mean and same spread, one new number a division, fitted on earlier events only. The bar, set
 before the first run: a log score gain clear of zero, and winners picked no worse.
 
 | over the live model | log score | winner (lower is better) | fitted |
 |---|---|---|---|
 | MPO | +0.0131 [+0.0086, +0.0185], 83 of 111 events | -0.024 [-0.063, +0.021] | 0.6 |
-| FPO | +0.0034 [+0.0004, +0.0068], 62 of 111 | -0.028 [-0.046, -0.007] | 0.5 |
+| FPO | +0.0033 [+0.0002, +0.0068], 61 of 111 | -0.029 [-0.048, -0.008] | 0.5 |
 
 - **It is the lean.** Fat tails without one gain half as much in MPO, nothing clear in FPO, and pick
   winners worse in both. Refitting the normal's spread gains nothing clear.
@@ -1463,8 +1463,8 @@ before the first run: a log score gain clear of zero, and winners picked no wors
   was +0.0083 with every miss past four spreads bad thrown out, against +0.0139. FPO's interval only just clears zero, and 2023 is slightly negative.
 - **It is not only weak players.** MPO's 1030+ lean nearly as much as the rest (+0.39 and +0.44).
 - **Longshots' odds are too high.** Players given under 1% by the live model won 10 MPO events against
-  18.2 expected (skewed: 11.1), and 1 FPO event against 6.4 (4.2). MPO's favourite goes from 22.8% to
-  27.8% and won 26.1%; FPO's from 30.3% to 33.4%, and won 36.0%. In MPO
+  18.2 expected (skewed: 11.1), and 1 FPO event against 6.4 (4.1). MPO's favourite goes from 22.8% to
+  27.8% and won 26.1%; FPO's from 30.0% to 33.1%, and won 37.8%. In MPO
   live odds of 10% or more won 39 against 32.8 live and 39.8 skewed.
 - **Seasons do not care.** The five season replays of section 2 of LAB_SEASON, normal / skewed: 80%
   ranges cover 81% / 79% MPO and 83% / 82% FPO, cut loss 115.0 / 116.0 and 60.0 / 59.7. So a change
@@ -1481,9 +1481,31 @@ penalty scores.
 projections, and the browser's what-ifs (`sim.js`, held to the full simulation with the switch on in
 `tests/js`). Events in progress, doubles and the play-in stay normal.
 
-**Before turning it on: the first tee.** An event is drawn skewed until it starts and normal once it has,
-so its odds would jump when round 1 begins, with longshots up and favourites down. That needs settling
-first: grade a lean for the holes left in a live event (§13's replay), or accept the step. The Cup has it too.
+**In progress (2026-12-30): passes too, not built.** `python -m dgpt.lab.livetails`;
+[LAB_LIVETAILS.md](LAB_LIVETAILS.md). As built, an event is skewed until it starts and normal once it has, so
+the favourite would drop about 6 points at the first tee in MPO and 2.5 in FPO (medians). A replay of 216
+event-divisions (2022-26, real tee times) grades the same amount on whatever a player has left, which
+removes the step. The bar, set before the first run: a score gain clear of zero, and winners no worse
+before the last round or in it.
+
+| over the live model, in progress | score | winner (lower is better) |
+|---|---|---|
+| MPO | +0.0232 [+0.0203, +0.0262] | -0.0254 [-0.0385, -0.0112], 2.0% |
+| FPO | +0.0094 [+0.0060, +0.0129] | -0.0111 [-0.0204, -0.0009], 1.1% |
+
+- **Holes left lean as much as events or more:** a separate fit wants 0.7 in both, more as holes run out. Growing
+  the amount as independent rounds would does no better on scores. Keep the one number.
+- **Most of the winner gain is §13's.** The live spread is too wide late on, and narrowing it alone picks MPO
+  winners as well as the lean does (-0.0265). With the spread right on both sides, the lean still improves
+  scores (+0.0217 MPO, +0.0082 FPO) but not winners (-0.006 and +0.008, neither clear of zero).
+- **Checks, run after:** at the shipped 0.6 / 0.5 winners improve 0.0199 / 0.0060, both clear of zero; scores
+  still gain without misses past three spreads; and on replays drawn from the live normal the lean loses.
+- **By the last few holes** it changes nothing for winners. By season, MPO winners improve clearly in
+  2022, 2024 and 2025; 2026 is level (+0.005 [-0.027, +0.041]).
+
+**To build it:** pass `model.lean(division)` where `_draw_singles` draws an event in progress, and in the Cup's
+live draw, `sideodds.py` and whatever the browser draws live. Not graded: doubles, the Cup's starting
+strokes, and the lean together with `lies` or `form`.
 
 **What it moves,** on the 2027 forecast of 2026-12-30 (20,000 seasons, off / on): Win Cup, Gannon Buhr
 46.6% / 52.2%, Eveliina Salonen 23.8% / 25.5%, and everyone under 1% together 16.1% / 11.7% MPO and 6.9% /
