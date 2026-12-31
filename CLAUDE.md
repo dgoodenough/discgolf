@@ -35,6 +35,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
   `data/player_countries.csv`, `data/lie_strokes.csv`, `data/player_ages.csv`, `data/player_age_evidence.csv`,
   `data/player_age_estimates.csv`, `data/player_age_overrides.csv`, `data/player_age_withheld.csv`, `data/euro_starts.csv`, `data/atier_starts.csv`, `data/player_pool.csv`, `data/archive/<season>/*.csv`,
   `data/hole_attributes.csv`, `data/hole_meta/`, `data/media/*.csv`,
+  `data/shortened_events.csv`, `data/event_lengths.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/*.json`, `data/prizes_<season>.csv`,
   `predictions/*.csv` and `predictions/outcomes.json` are cross-run state and
   *do* stay tracked.
@@ -50,7 +51,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (994 tests, ~50s) for the pipeline, and
+- Tests: `python -m pytest tests -q` (1001 tests, ~50s) for the pipeline, and
   `tests/js/` for the site, in a browser (`docs/CLAUDE.md`, "Tests"). CI runs
   both on every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see
@@ -77,6 +78,7 @@ one when you are working in the area it covers:
 | `notes/LAB_LIVESPREAD.md` | changing how uncertain the holes left in a live event are (`python -m dgpt.lab.livespread`; read with MODEL_IDEAS §13) |
 | `notes/LAB_FACTORS.md` | adding to or trimming the score model: what each part adds beside all the others, on seasons its fit never saw, for scores, event winners and Cup odds (`python -m dgpt.lab.factors`, ~9 min; read with MODEL_IDEAS §16 and §17) |
 | `notes/LAB_HOME.md` | anything about home-field advantage, travel, or course knowledge: whether players score better near home, and whether they turn up more (`python -m dgpt.lab.home collect`, then `python -m dgpt.lab.home`; read with MODEL_IDEAS §18) |
+| `notes/LAB_SHORTENED.md` | anything about events losing a round to weather: how often, who wins them, and what expecting it would change (`python -m dgpt.lab.shortened`; read with MODEL_IDEAS §19) |
 | `notes/LAB_SEASON.md` | changing how much of the spread lasts all season, long absences, players who do not come back, or anything else that ties a player's events together: whole seasons, graded (`python -m dgpt.lab.season`; read with MODEL_IDEAS §7) |
 | `notes/MOVERS_DESIGN.md` | changing the movers panel or the snapshot history behind it |
 | `notes/UX_IDEAS.md` | changing the site's copy, layout, or information design |

@@ -1,0 +1,15 @@
+season,tournament_id,division,name,scheduled,played,last,cause,source
+2017,30556,MPO,Nick Hyde Memorial,3,2,1,storms,https://www.pdga.com/node/231661
+2017,30556,FPO,Nick Hyde Memorial,3,2,1,storms,https://www.pdga.com/node/231661
+2017,30420,MPO,Glass Blown Open,3,2,1,lightning,https://www.pdga.com/node/231661
+2017,30420,FPO,Glass Blown Open,3,2,1,lightning,https://www.pdga.com/node/231661
+2020,44144,MPO,Waco Annual Charity Open,3,2,1,COVID-19,https://www.pdga.com/node/268951
+2020,44144,FPO,Waco Annual Charity Open,3,2,1,COVID-19,https://www.pdga.com/node/268951
+2021,52009,FPO,Des Moines Challenge,3,2,0,storms,https://www.pdga.com/node/282836
+2021,47981,MPO,Ledgestone Open,4,3,1,lightning,https://www.pdga.com/node/283821
+2022,55594,MPO,MVP Open at Maple Hill,4,3,0,rain and lightning,https://www.pdga.com/node/297706
+2023,67392,MPO,Des Moines Challenge,3,2,0,storms,https://www.pdga.com/node/302887
+2025,88283,MPO,Kansas City Wide Open,3,2.5,1,weather,https://discgolf.ultiworld.com/2025/04/23/the-top-10-storylines-of-the-2025-kansas-city-wide-open/
+2026,96407,MPO,Kansas City Wide Open,3,2.5,1,unknown,data/archive/2026
+2026,96419,MPO,MVP Open at Maple Hill,4,3,0,severe weather,https://bvmsports.com/2026/09/30/top-5-moments-from-the-2026-mvp-open/
+2026,96419,FPO,MVP Open at Maple Hill,4,3,0,severe weather,https://bvmsports.com/2026/09/30/top-5-moments-from-the-2026-mvp-open/

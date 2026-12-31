@@ -314,7 +314,9 @@ place a change to what ties a player's events together shows
 an event in progress, on `formreplay`'s replay (`notes/LAB_LIVETAILS.md`); `lab/livespread.py` grades how wide that
 draw is (`notes/LAB_LIVESPREAD.md`). `lab/factors.py` refits the whole model without each part in
 turn, to find duplicates and overfitting (`notes/LAB_FACTORS.md`). `lab/home.py` is home-field
-advantage (`notes/LAB_HOME.md`); the hometowns it reads stay in `data/cache/home/`, never in the repo. `lab/holes.py` reads every hole of every card: what a hole
+advantage (`notes/LAB_HOME.md`); the hometowns it reads stay in `data/cache/home/`, never in the repo.
+`lab/shortened.py` is events that lost a round (`notes/LAB_SHORTENED.md`): the list is `data/shortened_events.csv`, kept by hand, and
+`data/event_lengths.csv` is 2017-2021 off the PDGA results pages (`collect`, once). `lab/holes.py` reads every hole of every card: what a hole
 asks of the field, and each player's record against their rating and on kinds
 of hole. Hole facts beyond par and length (elevation, direction, woodedness)
 go in `data/hole_attributes.csv`, one fact per row
