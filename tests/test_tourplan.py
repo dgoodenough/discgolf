@@ -178,6 +178,22 @@ def test_likely_eligible(monkeypatch, tmp_path, tier, cls, name, country, want):
     assert (None if got is None else (got["cat"], got["mpo"], got["fpo"])) == want
 
 
+def test_no_likely_a_tiers_once_the_schedule_is_out(monkeypatch, tmp_path):
+    import datetime as dt
+    from dgpt import repeats
+    monkeypatch.setattr(tourplan, "OVERRIDES_CSV", tmp_path / "none.csv")
+
+    def held(tid, day):
+        return repeats.from_api({"tournament_id": tid, "tournament_name": "Prairie Fire Open", "tier": "A",
+                                 "class": "Pro-Am", "status": "sanctioned", "country": "United States",
+                                 "city": "Emporia", "state_prov": "KS", "latitude": 38.4, "longitude": -96.18,
+                                 "start_date": day, "end_date": day})
+    monkeypatch.setattr(repeats, "load_cached", lambda years: {2025: [held(1, "2025-04-12")],
+                                                               2026: [held(2, "2026-04-11")]})
+    assert [x.last.id for x in tourplan.likely_events([], {}, dt.date(2026, 11, 1))] == [2]
+    assert tourplan.likely_events([], {}, dt.date(2026, 12, 31)) == []
+
+
 def test_likely_venues_and_estimated_minutes(monkeypatch, tmp_path):
     """A likely event near a routed town takes it; one far from any gets an
     `est` venue, and the matrix grows with straight-line estimates while the

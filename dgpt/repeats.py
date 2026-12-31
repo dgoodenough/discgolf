@@ -13,7 +13,37 @@ The rule, for a target year Y:
   * with no counterpart among Y's events yet (any status, so a cancelled
     or pending 2027 listing counts as "already decided"),
   * is predicted for Y on the weekend nearest its Y-1 date a year on, at the
-    Y-1 venue, with the Y-1 name, tier and class.
+    Y-1 venue, with the Y-1 name, tier and class,
+  * unless it is too late for it to still be coming (below).
+
+An absence from the calendar stops meaning "not yet" at two points:
+
+  the top tiers lock  The PDGA publishes its Majors, Elite Series and A-tiers
+            for the year in one go: "the complete 2027 PDGA Major, Elite, &
+            US/Canada A-Tier Schedule" came out on 6 December 2026
+            (pdga.com/news/2027schedule). From LOCK_MONTH_DAY of Y-1 none of
+            those tiers is predicted for Y. That includes the split tiers
+            ("B/A") and the X versions ("XA"). A-tiers outside the US and
+            Canada are not in that list, but follow the same rule.
+  LEAD_DAYS  An event still not listed this close to its projected start is
+            taken as not happening: 28 days for a B-tier, 14 for a C-tier. A
+            split tier goes by its later-listed part, so "C/B" gets 14.
+
+LEAD_DAYS is measured on the 2026 editions of the events that had run two
+years and were not yet listed for 2027 on 2026-12-31. PDGA ids are handed out
+in order, so an event was listed no later than the earliest start of any event
+with a higher id. The share listed later than this many days before the start
+(at most: the bound can only make a listing look later than it was):
+
+              7 days   14     21     28     42     56
+  B    (537)    1%     2%     4%     6%    15%    27%
+  C  (3,399)   13%    20%    27%    33%    46%    58%
+
+At four weeks nearly every B-tier that is coming is listed, but a third of the
+C-tiers are not; at two weeks a fifth are not. Among events due in the first
+two weeks of January 2027, an unlisted C-tier had roughly a 40% chance of still
+coming (19 events, so a rough figure). One that is listed later still comes
+back, as a sanctioned event, the day it is.
 
 "The same event" is decided per pair of consecutive years by `link`, a
 one-to-one matching on three things:
@@ -63,6 +93,11 @@ from . import config
 # the daily workflow); the season being played and the next one are pulled
 # fresh every day into the Am planner's own cache.
 CURRENT_CACHE = config.CACHE_DIR / "amplan_events.json"
+
+# When a repeat that isn't listed stops being likely (see the docstring).
+LEAD_DAYS = {"B": 28, "C": 14}       # any other tier goes by B's
+LOCK_MONTH_DAY = (12, 6)             # of the year before
+LOCKED_TIERS = {"A", "M", "ES", "NT"}
 
 
 def history_path(year: int):
@@ -289,6 +324,23 @@ def project(e: Ev, year: int) -> tuple[dt.date, dt.date]:
     return e.start + off, e.end + off
 
 
+def _parts(tier: str) -> list[str]:
+    """The tiers a tier code names: "C/B" is C and B, "XA" counts as A."""
+    return [t.strip().upper().removeprefix("X") for t in tier.split("/")]
+
+
+def lead_days(tier: str) -> int:
+    """How close to its start an unlisted event of this tier is still likely."""
+    return min(LEAD_DAYS.get(t, LEAD_DAYS["B"]) for t in _parts(tier))
+
+
+def locked(tier: str, target: int, today: dt.date) -> bool:
+    """Whether `target`'s schedule for this tier is already final. A split tier
+    ("B/A") is locked if any part is."""
+    return (today >= dt.date(target - 1, *LOCK_MONTH_DAY)
+            and any(t in LOCKED_TIERS for t in _parts(tier)))
+
+
 def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = None,
             eligible=None, decided: list[Ev] = ()) -> list[Likely]:
     """The events likely to repeat in `target` and not on its calendar yet.
@@ -297,8 +349,9 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
     whatever of `target` exists; `decided` adds events that count as the
     target year's calendar without being API records (the Tour planner's
     PDGA table). `eligible(ev)` filters on the Y-1 edition — the planner's own
-    rules, applied after matching so the matching sees every event. Events
-    whose projected end is before `today` are dropped: no one plans those.
+    rules, applied after matching so the matching sees every event. Tiers
+    whose schedule is final (`locked`) are dropped, and so is an event that
+    would start within its tier's LEAD_DAYS: it would probably be listed by now.
     """
     today = today or dt.date.today()
     two, one = years.get(target - 2) or [], years.get(target - 1) or []
@@ -314,10 +367,10 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
     for e in one:
         if id(e) not in first or id(e) in taken:
             continue
-        if eligible is not None and not eligible(e):
+        if locked(e.tier, target, today) or (eligible is not None and not eligible(e)):
             continue
         start, end = project(e, target)
-        if end < today:
+        if start < today + dt.timedelta(days=lead_days(e.tier)):
             continue
         out.append(Likely(last=e, first=first[id(e)], start=start, end=end,
                           held=[target - 2, target - 1]))

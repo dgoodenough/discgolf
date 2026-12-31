@@ -33,7 +33,8 @@ publish: a missing or broken file just leaves the last published bundle up.
 The one optional input is the PDGA event history the Am planner's pull keeps
 in data/cache (dgpt/repeats.py): with it, the bundle also carries the A-tiers
 likely to repeat in 2027 that are not on the PDGA's table yet, for the tab's
-"+ Likely repeats" mode. Without it, the mode is simply absent.
+"+ Likely repeats" mode. Without it, the mode is simply absent, as it is once
+the PDGA's A-tier schedule for the year is out (December: repeats.locked).
 
 The search itself — best home base, best trip — runs in the browser
 (docs/js/tourplan.js), because every slider position is a different question
@@ -554,7 +555,8 @@ def likely_events(rows: list[dict], venues: dict[str, dict], today: dt.date | No
 
     Everything on the calendar or the PDGA's table counts as decided, so a
     series already listed (under any class, even Am only) is never predicted
-    twice. Empty when the cache lacks either history year."""
+    twice. Empty when the cache lacks either history year, and from the day
+    the PDGA's A-tier schedule is final (repeats.locked)."""
     from . import repeats
     years = repeats.load_cached([SEASON - 2, SEASON - 1, SEASON])
     decided = []
