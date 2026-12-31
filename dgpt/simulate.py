@@ -28,7 +28,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from . import (asis, availability, config, context, fields, guests, lies, live_api, points, pool, postseason, priorseason, ratings,
-               schedule, scoremodel, season, sideodds, standings)
+               rookies, schedule, scoremodel, season, sideodds, standings)
 
 ROUNDS = {"major": 4}         # 2026's defaults; the live season's come from its spec (config.DEFAULT_ROUNDS)
 DEFAULT_SIMS = 10_000
@@ -136,6 +136,12 @@ class SimResult:
     model_ratings: list | None = None                  # drawn-at ratings, when not the official ones
     course_shift: np.ndarray | None = None             # (events, n) rating points more at each event's course
     n0: int | None = None                              # where the pool starts (dgpt/pool.py); None: nobody
+    # Rookie of the Year (dgpt/rookies.py): (n,) P(top rookie in the final
+    # standings), (n,) P(this is their rookie year), and who begins the season
+    # with a first Tour Card. None: no rookie file for the season
+    p_roy: np.ndarray | None = None
+    p_rookie: np.ndarray | None = None
+    rookie_card: np.ndarray | None = None
 
     def in_pool(self, i: int) -> bool:
         return self.n0 is not None and i >= self.n0
@@ -1210,6 +1216,8 @@ class _Totals:
     p_champ_hits: np.ndarray      # in the championship field (auto bid, perf path or invite)
     drop_dgpt_hits: np.ndarray    # banked DGPT slot fell outside the counted best-N
     drop_major_hits: np.ndarray   # banked major slot fell outside the counted best-N
+    roy_hits: np.ndarray          # the top rookie in the final standings
+    rookie_hits: np.ndarray       # in their rookie year, by the DGPT's rule
 
 
 def _apply_caps(banked: _Banked, sim_major: np.ndarray, dgpt_cols: list[np.ndarray],
@@ -1261,7 +1269,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
               qual: _Qual, rng: np.random.Generator,
               playin: _Playin | None = None,
               invitationals: list[_Invitational] | None = None, cup_tid: int | None = None,
-              absences: availability.Paths | None = None, pool_in: guests.Guests | None = None) -> _Totals:
+              absences: availability.Paths | None = None, pool_in: guests.Guests | None = None,
+              rookie: rookies.Candidates | None = None) -> _Totals:
     """Draw every remaining event, apply the counting caps, rank the season."""
     n, n0 = roster.n, roster.n0
     k = n - n0
@@ -1279,7 +1288,10 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         p_champ_hits=np.zeros(n),
         drop_dgpt_hits=np.zeros((n, banked.max_slots)),
         drop_major_hits=np.zeros((n, banked.majors.shape[1])),
+        roy_hits=np.zeros(n, dtype=np.int64),
+        rookie_hits=np.zeros(n, dtype=np.int64),
     )
+    banked_starts = np.array([len(banked.player_events.get(p, ())) for p in roster.pdga_numbers])
     n_sim_majors = sum(1 for i in qual.pre_eis if drawer.remaining[i]["cls"] == "major")
     # The Cup is drawn from its own stream. Taking it off `rng` would shift
     # every later event draw in the chunk and move every published number in
@@ -1313,6 +1325,7 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         mi = 0
         sim_win = np.zeros((c, n), dtype=bool)  # won a DGPT/Major event this sim
         inv_q = {inv.key: np.broadcast_to(inv.banked, (c, n)).copy() for inv in invitationals}
+        played = np.broadcast_to(banked_starts, (c, n)).copy() if rookie else None   # points events
         for ev_i in qual.pre_eis:
             if ev_i in live.data:
                 drawn = invited = np.broadcast_to(live.data[ev_i][2], (c, n))
@@ -1330,6 +1343,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
                 # its winners to that field (they are drawn with everyone else)
                 drawn = drawn | playin.advance(roster.draw_ratings, c, rng)
             pts, place, plays = drawer.draw(ev_i, drawn, c, rows_ix, first_chunk, levels)
+            if rookie:
+                played += plays
             for inv in invitationals:
                 q = inv_q[inv.key]
                 if ev_i in inv.winner_eis:
@@ -1388,6 +1403,19 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         champ_field |= banked.has_win[None, :] | sim_win
         t.p_champ_hits += champ_field.sum(axis=0)
 
+        # -- Rookie of the Year: whoever this season makes a rookie, the one
+        # highest in the final table. Counted, never drawn: it cannot move
+        # any other number --
+        if rookie:
+            for k_po, po in enumerate(qual.playoffs):
+                if po.ei is not None:      # a banked playoff is in banked_starts
+                    played += ladder.plays[k_po]
+            elig = rookie.eligible(played, champ_field)
+            t.rookie_hits += elig.sum(axis=0)
+            race = np.where(elig & (totals > 0), ranks, n + 1)
+            top = race.argmin(axis=1)
+            t.roy_hits += np.bincount(top[race[np.arange(c), top] <= n], minlength=n)
+
         # -- Cup starting strokes: the seed ladder applied to the final table --
         # Everyone in the field tees off on a score set by their World
         # Standings position; past the ladder they are a bottom seed at even,
@@ -1420,8 +1448,8 @@ def _simulate(n_sims: int, chunk: int, roster: _Roster, banked: _Banked,
         cup_total = np.where(champ_field, cup_total, np.inf)
         # A sim with nobody in the field has no winner to credit; argmin would
         # hand it to row 0 on an all-inf row.
-        played = fcnt > 0
-        t.cup_win_hits += np.bincount(cup_total.argmin(axis=1)[played], minlength=n)
+        held = fcnt > 0
+        t.cup_win_hits += np.bincount(cup_total.argmin(axis=1)[held], minlength=n)
 
         sorted_totals = -np.sort(-totals, axis=1)
         # A division can hold fewer players than there are qualifying spots
@@ -1641,9 +1669,10 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
     drawer = _Drawer(division, roster, remaining, curves, doubles, live, rng, events_meta)
 
     cup_tid = roles.championship["tournament_id"] if roles.championship else None
+    rookie = rookies.candidates(division, roster.table)
     t = _simulate(n_sims, chunk, roster, banked, drawer, event_probs, live, qual, rng, playin,
                   invitationals, cup_tid, absences,
-                  _pool_guests(roster, division, sched, remaining, prior_season) if prior else None)
+                  _pool_guests(roster, division, sched, remaining, prior_season) if prior else None, rookie)
 
     # per-banked-event P(dropped by season end); playoff/jomez never drop
     p_drop: list[dict[int, float]] = [{} for _ in range(roster.n)]
@@ -1747,6 +1776,9 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         course_shift=np.array([r - roster.draw_ratings for r in drawer.ratings]).reshape(-1, roster.n)
         if scoremodel.LIVE.signals is not None else None,
         n0=roster.n0,
+        p_roy=t.roy_hits / n_sims if rookie else None,
+        p_rookie=t.rookie_hits / n_sims if rookie else None,
+        rookie_card=rookie.card if rookie else None,
     )
 
 

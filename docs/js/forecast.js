@@ -9,6 +9,7 @@ import { tipAttrs } from "./tooltip.js";
 import { CLS_LABEL, countedTids, eventLink, fieldCell, liveThru, liveTidSet, nameCell, placeTag, playoffNote, probClass, shortName, sparkCell, strokesCell, wireSparkTips } from "./cells.js";
 import { eventProj, replay } from "./sim.js";
 import { moversHtml } from "./movers.js";
+import { rookiesHtml } from "./rookies.js";
 
 /* ==========================================================================
    THE COLUMN GUIDE
@@ -461,6 +462,7 @@ function renderForecast(d) {
   el.innerHTML = `
     ${meta.preseason ? `<p class="fc-scope"><b>Preseason:</b> no ${meta.season || ""} points event has been played yet, so everyone is on 0 points and the order is the forecast's.</p>` : ""}
     ${moversHtml(d, state.div)}
+    ${rookiesHtml(d)}
     <div class="table-tools">
       ${searchHtml(div)}
       ${colGuideHtml(cols, meta)}
@@ -486,8 +488,10 @@ function renderForecast(d) {
       renderForecast(d);
     })
   );
-  const det = el.querySelector("details.movers");
+  const det = el.querySelector("details.movers:not(.rookies)");
   if (det) det.addEventListener("toggle", () => { state.moversOpen = det.open; });
+  const roy = el.querySelector("details.rookies");
+  if (roy) roy.addEventListener("toggle", () => { state.rookiesOpen = roy.open; });
   el.querySelectorAll("#cols-seg button").forEach((b) =>
     b.addEventListener("click", () => {
       state.colsMode = b.dataset.mode;
@@ -724,6 +728,7 @@ function detailHtml(p, d) {
     ...(meta.cup_rounds > 0 ? [["Win Cup", p.p_cup_win ?? 0]] : []),
     ["Auto Bid", p.p_cut],
     [playoffNames(meta).bid, p.p_mvp_qual ?? 0],
+    ...(p.roy ? [["Top rookie", p.roy.p]] : []),
   ].map(([lbl, v]) => `${lbl} <b>${fmtPctExact(v)}</b>`).join(" · ");
 
   return `${p.pool ? `<p class="exact-odds">Not on tour last season. Rated high enough to turn up, so the forecast gives them a small chance of each event: about ${fmtPts(p.exp_starts)} starts this season. Tick the ones they'd play to see what it would do for them.</p>` : ""}<p class="exact-odds">Unrounded: ${exact}

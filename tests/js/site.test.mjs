@@ -118,6 +118,28 @@ visit("the table shows every player, with the bundle's own odds", "live", DESKTO
   assert.deepEqual(odds, [...odds].sort((a, b) => b - a), "not sorted by Cup odds");
 });
 
+visit("Rookie of the Year: the race, best first, and in an opened row", "live", NARROW, async (page, url) => {
+  await page.goto(`${url}#mpo/forecast`);
+  await page.waitForSelector(rows);
+  const race = bundle("live/mpo.json").players.filter((p) => p.roy && p.roy.p > 0).sort((a, b) => b.roy.p - a.roy.p);
+  assert.ok(race.length > 1);
+  await page.click("details.rookies summary");
+  assert.deepEqual(await page.locator(".rookies tbody .plink").allInnerTexts(), race.slice(0, 10).map((p) => p.name));
+  assert.match(await page.innerText(".rookies"), /the DGPT's rule/);
+  await page.goto(`${url}#mpo-${race[0].pdga}`);
+  await page.waitForSelector("tr.detail");
+  assert.match(await page.innerText("tr.detail .exact-odds >> nth=0"), /Top rookie/);
+});
+
+test("an archived season, from before the award was forecast, has no rookie panel", async () => {
+  const page = await open(browser, sites.live);
+  await page.goto(`${sites.live.url}#2026/mpo/forecast`);
+  await page.waitForSelector(rows);
+  assert.equal(await page.locator("details.rookies").count(), 0);
+  assert.deepEqual(page.wrong, []);
+  await page.context().close();
+});
+
 /* A field the site reads and the bundle no longer has shows up as a column of
    zeroes or dashes, not as an error. By the playoffs every column says
    something, and not the same thing about everybody. */

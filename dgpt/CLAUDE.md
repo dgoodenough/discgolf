@@ -247,6 +247,17 @@ computed so it can only err towards "unknown". The export hook is one line,
 `tourcards.annotate(bundle, division)`, which never raises and leaves the
 fields out on failure. Next offseason: new rules file, rebuild the facts.
 
+`rookies.py` is Rookie of the Year: P(top rookie in the final standings), in
+`players[].roy` / `meta.roy`. A player's rookie year is the first in which they
+start with a Tour Card, play six points events, reach ten in their career or make
+the Cup, so `simulate._simulate` settles it per simulated season. It is counted,
+never drawn, so it can't move another number. Past starts and rookie years are
+`data/rookies_<season>.csv`; without the file there is no forecast of the award.
+**Next offseason, once the season is archived: `python -m dgpt.rookies build`.**
+It reads StatMando's rookie standings for the finished season, so run it before
+they roll over (it refuses if they have). Those catch rookies on exemption,
+partial and European cards, which no other list shows.
+
 `countries.py` keeps `data/player_countries.csv` whole: after each division's
 simulation, refresh asks the PDGA player search (200 numbers a request) for
 roster players it cannot place, records what comes back, and writes a dated

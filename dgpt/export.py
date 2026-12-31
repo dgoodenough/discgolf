@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import ageest, config, fields, points, pool, schedule, scoremodel, simulate, tourcards
+from . import ageest, config, fields, points, pool, rookies, schedule, scoremodel, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -284,8 +284,8 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 # with the gmc_* / mvp_* slots now filled by role; these are the generic
 # forms the site can move onto.
 NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
-                   "prior_season")
-NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg", "pool")
+                   "prior_season", "roy")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg", "pool", "roy")
 
 
 def _legacy(res, name: str, key: str):
@@ -322,6 +322,9 @@ def _season_meta_fields(res) -> dict:
         "championship": dict(res.championship),
         "invitationals": {k: dict(v) for k, v in res.invite_meta.items()},
         "prior_season": (spec.raw.get("participation") or {}).get("prior_season"),
+        # the Rookie of the Year rule, when the season has a forecast of it
+        **({"roy": {"season_starts": rookies.SEASON_STARTS, "career_starts": rookies.CAREER_STARTS,
+                    "source": rookies.SOURCE}} if res.p_roy is not None else {}),
     }
 
 
@@ -343,6 +346,12 @@ def _season_player_fields(res, i: int) -> dict:
     prior = res.prior.get(res.pdga_numbers[i])
     if prior:
         out["prior"] = prior   # last season's final rank and points
+    if res.p_roy is not None and res.p_rookie[i] >= 0.0005:
+        # Rookie of the Year (dgpt/rookies.py): P(top rookie in the final
+        # standings), P(this turns out to be their rookie year), and 1 when it
+        # already is, on a first Tour Card. Absent: not a rookie
+        out["roy"] = {"p": round(float(res.p_roy[i]), 5), "rookie": round(float(res.p_rookie[i]), 5),
+                      **({"card": 1} if res.rookie_card[i] else {})}
     return out
 
 
