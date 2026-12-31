@@ -1638,6 +1638,35 @@ factor other sports models have and this one does not. The measures and the bar 
   likely too small than too big. One player-event in twenty has no home on the map. Hometowns stay out of the
   repo, which is public, and some of them are children's.
 
+## 19. Events cut short (2026-12-31)
+
+**Status:** studied, not added. [LAB_SHORTENED.md](LAB_SHORTENED.md), `python -m dgpt.lab.shortened`. The owner's hunch: a
+storm takes a round from an event most seasons, and those events get unlikelier winners (Colten Montgomery, Waco 2020).
+The forecast plays every future event at full length. Bars were written before the first grade, after the list of events and winners had been seen.
+
+- **Most seasons: yes.** Seven of the ten since 2017. MPO 9 of 195 events, FPO 5 of 194; about one a season in MPO and one every
+  other in FPO at 2027's length. 2017 to 2021 come from PDGA results pages (`data/event_lengths.csv`); what was cut
+  is `data/shortened_events.csv`, by hand. Waco 2020 was cut by COVID, not weather, so it is a short event but not in the rate.
+- **MPO more than FPO, probably.** FPO tees off about four hours earlier in every season on file (2022-26), and five events were cut for MPO alone
+  against one for FPO alone (Des Moines 2021). p = 0.22, so not shown. The two rates are pulled together.
+- **Unlikelier winners: yes, by about what the model already says.** Stop every full event a round early and
+  the MPO leader is 1.8 rating points weaker than the eventual winner [0.3, 3.3], FPO's 1.2 [-0.4, 2.8]. Favorites lead 4 points less often than they go on to win;
+  given the shorter length the model takes 6 off them. Short events are no wilder than that: misses are 0.94 of the usual size MPO and 0.92 FPO.
+- **The winners themselves are mixed.** Montgomery was 39th on the odds sheet, 0.1% even over two rounds, and Kansas City 2026's winner 23rd at 0.5%. But the favorite, alone or
+  tied, won five of MPO's nine (2.3 expected). That is luck too.
+- **Worth having? Not before an event.** A 4% chance of one round less takes 0.2 points off a favorite. The gain in winner
+  log loss is -0.0014 [-0.0042, +0.0010] MPO and -0.0001 [-0.0019, +0.0015] FPO, and even a chance that is exactly right would need some 70,000 events to show.
+- **2027 moves by less than 0.25 points** for anybody's Win Cup or No. 1, against a bar of 0.5, and that is mostly simulation
+  noise. Take a round off *every* event and the Cup, and Gannon Buhr goes from 52% to 47%; at the real rate that is 0.2 points, and 0.1 off No. 1.
+- **In play, FPO's gain is clear and is not about cuts.** A chance that the last round is lost helps the leader, and improves FPO's
+  winner log loss (-0.0086 [-0.0132, -0.0042]). Nearly all of it is there on events that *did* play the last round, where the chance can only have been wrong. Leaders there won more
+  often than their odds, 70% against 59%, mostly in 2017-21 (88% against 66%), which are forecast by rating alone; 2022-26 is 61% against 56%, not clear of zero (one-off split).
+  No last round has been wholly lost since Ledgestone 2021, and the leader's odds would move 0.7 points MPO and 0.35 FPO. Not added.
+- **What does matter is already there.** `live_api.event_rounds` reads PDGA's round plan, so when a round is called off and the plan changes, so does the
+  forecast. That took 2 to 11 points off the favorite in the 14 events here, all of it from knowing.
+- **Next time:** add a row to `data/shortened_events.csv` when one is cut (the report names archived events that look cut and are not listed) and rerun. The rate would have
+  to be several times higher to matter.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._
