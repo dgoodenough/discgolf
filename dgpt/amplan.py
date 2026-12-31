@@ -24,7 +24,7 @@ failed pull re-exports yesterday's events rather than dropping the tab.
 
 The bundle also carries `likely`: events held the two previous years that are
 not on the planned year's calendar yet but still could be (dgpt/repeats.py:
-no A-tiers once their schedule is out, nothing under four weeks away), for the tab's
+no A-tiers once their schedule is out, no B-tier under four weeks away or C-tier under two), for the tab's
 "+ Likely repeats" mode. That needs the finished years too, which are pulled
 once each and kept in data/cache/events_<year>.json; if one can't be pulled,
 the bundle just has no `likely` rows and the page offers no such mode.
@@ -187,7 +187,7 @@ def bundle(events: list[dict], years: list[int], likely: list | None = None) -> 
             "likely_fields": ["id", "name", "tier", "am_only", "start", "end", "wk", "lat", "lon", "place", "held"],
             "likely": {"years": likely_years, "n": len(likely_rows),
                        "rule": "held the two previous years, not on this year's calendar yet, bar the tiers whose "
-                               "schedule is final and anything under four weeks away; "
+                               "schedule is final, B-tiers under four weeks away and C-tiers under two; "
                                "dates are last year's moved to the same weekend"},
         },
         "places": list(places),

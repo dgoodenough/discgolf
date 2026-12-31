@@ -135,7 +135,8 @@ docstring has the bands and how they measured) that have no listing in the
 planned year yet, projected to the same weekend a year on. Two things end
 the guess: A-tiers and up lock when the PDGA publishes them (6 December, so
 the Tour planner has no likely events from then until its next season), and
-nothing is predicted under `LEAD_DAYS` (28) from its start. The Am planner's
+nothing is predicted under `LEAD_DAYS` from its start (28 for a B-tier, 14
+for a C-tier: the docstring has the measurement). The Am planner's
 bundle carries them as `likely` rows; the Tour planner's as `likely` events,
 A-tiers only, with any venue the OSRM matrix lacks appended as an `est`
 venue on straight-line times. The finished years they need are pulled once

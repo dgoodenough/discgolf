@@ -139,12 +139,14 @@ def test_the_top_tiers_lock_in_december(tier, today, want):
     assert bool(repeats.predict(Y, 2027, today=today)) is want
 
 
-def test_an_unlisted_event_is_dropped_four_weeks_out():
-    Y = years(rec(1, "Prairie Fire Open", "2025-04-12", "2025-04-13"),
-              rec(2, "Prairie Fire Open", "2026-04-11", "2026-04-12"))
-    (x,) = repeats.predict(Y, 2027, today=dt.date(2027, 3, 13))
-    assert x.start == dt.date(2027, 4, 10)                       # exactly 28 days off
-    assert repeats.predict(Y, 2027, today=dt.date(2027, 3, 14)) == []
+@pytest.mark.parametrize("tier,days", [("B", 28), ("XB", 28), ("C", 14), ("XC", 14), ("C/B", 14), ("B/C", 14)])
+def test_an_unlisted_event_is_dropped_close_to_its_start(tier, days):
+    Y = years(rec(1, "Prairie Fire Open", "2025-04-12", "2025-04-13", tier=tier),
+              rec(2, "Prairie Fire Open", "2026-04-11", "2026-04-12", tier=tier))
+    last = dt.date(2027, 4, 10) - dt.timedelta(days=days)
+    (x,) = repeats.predict(Y, 2027, today=last)
+    assert x.start == dt.date(2027, 4, 10)
+    assert repeats.predict(Y, 2027, today=last + dt.timedelta(days=1)) == []
 
 
 def test_likely_name_moves_the_year_on():

@@ -29,7 +29,7 @@
    yet (dgpt/repeats.py). Next season's B and C-tiers are sanctioned through
    the winter, so in December most of what a reader will actually play next
    summer is only in this mode. A-tiers and up are left out once their
-   schedule is final (December), and so is anything under four weeks away. Each is marked, dated "≈", and linked to its
+   schedule is final (December), and so are B-tiers under four weeks away and C-tiers under two. Each is marked, dated "≈", and linked to its
    last edition. */
 
 import { $, bust, dateRange, esc, hm, hrs, plural } from "./core.js";
@@ -415,8 +415,9 @@ function notesHtml(b) {
       <li>Next season fills in as events are sanctioned — B and C-tier dates are approved through the winter.${b.meta.likely && b.meta.likely.n
         ? ` <i>+ Likely repeats</i> fills the gap with events held each of the last two years that aren't sanctioned yet,
         matched year to year by name, place and weekend. They're a guess, not a schedule: dates are last year's moved
-        to the same weekend, and each links to its last edition, not a registration page. One that still isn't sanctioned four
-        weeks out is dropped. Once the PDGA's A-tier schedule for a season is out, in December, A-tiers, Elite stops and
+        to the same weekend, and each links to its last edition, not a registration page. A B-tier that still isn't sanctioned
+        four weeks out is dropped, and a C-tier two weeks out: last year nearly all repeating B-tiers and about 80% of C-tiers
+        were listed by then. Once the PDGA's A-tier schedule for a season is out, in December, A-tiers, Elite stops and
         majors are never guessed.` : ""}</li>
     </ul></details>`;
 }

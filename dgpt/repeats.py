@@ -25,12 +25,25 @@ An absence from the calendar stops meaning "not yet" at two points:
             those tiers is predicted for Y. That includes the split tiers
             ("B/A") and the X versions ("XA"). A-tiers outside the US and
             Canada are not in that list, but follow the same rule.
-  LEAD_DAYS  An event of any tier not listed this close to its projected
-            start is taken as not happening. It is a judgment, not a law:
-            going by PDGA event ids, which are handed out in order, up to 7%
-            of 2026's B-tiers and 40% of its C-tiers (30% leaving out the flex
-            starts) were first listed inside four weeks. Those come back as
-            sanctioned events the day they are listed.
+  LEAD_DAYS  An event still not listed this close to its projected start is
+            taken as not happening: 28 days for a B-tier, 14 for a C-tier. A
+            split tier goes by its later-listed part, so "C/B" gets 14.
+
+LEAD_DAYS is measured on the 2026 editions of the events that had run two
+years and were not yet listed for 2027 on 2026-12-31. PDGA ids are handed out
+in order, so an event was listed no later than the earliest start of any event
+with a higher id. The share listed later than this many days before the start
+(at most: the bound can only make a listing look later than it was):
+
+              7 days   14     21     28     42     56
+  B    (537)    1%     2%     4%     6%    15%    27%
+  C  (3,399)   13%    20%    27%    33%    46%    58%
+
+At four weeks nearly every B-tier that is coming is listed, but a third of the
+C-tiers are not; at two weeks a fifth are not. Among events due in the first
+two weeks of January 2027, an unlisted C-tier had roughly a 40% chance of still
+coming (19 events, so a rough figure). One that is listed later still comes
+back, as a sanctioned event, the day it is.
 
 "The same event" is decided per pair of consecutive years by `link`, a
 one-to-one matching on three things:
@@ -82,7 +95,7 @@ from . import config
 CURRENT_CACHE = config.CACHE_DIR / "amplan_events.json"
 
 # When a repeat that isn't listed stops being likely (see the docstring).
-LEAD_DAYS = 28
+LEAD_DAYS = {"B": 28, "C": 14}       # any other tier goes by B's
 LOCK_MONTH_DAY = (12, 6)             # of the year before
 LOCKED_TIERS = {"A", "M", "ES", "NT"}
 
@@ -311,11 +324,21 @@ def project(e: Ev, year: int) -> tuple[dt.date, dt.date]:
     return e.start + off, e.end + off
 
 
+def _parts(tier: str) -> list[str]:
+    """The tiers a tier code names: "C/B" is C and B, "XA" counts as A."""
+    return [t.strip().upper().removeprefix("X") for t in tier.split("/")]
+
+
+def lead_days(tier: str) -> int:
+    """How close to its start an unlisted event of this tier is still likely."""
+    return min(LEAD_DAYS.get(t, LEAD_DAYS["B"]) for t in _parts(tier))
+
+
 def locked(tier: str, target: int, today: dt.date) -> bool:
     """Whether `target`'s schedule for this tier is already final. A split tier
-    ("B/A") is locked if any part is; "XA" counts as "A"."""
+    ("B/A") is locked if any part is."""
     return (today >= dt.date(target - 1, *LOCK_MONTH_DAY)
-            and any(t.strip().upper().removeprefix("X") in LOCKED_TIERS for t in tier.split("/")))
+            and any(t in LOCKED_TIERS for t in _parts(tier)))
 
 
 def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = None,
@@ -328,7 +351,7 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
     PDGA table). `eligible(ev)` filters on the Y-1 edition — the planner's own
     rules, applied after matching so the matching sees every event. Tiers
     whose schedule is final (`locked`) are dropped, and so is an event that
-    would start within LEAD_DAYS: it would be listed by now.
+    would start within its tier's LEAD_DAYS: it would probably be listed by now.
     """
     today = today or dt.date.today()
     two, one = years.get(target - 2) or [], years.get(target - 1) or []
@@ -347,7 +370,7 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
         if locked(e.tier, target, today) or (eligible is not None and not eligible(e)):
             continue
         start, end = project(e, target)
-        if start < today + dt.timedelta(days=LEAD_DAYS):
+        if start < today + dt.timedelta(days=lead_days(e.tier)):
             continue
         out.append(Likely(last=e, first=first[id(e)], start=start, end=end,
                           held=[target - 2, target - 1]))
