@@ -146,7 +146,7 @@ wherever the finder or the map is shown. OurAirports is public domain; it is
 credited there anyway.
 
 Both planners mark a likely repeat (`dgpt/repeats.py`: held the last two
-years, not listed yet) the same way: a dashed yellow `.tp-likely` tag, "≈"
+years, not listed yet, still could be) the same way: a dashed yellow `.tp-likely` tag, "≈"
 before its dates, and its name linked to the last edition's PDGA page. A
 Tour planner venue marked `est` has no OSRM times; `isHome` in
 `tourplan-search` keeps it out of the home bases unless likely repeats are in

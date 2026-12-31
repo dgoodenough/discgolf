@@ -122,6 +122,33 @@ def test_predict_counts_any_listing_as_decided_and_filters():
     assert repeats.predict(years(rec(7, "Ladies Day", "2026-05-02")), 2027) == []  # no 2025 at all
 
 
+@pytest.mark.parametrize("tier,today,want", [
+    ("A", dt.date(2026, 12, 5), True),        # the day before the PDGA's schedule is out
+    ("A", dt.date(2026, 12, 6), False),
+    ("B/A", dt.date(2026, 12, 31), False),
+    ("XA", dt.date(2026, 12, 31), False),
+    ("ES", dt.date(2026, 12, 31), False),
+    ("M", dt.date(2026, 12, 31), False),
+    ("B", dt.date(2026, 12, 31), True),
+    ("C/B", dt.date(2026, 12, 31), True),
+    ("XC", dt.date(2026, 12, 31), True),
+])
+def test_the_top_tiers_lock_in_december(tier, today, want):
+    Y = years(rec(1, "Prairie Fire Open", "2025-04-12", tier=tier),
+              rec(2, "Prairie Fire Open", "2026-04-11", tier=tier))
+    assert bool(repeats.predict(Y, 2027, today=today)) is want
+
+
+@pytest.mark.parametrize("tier,days", [("B", 28), ("XB", 28), ("C", 14), ("XC", 14), ("C/B", 14), ("B/C", 14)])
+def test_an_unlisted_event_is_dropped_close_to_its_start(tier, days):
+    Y = years(rec(1, "Prairie Fire Open", "2025-04-12", "2025-04-13", tier=tier),
+              rec(2, "Prairie Fire Open", "2026-04-11", "2026-04-12", tier=tier))
+    last = dt.date(2027, 4, 10) - dt.timedelta(days=days)
+    (x,) = repeats.predict(Y, 2027, today=last)
+    assert x.start == dt.date(2027, 4, 10)
+    assert repeats.predict(Y, 2027, today=last + dt.timedelta(days=1)) == []
+
+
 def test_likely_name_moves_the_year_on():
     Y = years(rec(1, "2025 Beaver State Fling", "2025-05-03"),
               rec(2, "2026 Beaver State Fling (2026) - No. 12026", "2026-05-02"))
