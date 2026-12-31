@@ -132,7 +132,10 @@ division, or adds the event on ("+ WGE"), stays in.
 `repeats.py` is both planners' "+ Likely repeats" mode: events held each of
 the two previous years (matched year to year by name, place and weekend; its
 docstring has the bands and how they measured) that have no listing in the
-planned year yet, projected to the same weekend a year on. The Am planner's
+planned year yet, projected to the same weekend a year on. Two things end
+the guess: A-tiers and up lock when the PDGA publishes them (6 December, so
+the Tour planner has no likely events from then until its next season), and
+nothing is predicted under `LEAD_DAYS` (28) from its start. The Am planner's
 bundle carries them as `likely` rows; the Tour planner's as `likely` events,
 A-tiers only, with any venue the OSRM matrix lacks appended as an `est`
 venue on straight-line times. The finished years they need are pulled once

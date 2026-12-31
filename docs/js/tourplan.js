@@ -36,7 +36,9 @@
 
    and one alternate mode: "+ Likely repeats" adds the bundle's `likely`
    events — A-tiers held the two previous years that aren't on the 2027
-   schedule yet (dgpt/repeats.py) — marked as such wherever they appear.
+   schedule yet (dgpt/repeats.py) — marked as such wherever they appear. The
+   bundle has none once the PDGA's A-tier schedule is final, and then the
+   page doesn't offer the mode.
    Their venues may have no real road times (`est`): legs to those are the
    Am planner's straight-line estimate, shown with "~", and those towns are
    home bases only in that mode.
@@ -593,7 +595,7 @@ function update(b, div, backToBack = false) {
     $("#tp-results").classList.remove("tp-busy");
     $("#tp-results").innerHTML = `<div class="pv-panel"><div class="pv-body"><p class="pv-lede"><b>No trip fits.</b> ${free < MIN_LEN
       ? "Pick at least two weekends under <b>When</b>."
-      : `Fewer than two of these events connect on the ${free} weekends you can travel. Add weekends, or try ${cfg.likely ? "" : "+ Likely repeats or "}Any spacing.`}</p></div></div>`;
+      : `Fewer than two of these events connect on the ${free} weekends you can travel. Add weekends, or try ${cfg.likely || !(b.likely || []).length ? "" : "+ Likely repeats or "}Any spacing.`}</p></div></div>`;
     $("#tp-results").dataset.drawn = String(+($("#tp-results").dataset.drawn || 0) + 1);
     return;
   }

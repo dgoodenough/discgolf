@@ -13,7 +13,24 @@ The rule, for a target year Y:
   * with no counterpart among Y's events yet (any status, so a cancelled
     or pending 2027 listing counts as "already decided"),
   * is predicted for Y on the weekend nearest its Y-1 date a year on, at the
-    Y-1 venue, with the Y-1 name, tier and class.
+    Y-1 venue, with the Y-1 name, tier and class,
+  * unless it is too late for it to still be coming (below).
+
+An absence from the calendar stops meaning "not yet" at two points:
+
+  the top tiers lock  The PDGA publishes its Majors, Elite Series and A-tiers
+            for the year in one go: "the complete 2027 PDGA Major, Elite, &
+            US/Canada A-Tier Schedule" came out on 6 December 2026
+            (pdga.com/news/2027schedule). From LOCK_MONTH_DAY of Y-1 none of
+            those tiers is predicted for Y. That includes the split tiers
+            ("B/A") and the X versions ("XA"). A-tiers outside the US and
+            Canada are not in that list, but follow the same rule.
+  LEAD_DAYS  An event of any tier not listed this close to its projected
+            start is taken as not happening. It is a judgment, not a law:
+            going by PDGA event ids, which are handed out in order, up to 7%
+            of 2026's B-tiers and 40% of its C-tiers (30% leaving out the flex
+            starts) were first listed inside four weeks. Those come back as
+            sanctioned events the day they are listed.
 
 "The same event" is decided per pair of consecutive years by `link`, a
 one-to-one matching on three things:
@@ -63,6 +80,11 @@ from . import config
 # the daily workflow); the season being played and the next one are pulled
 # fresh every day into the Am planner's own cache.
 CURRENT_CACHE = config.CACHE_DIR / "amplan_events.json"
+
+# When a repeat that isn't listed stops being likely (see the docstring).
+LEAD_DAYS = 28
+LOCK_MONTH_DAY = (12, 6)             # of the year before
+LOCKED_TIERS = {"A", "M", "ES", "NT"}
 
 
 def history_path(year: int):
@@ -289,6 +311,13 @@ def project(e: Ev, year: int) -> tuple[dt.date, dt.date]:
     return e.start + off, e.end + off
 
 
+def locked(tier: str, target: int, today: dt.date) -> bool:
+    """Whether `target`'s schedule for this tier is already final. A split tier
+    ("B/A") is locked if any part is; "XA" counts as "A"."""
+    return (today >= dt.date(target - 1, *LOCK_MONTH_DAY)
+            and any(t.strip().upper().removeprefix("X") in LOCKED_TIERS for t in tier.split("/")))
+
+
 def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = None,
             eligible=None, decided: list[Ev] = ()) -> list[Likely]:
     """The events likely to repeat in `target` and not on its calendar yet.
@@ -297,8 +326,9 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
     whatever of `target` exists; `decided` adds events that count as the
     target year's calendar without being API records (the Tour planner's
     PDGA table). `eligible(ev)` filters on the Y-1 edition — the planner's own
-    rules, applied after matching so the matching sees every event. Events
-    whose projected end is before `today` are dropped: no one plans those.
+    rules, applied after matching so the matching sees every event. Tiers
+    whose schedule is final (`locked`) are dropped, and so is an event that
+    would start within LEAD_DAYS: it would be listed by now.
     """
     today = today or dt.date.today()
     two, one = years.get(target - 2) or [], years.get(target - 1) or []
@@ -314,10 +344,10 @@ def predict(years: dict[int, list[Ev]], target: int, *, today: dt.date | None = 
     for e in one:
         if id(e) not in first or id(e) in taken:
             continue
-        if eligible is not None and not eligible(e):
+        if locked(e.tier, target, today) or (eligible is not None and not eligible(e)):
             continue
         start, end = project(e, target)
-        if end < today:
+        if start < today + dt.timedelta(days=LEAD_DAYS):
             continue
         out.append(Likely(last=e, first=first[id(e)], start=start, end=end,
                           held=[target - 2, target - 1]))
