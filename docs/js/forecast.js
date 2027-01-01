@@ -724,6 +724,7 @@ function detailHtml(p, d) {
     ...(meta.cup_rounds > 0 ? [["Win Cup", p.p_cup_win ?? 0]] : []),
     ["Auto Bid", p.p_cut],
     [playoffNames(meta).bid, p.p_mvp_qual ?? 0],
+    ...(p.roy ? [["Top rookie", p.roy.p]] : []),
   ].map(([lbl, v]) => `${lbl} <b>${fmtPctExact(v)}</b>`).join(" · ");
 
   return `${p.pool ? `<p class="exact-odds">Not on tour last season. Rated high enough to turn up, so the forecast gives them a small chance of each event: about ${fmtPts(p.exp_starts)} starts this season. Tick the ones they'd play to see what it would do for them.</p>` : ""}<p class="exact-odds">Unrounded: ${exact}

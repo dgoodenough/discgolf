@@ -33,7 +33,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
   `data/ratings_archive.csv`, `data/round_quality.csv`, `data/hole_swings.csv`,
   `data/win_calibration.csv`, `data/live_odds_log/`,
   `data/player_countries.csv`, `data/lie_strokes.csv`, `data/player_ages.csv`, `data/player_age_evidence.csv`,
-  `data/player_age_estimates.csv`, `data/player_age_overrides.csv`, `data/player_age_withheld.csv`, `data/euro_starts.csv`, `data/atier_starts.csv`, `data/player_pool.csv`, `data/archive/<season>/*.csv`,
+  `data/player_age_estimates.csv`, `data/player_age_overrides.csv`, `data/player_age_withheld.csv`, `data/euro_starts.csv`, `data/atier_starts.csv`, `data/player_pool.csv`, `data/rookies_<season>.csv`, `data/archive/<season>/*.csv`,
   `data/hole_attributes.csv`, `data/hole_meta/`, `data/media/*.csv`,
   `data/shortened_events.csv`, `data/event_lengths.csv`,
   `data/schedule_live_<season>.csv`, `data/seasons/*.json`, `data/prizes_<season>.csv`,
@@ -51,7 +51,7 @@ Working in one half rarely needs the other. `dgpt/CLAUDE.md` and
 - **The pipeline runs unattended every 15 minutes during live play.** Anything
   that can fail has to fail loudly and leave the last good bundle up, rather
   than publish something wrong.
-- Tests: `python -m pytest tests -q` (1,017 tests, ~50s) for the pipeline, and
+- Tests: `python -m pytest tests -q` (1,030 tests, ~50s) for the pipeline, and
   `tests/js/` for the site, in a browser (`docs/CLAUDE.md`, "Tests"). CI runs
   both on every PR.
 - No secrets in the repo. PDGA credentials come from `.env` (see

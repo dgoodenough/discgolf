@@ -88,6 +88,7 @@ read `docs/geo/`, static files built by hand (`dgpt/geodata.py`).
 | how long it lives | what |
 |---|---|
 | tracked on main, written by the daily workflow | `data/archive/<season>/throws.csv` (PDGA's throw feed, `python -m dgpt.throws`, a step after the publish; earlier seasons by hand; read only by `dgpt/lab/`) |
+| tracked on main, built by hand once a season | `rookies_<season>.csv` (`python -m dgpt.rookies build`: tour starts and rookie years before the season, from the archive, PDGA results pages and StatMando's Tour Card and rookie lists) |
 | tracked on main, written by the pipeline | `schedule_live_<season>.csv`, `side_events_<season>.csv`, `current_ratings.json`, `player_countries.csv`, `player_pool.csv` (names and countries of rated players, off the ratings sweep), `tourcards_2027/official_<div>.csv`, `live_signature.txt`, `predictions/history_*`, `live_odds.csv`, `hole_swings.csv`, `ratings_archive.csv`, `round_quality.csv`, `data/archive/<season>/{events,layouts,rounds,event_ratings}.csv`, `predictions/model_changes.csv`, `predictions/outcomes.json` |
 | tracked on main, frozen or kept by hand | everything under *kept by hand* above (including `lie_strokes.csv`, `euro_starts.csv`, `atier_starts.csv`, `player_ages.csv` and the `player_age_*.csv` files), plus `final_2026_<div>.json`, `schedule_2026.csv`, `tourcards_2027/facts_<div>.json`, `data/tourplan/*`, `tests/fixtures/payloads/` |
 | in the code | the score models in `scoremodel.py` (numbers from `calibrate` and the lab), `LIVE` in `seasons.js` |

@@ -78,6 +78,9 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
   ratings, the seed's head start added to the total, low score wins. The
   **Win Cup** column is the result, and unlike qualification odds it is a race
   — the field's numbers add to 100%.
+- **Rookie of the Year.** The **Rookies** tab: the top rookie in every simulated standings, by the
+  DGPT's own rule for who counts as one (`dgpt/rookies.py`). The real award is
+  one-third standings and two-thirds votes; this is the standings part.
 - **A what-if for every player.** Expand any row, toggle which events they
   will attend, and their Cup odds recompute in under 100ms against 25,000
   frozen simulation cutlines.

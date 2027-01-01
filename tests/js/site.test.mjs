@@ -8,7 +8,7 @@ import { after, before, describe, test } from "node:test";
 import { DOCS, MOMENTS, bundle } from "./bundles.mjs";
 import { DESKTOP, NARROW, PHONE, launch, open, serve } from "./browser.mjs";
 
-const VIEWS = ["forecast", "possible", "race", "scorecard", "whatif", "euro", "tour", "am"];
+const VIEWS = ["forecast", "possible", "race", "scorecard", "whatif", "euro", "rookies", "tour", "am"];
 const ARCHIVED = ["forecast", "possible", "race", "scorecard"];
 const sites = {};
 let browser;
@@ -116,6 +116,36 @@ visit("the table shows every player, with the bundle's own odds", "live", DESKTO
   const points = await page.locator(rows).evaluateAll((trs) => trs.map((t) => +t.dataset.pdga));
   const odds = points.map((n) => d.players.find((p) => p.pdga === n).p_champ);
   assert.deepEqual(odds, [...odds].sort((a, b) => b - a), "not sorted by Cup odds");
+});
+
+visit("the Rookies tab: the race, best first, and what it sorts by", "live", NARROW, async (page, url) => {
+  const race = bundle("live/mpo.json").players.filter((p) => p.roy && p.roy.p > 0).sort((a, b) => b.roy.p - a.roy.p);
+  assert.ok(race.length > 1);
+  await page.goto(`${url}#mpo/rookies`);
+  await shown(page, "rookies");
+  const names = () => page.locator("#rookie-table .plink").allInnerTexts();
+  assert.deepEqual(await names(), race.map((p) => p.name));
+  assert.match(await page.innerText("#headline"), /top rookie/);
+  await page.click("#rookie-table th[data-key=rating]");
+  assert.deepEqual(await names(), [...race].sort((a, b) => b.rating - a.rating).map((p) => p.name));
+  await go(page, "forecast");                           // which puts its own headline back
+  assert.match(await page.innerText("#headline"), /Powerball Cup/);
+  await page.goto("about:blank");
+  await page.goto(`${url}#mpo-${race[0].pdga}`);
+  await page.waitForSelector("tr.detail");
+  assert.match(await page.innerText("tr.detail"), /Top rookie/);
+});
+
+visit("a bundle from before the award was forecast says so", "preseason", DESKTOP, async (page, url) => {
+  await page.route(/\/data\/mpo\.core\.json/, async (route) => {
+    const d = bundle("preseason/mpo.core.json");
+    delete d.meta.roy;
+    d.players.forEach((p) => delete p.roy);
+    await route.fulfill({ json: d });
+  });
+  await page.goto(`${url}#mpo/rookies`);
+  await shown(page, "rookies");
+  assert.match(await page.innerText("#view-rookies"), /no rookie odds/);
 });
 
 /* A field the site reads and the bundle no longer has shows up as a column of
@@ -279,7 +309,8 @@ visit("finding a player, sorting, and going back", "live", DESKTOP, async (page,
 });
 
 for (const [hash, view, becomes] of [["#mpo/next", "forecast", ""], ["#2027/fpo", "forecast", "#fpo"],
-  ["#1999/mpo", "forecast", ""], ["#2026/mpo/whatif", "forecast", "#2026"], ["#fpo/euro", "euro", "#fpo/euro"]]) {
+  ["#1999/mpo", "forecast", ""], ["#2026/mpo/whatif", "forecast", "#2026"], ["#fpo/euro", "euro", "#fpo/euro"],
+  ["#2026/mpo/rookies", "forecast", "#2026"]]) {
   visit(`an old or odd link still opens something: ${hash}`, "preseason", DESKTOP, async (page, url) => {
     await page.goto(url + hash);
     await shown(page, view);
@@ -669,7 +700,7 @@ visit("the forecast and the planners are two sides, each with its own tabs", "pr
   const tabs = () => page.evaluate(() => [...document.querySelectorAll("#view-seg [data-view]:not([hidden])")].map((b) => b.dataset.view));
   await page.goto(url);
   await shown(page, "forecast");
-  const pro = ["forecast", "possible", "race", "scorecard", "whatif", "euro"];
+  const pro = ["forecast", "possible", "race", "scorecard", "whatif", "euro", "rookies"];
   assert.deepEqual(await tabs(), pro);
   await go(page, "race");
   await page.click("[data-side=plan]");

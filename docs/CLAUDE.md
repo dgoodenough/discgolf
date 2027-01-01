@@ -22,6 +22,7 @@ season dropdown, tab wiring. Everything else lives in `js/`:
 | `cells.js` | the shared render layer: sparklines, links, counting caps, the live-event window |
 | `sim.js` | the client-side Monte Carlo: the cutline replay, the per-event points draws, the EuroTour rows' what-if (`cardSeason`, `cardOdds`), and the 2027 drop-in. Draws a player at `drawRating(p)`, `players[].model_rating` when the bundle has one (the score model moves ratings), else `rating`, plus `players[].course_shift[event]` when present, with spread `roundSd(meta, r)`, the shape in `meta.sd_shape` when the bundle has one, else `meta.round_sd`, and `expected()` for the strokes: the browser's one copy of `dgpt/scoremodel.py`. `meta.season_share` of that spread lasts all season (`seasonPart`): `samplePoints` returns draws ordered by the player's season, so take one season's events with one `seasonIndex(n)`, never independent picks. `meta.skew`, absent from older bundles and archived seasons (a plain normal), makes bad draws run further: draw with `noise(k)` and take chances from `below(k)`, never `randn` and `PHI`, for a player's score |
 | `movers.js` | the biggest-movers panel |
+| `rookies.js` | the Rookies tab: odds of ending the season as the top rookie, over `players[].roy` and `meta.roy` (`dgpt/rookies.py`); writes its own headline. Live season only |
 | `forecast.js` | the standings table, player search and contenders filter, column guide, expanded row, what-if |
 | `theme.js` | the Dark / Light control (standalone; see above) |
 | `possible.js` | the "what's left" panels (six, or five with one event left) |
@@ -65,6 +66,9 @@ every home is up to a few seconds at generous settings.
 missing file is no panel rather than a broken tab. `scorecard` imports only
 `core` and `tooltip` and is imported only by `app`; it reads
 `data/scorecard.json` and nothing of the live bundle.
+
+`rookies` imports `core`, `tooltip` and `cells` and is imported only by `app`; it
+reads the season bundle.
 
 `amplan` imports `core`, `tooltip` and `tourplan-search` and reads
 `data/amplan.json` (`dgpt/amplan.py`). The trip formatters both planners share
