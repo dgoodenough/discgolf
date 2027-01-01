@@ -435,8 +435,6 @@ tr.dropped td { color: var(--ink-3); text-decoration: line-through; text-decorat
 .movers .table-ledger { min-width: 560px; }  /* scroll inside the panel on phones, don't cram */
 .movers summary { cursor: pointer; padding: 7px 10px; font-weight: 700; font-size: var(--fs-small); background: var(--band); color: var(--band-ink); }
 .movers .table-ledger { margin: 0; }
-.rookies .table-ledger { min-width: 460px; }
-.rookies-note { margin: 0; padding: 7px 10px; font-size: var(--fs-small); color: var(--ink-2); }
 .movers-up { color: var(--pos); font-weight: 600; }
 .movers-down { color: var(--neg); font-weight: 600; }
 td.nowrap { white-space: nowrap; }

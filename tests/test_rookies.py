@@ -104,6 +104,6 @@ def test_the_bundle(early):
     b = json.loads((export.DOCS_DATA / "mpo.json").read_text(encoding="utf-8"))
     assert b["meta"]["roy"] == {"season_starts": 6, "career_starts": 10, "source": rookies.SOURCE}
     assert {p["pdga"]: p["roy"] for p in b["players"] if "roy" in p} == \
-        {ids[0]: {"p": 1.0, "rookie": 1.0, "card": 1}}
+        {ids[0]: {"p": 1.0, "rookie": 1.0, "before": 9, "card": 1}}
     core = json.loads((export.DOCS_DATA / "mpo.core.json").read_text(encoding="utf-8"))
     assert any("roy" in p for p in core["players"])

@@ -351,6 +351,7 @@ def _season_player_fields(res, i: int) -> dict:
         # standings), P(this turns out to be their rookie year), and 1 when it
         # already is, on a first Tour Card. Absent: not a rookie
         out["roy"] = {"p": round(float(res.p_roy[i]), 5), "rookie": round(float(res.p_rookie[i]), 5),
+                      "before": int(res.rookie_before[i]),     # points events before this season
                       **({"card": 1} if res.rookie_card[i] else {})}
     return out
 

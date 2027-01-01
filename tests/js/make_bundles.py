@@ -105,24 +105,28 @@ def _keep(moment: str) -> None:
           "country": "United States", "registration_url": "https://example.test/reg"}
     towns = [("Emporia", "KS", 38.40, -96.18), ("Tulsa", "OK", 36.15, -95.99), ("Austin", "TX", 30.27, -97.74),
              ("Des Moines", "IA", 41.59, -93.62), ("Peoria", "IL", 40.69, -89.59), ("Nashville", "TN", 36.16, -86.78)]
-    year = dt.date.today().year
+    # fixed years, not today's: the tests name the weekends, and a season that
+    # follows the clock broke them on 1 January
+    def _on(n: int) -> str:
+        return (dt.date(2027, 1, 1) + dt.timedelta(days=n)).isoformat()
+
     events = [{**ev, "tournament_id": str(i + 1), "tournament_name": f"Test Open {i + 1}", "city": c, "state_prov": s,
                "latitude": str(lat), "longitude": str(lon), "tier": "CBA"[i % 3],
-               "start_date": w27._day(20 + 7 * i), "end_date": w27._day(21 + 7 * i)}
+               "start_date": _on(20 + 7 * i), "end_date": _on(21 + 7 * i)}
               for i in range(18) for c, s, lat, lon in [towns[i % len(towns)]]]
     # and what only flying, or playing as a pro, puts in reach
     events += [{**ev, "tournament_id": str(100 + i), "tournament_name": f"Oslo Open {i + 1}", "country": "Norway", "city": "Oslo",
-                "state_prov": "", "latitude": "59.91", "longitude": "10.75", "start_date": w27._day(20 + 7 * i),
-                "end_date": w27._day(21 + 7 * i)} for i in range(6)]
+                "state_prov": "", "latitude": "59.91", "longitude": "10.75", "start_date": _on(20 + 7 * i),
+                "end_date": _on(21 + 7 * i)} for i in range(6)]
     events += [{**ev, "tournament_id": str(120 + i), "tournament_name": f"Tallinn Open {i + 1}", "country": "Estonia",
                 "city": "Tallinn", "state_prov": "", "latitude": "59.44", "longitude": "24.75",
-                "start_date": w27._day(20 + 7 * i), "end_date": w27._day(21 + 7 * i)} for i in range(3)]
+                "start_date": _on(20 + 7 * i), "end_date": _on(21 + 7 * i)} for i in range(3)]
     events += [{**ev, "tournament_id": "200", "tournament_name": "Pro Stop", "class": "Pro", "tier": "ES", "city": "Emporia",
-                "state_prov": "KS", "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 18),
-                "end_date": w27._day(22 + 7 * 18)}]
+                "state_prov": "KS", "latitude": "38.4", "longitude": "-96.18", "start_date": _on(20 + 7 * 18),
+                "end_date": _on(22 + 7 * 18)}]
     events += [{**ev, "tournament_id": "201", "tournament_name": "Emporia Ladies Open", "city": "Emporia", "state_prov": "KS",
-                "latitude": "38.4", "longitude": "-96.18", "start_date": w27._day(20 + 7 * 19), "end_date": w27._day(20 + 7 * 19)}]
-    (export.DOCS_DATA / "amplan.json").write_text(json.dumps(amplan.bundle(events, [year, year + 1])))
+                "latitude": "38.4", "longitude": "-96.18", "start_date": _on(20 + 7 * 19), "end_date": _on(20 + 7 * 19)}]
+    (export.DOCS_DATA / "amplan.json").write_text(json.dumps(amplan.bundle(events, [2026, 2027])))
     to = Path(OUT) / moment
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(export.DOCS_DATA, to)

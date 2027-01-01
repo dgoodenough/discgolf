@@ -142,6 +142,7 @@ class SimResult:
     p_roy: np.ndarray | None = None
     p_rookie: np.ndarray | None = None
     rookie_card: np.ndarray | None = None
+    rookie_before: np.ndarray | None = None            # points events before this season
 
     def in_pool(self, i: int) -> bool:
         return self.n0 is not None and i >= self.n0
@@ -1779,6 +1780,7 @@ def run(division: str, n_sims: int = DEFAULT_SIMS, seed: int | None = 2026,
         p_roy=t.roy_hits / n_sims if rookie else None,
         p_rookie=t.rookie_hits / n_sims if rookie else None,
         rookie_card=rookie.card if rookie else None,
+        rookie_before=rookie.starts if rookie else None,
     )
 
 

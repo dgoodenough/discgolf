@@ -1,11 +1,11 @@
 /* DGPT Standings Forecast — the shell.
 
    Two sides: the pro tour forecast and the trip planners (`sideOf`), chosen in
-   the bar across the top. Eight tabs over six rendering paths: three views of the season bundle, the
+   the bar across the top. Nine tabs over six rendering paths: four views of the season bundle, the
    scorecard, the EuroTour table off its projection bundle, the what-if, which
    reads the 2027 projection but renders one invented player rather than the
    field, and the tour planner and its amateur sibling, which read their own
-   bundles. On a phone the forecast's last three tabs sit behind "More". Exactly one
+   bundles. On a phone the forecast's last four tabs sit behind "More". Exactly one
    section is visible at a time. This module owns the page header, the
    freshness flag, the season dropdown and the tab wiring; the views
    themselves live in js/. The season on screen is the live one or an archived
@@ -22,6 +22,7 @@ import { fillSparks, liveEvents, shortName } from "./js/cells.js";
 import { renderForecast, toggleDetail } from "./js/forecast.js";
 import { renderPossible } from "./js/possible.js";
 import { renderRace } from "./js/race.js";
+import { renderRookies } from "./js/rookies.js";
 import { PROJ_VIEWS, renderProjection } from "./js/projection.js";
 import { renderWhatIf } from "./js/whatif.js";
 import { renderTourPlan } from "./js/tourplan.js";
@@ -35,7 +36,7 @@ import { renderScorecard } from "./js/scorecard.js";
 const VIEW_SECTIONS = [
   ["forecast", "#view-forecast"], ["possible", "#view-possible"],
   ["race", "#view-race"], ["whatif", "#view-whatif"],
-  ["euro", "#view-euro"], ["tour", "#view-tour"], ["am", "#view-am"],
+  ["euro", "#view-euro"], ["rookies", "#view-rookies"], ["tour", "#view-tour"], ["am", "#view-am"],
   ["scorecard", "#view-scorecard"],
 ];
 /* The site's two halves. They share a header, but nothing a reader of one is
@@ -184,7 +185,7 @@ async function render() {
   seasonChrome();
   // the amateur planner has no divisions; every other view is per division
   $("#division-seg").hidden = state.view === "am" && !state.permalink;
-  $("#conn-note").hidden = true;   // the three season views put it back
+  $("#conn-note").hidden = true;   // the four season views put it back
   // The EuroTour projection reads its own bundle and writes its own header, so
   // it branches before loadDiv: the forecast's stakes line, live note and
   // freshness flag are statements about the DGPT season, not this one.
@@ -299,7 +300,7 @@ async function render() {
   } else {
     note.hidden = true;
   }
-  // the three season-in-progress views read this one bundle; only the visible
+  // the four season-in-progress views read this one bundle; only the visible
   // one is built, and a deep link always lands on the table it points into
   const view = state.permalink ? "forecast" : state.view;
   for (const [key, sel] of VIEW_SECTIONS) $(sel).hidden = key !== view;
@@ -319,6 +320,7 @@ async function render() {
     return;
   }
   if (view === "race") { renderRace(d); return; }
+  if (view === "rookies") { renderRookies(d); return; }   // its own headline, over the one above
 
   renderForecast(d);
   fillVisibleSparks();
