@@ -35,7 +35,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, poolnames, prizes, project, ratings, refresh, rookies, scoremodel,
+from dgpt import (amplan, availability, config, eurofield, eurotour, export, fields, invariants, live_api, liveodds, poolnames, prizes, project, ratings, refresh, rookies, scoremodel, sponsors,
                   season2027)
 from dgpt.lab import tails
 from tests import world_2027 as w27
@@ -81,6 +81,11 @@ def _world(tmp_path, monkeypatch, fake_api, days) -> None:
         for div, players in (("MPO", mpo), ("FPO", fpo)):
             for p, name, _ in players:
                 f.write(f"{div},{p},{name},{new.get(p, 40)},{'' if p in new else 2020},\n")
+    with open(sponsors.path(), "w", encoding="utf-8") as f:
+        f.write("pdga_number,name,season,sponsor,bag,since,source\n")
+        for p, season, brand, bag in ((6002, 2027, "Innova", ""), (6003, 2026, "Discraft", ""), (6004, 2027, "Free agent", ""),
+                                      (6005, 2027, "Infinite Discs", "mixed"), (8002, 2027, "MVP", "")):
+            f.write(f"{p},,{season},{brand},{bag},,\n")
 
 
 def _pool(monkeypatch) -> None:

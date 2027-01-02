@@ -136,6 +136,23 @@ visit("the Rookies tab: the race, best first, and what it sorts by", "live", NAR
   assert.match(await page.innerText("tr.detail"), /Top rookie/);
 });
 
+visit("Advanced has a Sponsor column: last season's is marked, and nobody is an empty cell", "preseason", DESKTOP, async (page, url) => {
+  await page.goto(url);
+  await shown(page, "forecast");
+  assert.equal(await page.locator("#forecast-table th[data-key=sponsor]").count(), 0);
+  await page.locator("#cols-seg button", { hasText: "Advanced" }).click();
+  await page.click("#forecast-table th[data-key=sponsor]");
+  const at = await page.locator("#forecast-table thead th").evaluateAll((ths) => ths.findIndex((th) => th.dataset.key === "sponsor"));
+  const cell = (pdga) => page.locator(`#forecast-table tr[data-pdga="${pdga}"] td`).nth(at);
+  assert.equal(await page.locator("#forecast-table tbody tr").first().getAttribute("data-pdga"), "6003");   // Discraft, first by name
+  assert.match(await cell(6003).innerHTML(), /class="dim".*2026; nothing reported since.*Discraft/);
+  assert.equal(await cell(6002).innerText(), "Innova");
+  assert.match(await cell(6005).innerHTML(), /other brands.*Infinite Discs/);
+  assert.equal(await cell(6004).innerText(), "Free agent");
+  assert.equal(await cell(6006).innerText(), "");
+  await look(page, "the Sponsor column");
+});
+
 visit("a bundle from before the award was forecast says so", "preseason", DESKTOP, async (page, url) => {
   await page.route(/\/data\/mpo\.core\.json/, async (route) => {
     const d = bundle("preseason/mpo.core.json");
