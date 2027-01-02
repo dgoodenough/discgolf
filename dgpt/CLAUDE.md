@@ -258,6 +258,10 @@ It reads StatMando's rookie standings for the finished season, so run it before
 they roll over (it refuses if they have). Those catch rookies on exemption,
 partial and European cards, which no other list shows.
 
+`sponsors.py` reads `data/sponsors.csv`, each player's disc sponsor by season, kept
+by hand, into `players[].sponsor` for a column under Advanced. Add a row when a
+deal is reported. Nothing in the forecast reads it (MODEL_IDEAS §20).
+
 `countries.py` keeps `data/player_countries.csv` whole: after each division's
 simulation, refresh asks the PDGA player search (200 numbers a request) for
 roster players it cannot place, records what comes back, and writes a dated

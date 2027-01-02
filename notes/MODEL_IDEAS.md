@@ -1667,6 +1667,24 @@ The forecast plays every future event at full length. Bars were written before t
 - **Next time:** add a row to `data/shortened_events.csv` when one is cut (the report names archived events that look cut and are not listed) and rerun. The rate would have
   to be several times higher to matter.
 
+## 20. Disc sponsors (2027-01-02)
+
+**Status:** studied, not added. [LAB_SPONSOR.md](LAB_SPONSOR.md), `python -m dgpt.lab.sponsor`. The owner's two questions: does a
+new sponsor cost strokes until the discs are familiar, and, less likely, do some brands' players do better? The measures were
+written before the first look. Sponsors are `data/sponsors.csv`: 256 players, and where two sources cover a player's season they
+agree 349 times in 350.
+
+- **Switching: no cost to be seen.** 60 switches MPO, 30 FPO. In the first five starts a player scores -0.09 strokes a round
+  against their own other events in MPO [-0.58, +0.35] and +0.05 in FPO [-0.76, +0.89]. Starts six to ten look worse in both (+0.3), no
+  clearer of zero, and inside what switches dealt at random give. Leaving out mixed bags brings none of it clear of zero.
+- **Nor by another road.** Misses are no bigger in the first five starts, and a year on the official rating has moved as far as
+  anybody else's (-0.2 points MPO, -1.8 FPO, neither clear of zero). No measure improves the forecast.
+- **What it can't rule out.** About a third of a stroke a round in MPO, and most of a stroke in FPO. Nearly every switch is made in
+  the winter and a player's first start in the archive is in late February or after, so a cost paid in January would not show.
+- **Brands: no.** They sit 0.07 strokes a round apart in MPO and 0.10 in FPO, closer than brands dealt at random to the same players
+  (0.09 and 0.13), and a brand ahead one season is not ahead the next. Latitude 64 in FPO is clear of zero by itself (-0.21), on seven
+  players, one of 18 brands looked at. This is play beyond the rating: brands do sign better players, which the rating already says.
+
 ## Backlog (unfleshed — one-liners to expand later)
 
 _Add new hunches here as they come up; promote to a full section when we dig in._

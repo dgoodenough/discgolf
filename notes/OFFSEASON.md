@@ -165,6 +165,8 @@ the source note too.
 - [x] **Season-specific audit** — notes/SEASON_ROLLOVER.md, with the owner's answers to the 2027 rule questions (§5a/§5b).
 - [x] **2027 Tour Card dots** — green / yellow / red per player; StatMando's official qualified lists outrank the derived routes and refresh every run.
 - [x] **Rookie of the Year** — each rookie's chance of ending the season as the top rookie in the standings, by the DGPT's rule; `dgpt/rookies.py`, the Rookies tab. — **Done 2026-12-31.** How many events a likely rookie plays is still guessed from last season, so someone moving up to a full tour reads low until they sign up.
+- [x] **Disc sponsors** — a column under Advanced, from `data/sponsors.csv`; studied and left out of the model (MODEL_IDEAS §20). — **Done 2027-01-02.**
+- [ ] **Sponsor news for 2027** — most deals are announced in January; add rows to `data/sponsors.csv` from Ultiworld's 2027 megathread and Disc Golf Fanatic's tracker. (source: dgpt/sponsors.py) — Owner: unassigned
 - [ ] **Rebuild the rookie file for 2028** — `python -m dgpt.rookies build` once 2027 is archived and before StatMando's rookie standings roll over. (source: dgpt/CLAUDE.md) — Owner: unassigned, in season
 - [x] **PDGA API audit** — notes/PDGA_API_REVIEW.md; safe refactors landed, fetch changes deferred.
 - [x] **Site copy review** — how-it-works ~31% shorter, one name per concept.

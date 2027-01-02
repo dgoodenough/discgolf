@@ -16,7 +16,7 @@ import json
 
 import numpy as np
 
-from . import ageest, config, fields, points, pool, rookies, schedule, scoremodel, simulate, tourcards
+from . import ageest, config, fields, points, pool, rookies, sponsors, schedule, scoremodel, simulate, tourcards
 
 DOCS_DATA = config.REPO_ROOT / "docs" / "data"
 CUTLINE_SAMPLE = 25_000
@@ -71,6 +71,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
     hist_frac = res.rank_hist / res.n_sims
     strokes_frac = res.strokes_hist / res.n_sims
     countries = pool.countries()  # pdga -> ISO-3166 alpha-2 (blank if unknown)
+    deals = sponsors.current(config.SEASON)  # pdga -> disc sponsor, where one was reported
 
     as_is_players = res.as_is["players"] if res.as_is else {}
 
@@ -81,6 +82,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
                 "name": res.names[i],
                 "pdga": res.pdga_numbers[i],
                 "country": countries.get(res.pdga_numbers[i], ""),
+                **({"sponsor": deals[res.pdga_numbers[i]]} if res.pdga_numbers[i] in deals else {}),
                 "rating": res.ratings[i],
                 "rank": res.current_rank[i],
                 "points": res.current_points[i],
@@ -285,7 +287,7 @@ def export(res: simulate.SimResult, seed: int = 7, ctx=None) -> None:
 # forms the site can move onto.
 NEW_META_FIELDS = ("season_spec", "preseason", "playoffs", "championship", "invitationals",
                    "prior_season", "roy")
-NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg", "pool", "roy")
+NEW_PLAYER_FIELDS = ("playoffs", "invites", "prior", "reg", "pool", "roy", "sponsor")
 
 
 def _legacy(res, name: str, key: str):

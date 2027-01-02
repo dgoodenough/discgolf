@@ -81,6 +81,8 @@ rebuild: PDGA API data, exact points rules, and a site that maintains itself.
 - **Rookie of the Year.** The **Rookies** tab: the top rookie in every simulated standings, by the
   DGPT's own rule for who counts as one (`dgpt/rookies.py`). The real award is
   one-third standings and two-thirds votes; this is the standings part.
+- **Disc sponsors, for reference.** A column under Advanced, from `data/sponsors.csv`. Not in the
+  model: tested, with no sign that a brand, or a change of brand, moves scores.
 - **A what-if for every player.** Expand any row, toggle which events they
   will attend, and their Cup odds recompute in under 100ms against 25,000
   frozen simulation cutlines.
