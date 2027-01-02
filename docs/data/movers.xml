@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>DGPT Standings Forecast — biggest movers</title>
+<link>https://dgoodenough.github.io/discgolf/</link>
+<description>Players whose Powerball Cup odds moved most, from a 100,000-run simulation of the 2027 DGPT season. Updated within minutes of a scoring change during live play.</description>
+<language>en-us</language>
+<lastBuildDate>Sat, 02 Jan 2027 12:00:00 +0000</lastBuildDate>
+<atom:link href="https://dgoodenough.github.io/discgolf/data/movers.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>FPO · Eliezra Midtlyng: Cup odds 29% → 44% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-198446</link>
+<guid isPermaLink="false">fpo-198446-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 29% to 44% this week. Now 16th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Paige Pierce: Cup odds 77% → 69% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-29190</link>
+<guid isPermaLink="false">fpo-29190-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 77% to 69% this week. Now 17th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Julia Fors: Cup odds 31% → 39% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-224238</link>
+<guid isPermaLink="false">fpo-224238-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 31% to 39% this week. Now 33rd in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Hanna Huynh: Cup odds 65% → 57% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-112647</link>
+<guid isPermaLink="false">fpo-112647-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 65% to 57% this week. Now 18th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Rebecca Cox: Cup odds 31% → 24% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-32917</link>
+<guid isPermaLink="false">fpo-32917-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 31% to 24% this week. Now 21st in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Dani K. Hart: Cup odds 15% → 22% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-146137</link>
+<guid isPermaLink="false">fpo-146137-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 15% to 22% this week. Now 26th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Anniken Kristiansen Steen: Cup odds 38% → 33% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-109996</link>
+<guid isPermaLink="false">fpo-109996-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 38% to 33% this week. Now 23rd in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Kristýna Jurčíková: Cup odds 24% → 19% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-210972</link>
+<guid isPermaLink="false">fpo-210972-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 24% to 19% this week. Now 40th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Jessica Gurthie: Cup odds 83% → 87% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-50656</link>
+<guid isPermaLink="false">fpo-50656-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 83% to 87% this week. Now 15th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Addison Woodard: Cup odds 12% → 15% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-161918</link>
+<guid isPermaLink="false">fpo-161918-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 12% to 15% this week. Now 25th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>MPO · Parker Welck: Cup odds 43% → 40% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#mpo-39491</link>
+<guid isPermaLink="false">mpo-39491-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 43% to 40% this week. Now 42nd in the MPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>MPO · Jake Hebenheimer: Cup odds 10% → 12% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#mpo-43762</link>
+<guid isPermaLink="false">mpo-43762-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 10% to 12% this week. Now 29th in the MPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Anneli Tõugjas-Männiste: Cup odds 72% → 74% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-85484</link>
+<guid isPermaLink="false">fpo-85484-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 72% to 74% this week. Now 20th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>MPO · Albert Tamm: Cup odds 11% → 13% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#mpo-76669</link>
+<guid isPermaLink="false">mpo-76669-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 11% to 13% this week. Now 30th in the MPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>MPO · Paul Krans: Cup odds 72% → 70% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#mpo-132521</link>
+<guid isPermaLink="false">mpo-132521-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds down from 72% to 70% this week. Now 32nd in the MPO standings. Likely driver (inferred): model change.</description>
+</item>
+<item>
+<title>FPO · Kelley Foster: Cup odds 2% → 4% (this week)</title>
+<link>https://dgoodenough.github.io/discgolf/#fpo-152191</link>
+<guid isPermaLink="false">fpo-152191-week-2026-12-28</guid>
+<pubDate>Mon, 28 Dec 2026 12:00:00 +0000</pubDate>
+<description>Powerball Cup odds up from 2% to 4% this week. Now 29th in the FPO standings. Likely driver (inferred): model change.</description>
+</item>
+</channel>
+</rss>
